@@ -1,0 +1,146 @@
+package com.martinmimigames.simplefileexplorer.view;
+
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+
+/**
+ * Simple line icons drawn in code, so they work (and stay sharp) on every Android version
+ * without any image files. All icons are original shapes.
+ */
+public class IconDrawable extends Drawable {
+    public static final int CLOSE = 0;
+    public static final int SELECT_ALL = 1;
+    public static final int RANGE = 2;
+    public static final int COPY = 3;
+    public static final int MOVE = 4;
+    public static final int RENAME = 5;
+    public static final int DELETE = 6;
+    public static final int MORE = 7;
+    public static final int SEARCH = 8;
+    public static final int MENU = 9;
+
+    private final int type;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private float x0;
+    private float y0;
+    private float size;
+
+    public IconDrawable(int type, int color) {
+        this.type = type;
+        paint.setColor(color);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+    }
+
+    private float px(float fraction) {
+        return x0 + size * fraction;
+    }
+
+    private float py(float fraction) {
+        return y0 + size * fraction;
+    }
+
+    private void line(Canvas c, float x1, float y1, float x2, float y2) {
+        c.drawLine(px(x1), py(y1), px(x2), py(y2), paint);
+    }
+
+    private void box(Canvas c, float l, float t, float r, float b) {
+        c.drawRect(px(l), py(t), px(r), py(b), paint);
+    }
+
+    private void dot(Canvas c, float x, float y) {
+        paint.setStyle(Paint.Style.FILL);
+        c.drawCircle(px(x), py(y), size / 13f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+    }
+
+    @Override
+    public void draw(Canvas canvas) {
+        final Rect b = getBounds();
+        size = Math.min(b.width(), b.height());
+        x0 = b.left + (b.width() - size) / 2f;
+        y0 = b.top + (b.height() - size) / 2f;
+        paint.setStrokeWidth(Math.max(1.5f, size / 12f));
+
+        switch (type) {
+            case CLOSE:
+                line(canvas, 0.25f, 0.25f, 0.75f, 0.75f);
+                line(canvas, 0.75f, 0.25f, 0.25f, 0.75f);
+                break;
+            case SELECT_ALL:
+                box(canvas, 0.18f, 0.18f, 0.82f, 0.82f);
+                box(canvas, 0.36f, 0.36f, 0.64f, 0.64f);
+                break;
+            case RANGE:
+                box(canvas, 0.08f, 0.36f, 0.28f, 0.64f);
+                box(canvas, 0.72f, 0.36f, 0.92f, 0.64f);
+                line(canvas, 0.34f, 0.5f, 0.66f, 0.5f);
+                line(canvas, 0.34f, 0.5f, 0.42f, 0.42f);
+                line(canvas, 0.34f, 0.5f, 0.42f, 0.58f);
+                line(canvas, 0.66f, 0.5f, 0.58f, 0.42f);
+                line(canvas, 0.66f, 0.5f, 0.58f, 0.58f);
+                break;
+            case COPY:
+                box(canvas, 0.34f, 0.14f, 0.82f, 0.66f);
+                box(canvas, 0.18f, 0.32f, 0.66f, 0.86f);
+                break;
+            case MOVE:
+                canvas.drawCircle(px(0.3f), py(0.76f), size * 0.12f, paint);
+                canvas.drawCircle(px(0.7f), py(0.76f), size * 0.12f, paint);
+                line(canvas, 0.34f, 0.65f, 0.72f, 0.16f);
+                line(canvas, 0.66f, 0.65f, 0.28f, 0.16f);
+                break;
+            case RENAME:
+                line(canvas, 0.5f, 0.2f, 0.5f, 0.8f);
+                line(canvas, 0.34f, 0.2f, 0.66f, 0.2f);
+                line(canvas, 0.34f, 0.8f, 0.66f, 0.8f);
+                break;
+            case DELETE:
+                line(canvas, 0.18f, 0.28f, 0.82f, 0.28f);
+                line(canvas, 0.38f, 0.18f, 0.62f, 0.18f);
+                line(canvas, 0.38f, 0.18f, 0.38f, 0.28f);
+                line(canvas, 0.62f, 0.18f, 0.62f, 0.28f);
+                box(canvas, 0.26f, 0.28f, 0.74f, 0.86f);
+                line(canvas, 0.43f, 0.42f, 0.43f, 0.72f);
+                line(canvas, 0.57f, 0.42f, 0.57f, 0.72f);
+                break;
+            case MORE:
+                dot(canvas, 0.5f, 0.22f);
+                dot(canvas, 0.5f, 0.5f);
+                dot(canvas, 0.5f, 0.78f);
+                break;
+            case SEARCH:
+                canvas.drawCircle(px(0.44f), py(0.44f), size * 0.24f, paint);
+                line(canvas, 0.62f, 0.62f, 0.84f, 0.84f);
+                break;
+            case MENU:
+                line(canvas, 0.2f, 0.3f, 0.8f, 0.3f);
+                line(canvas, 0.2f, 0.5f, 0.8f, 0.5f);
+                line(canvas, 0.2f, 0.7f, 0.8f, 0.7f);
+                break;
+            default:
+                break;
+        }
+    }
+
+    @Override
+    public void setAlpha(int alpha) {
+        paint.setAlpha(alpha);
+    }
+
+    @Override
+    public void setColorFilter(ColorFilter colorFilter) {
+        paint.setColorFilter(colorFilter);
+    }
+
+    @Override
+    public int getOpacity() {
+        return PixelFormat.TRANSLUCENT;
+    }
+}

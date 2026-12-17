@@ -14,12 +14,14 @@ import android.os.StatFs;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import com.martinmimigames.simplefileexplorer.layout.DeleteConfirmationDialogContainer;
 import com.martinmimigames.simplefileexplorer.layout.DetailsDialogContainer;
 import com.martinmimigames.simplefileexplorer.layout.OpenListDialogContainer;
+import com.martinmimigames.simplefileexplorer.view.IconDrawable;
 import com.martinmimigames.simplefileexplorer.view.ItemView;
 import mg.utils.clipboard.v1.ClipBoard;
 import mg.utils.helper.MainThread;
@@ -84,6 +86,7 @@ public class MainActivity extends Activity {
     }
 
     private void setupUI() {
+        setupIcons();
         setupTopBar();
         setupMenu();
         setupSelectMenu();
@@ -210,11 +213,15 @@ public class MainActivity extends Activity {
      */
     private boolean updateDirectoryView(File folder) {
 
+        final String folderPath = folder.getPath();
+        final String shownName = folder.getName().isEmpty() ? folderPath : folder.getName();
+
         runOnUiThread(() -> {
             findViewById(R.id.home_scroll).setVisibility(View.GONE);
             findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
             mainListView.removeAllViews();
-            ((TextView) findViewById(R.id.title)).setText(currentState.filePath);
+            ((TextView) findViewById(R.id.title)).setText(shownName);
+            buildPathBar(folderPath);
 
             // create process indicator
             addIdDialog("Loading...", 16, LOADING_VIEW_ID);
@@ -334,6 +341,34 @@ public class MainActivity extends Activity {
     }
 
     private void listItem(final File folder) {
+        listItem(folder, true);
+    }
+
+    private final ArrayList<String> history = new ArrayList<>();
+
+    private void pushHistory(String newPath) {
+        final String current = currentState.filePath == null ? "" : currentState.filePath;
+        if (current.equals(newPath)) return;
+        synchronized (history) {
+            history.add(current);
+            if (history.size() > 100) history.remove(0);
+        }
+    }
+
+    /** goes back to the previously visited location; false if there is none */
+    private boolean goBack() {
+        final String target;
+        synchronized (history) {
+            if (history.isEmpty()) return false;
+            target = history.remove(history.size() - 1);
+        }
+        if (target.isEmpty()) showHome(false);
+        else listItem(new File(target), false);
+        return true;
+    }
+
+    private void listItem(final File folder, final boolean record) {
+        if (record) pushHistory(folder.getPath());
         if (!folder.getPath().equals(currentState.filePath)) {
             ((TextView) findViewById(R.id.filter)).setText("");
         }
@@ -404,14 +439,21 @@ public class MainActivity extends Activity {
             currentSelectedFiles.remove(file);
             view.setBackgroundColor(Color.TRANSPARENT);
         }
-        switch (currentSelectedFiles.size()) {
-            case 1 -> {
+        if (currentSelectedFiles.isEmpty()) {
+            currentState.changeTo(AppState.Mode.IDLE);
+        } else {
+            if (currentState.mode != AppState.Mode.SELECT)
                 currentState.changeTo(AppState.Mode.SELECT);
-                setViewVisibility(R.id.single_select_operation, View.VISIBLE);
-            }
-            case 0 -> currentState.changeTo(AppState.Mode.IDLE);
-            default -> setViewVisibility(R.id.single_select_operation, View.GONE);
+            updateSelectionUi();
         }
+    }
+
+    private void updateSelectionUi() {
+        int total = 0;
+        for (int i = 0; i < mainListView.getChildCount(); i++)
+            if (mainListView.getChildAt(i) instanceof ItemView) total++;
+        ((TextView) findViewById(R.id.select_count)).setText(currentSelectedFiles.size() + "/" + total);
+        findViewById(R.id.single_select_rename).setVisibility(currentSelectedFiles.size() == 1 ? View.VISIBLE : View.GONE);
     }
 
     @Override
@@ -420,26 +462,12 @@ public class MainActivity extends Activity {
             setSidebarVisible(false);
             return;
         }
-        if (!returnToParent())
-            super.onBackPressed();
-    }
-
-    /**
-     * tries to go back to a parent folder
-     *
-     * @return false if failed, else true
-     */
-    boolean returnToParent() {
-        // already on the home page
-        if (currentState.filePath == null)
-            return false;
-        // top of a storage: go to the home page instead of leaving the app
-        if (currentState.parent == null || !folderAccessible(currentState.parent)) {
-            showHome();
-            return true;
+        if (findViewById(R.id.select_bar).getVisibility() == View.VISIBLE) {
+            currentState.changeTo(AppState.Mode.IDLE);
+            return;
         }
-        listItem(currentState.parent);
-        return true;
+        if (!goBack())
+            super.onBackPressed();
     }
 
     private int dp(int value) {
@@ -487,11 +515,17 @@ public class MainActivity extends Activity {
 
     /** shows the home page: a grid of shortcuts to storages and common folders */
     private void showHome() {
+        showHome(true);
+    }
+
+    private void showHome(boolean record) {
+        if (record) pushHistory("");
         runOnUiThread(() -> {
             currentState.changeTo(AppState.Mode.IDLE);
             currentState.filePath = null;
             currentState.parent = null;
             ((TextView) findViewById(R.id.title)).setText("Home");
+            buildPathBar(null);
             buildHome();
             findViewById(R.id.list_scroll).setVisibility(View.GONE);
             findViewById(R.id.home_scroll).setVisibility(View.VISIBLE);
@@ -606,23 +640,152 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void setupTopBar() {
-        findViewById(R.id.back_button).setOnClickListener(v -> returnToParent());
+    private int foregroundColor() {
+        final TypedValue tv = new TypedValue();
+        if (getTheme().resolveAttribute(R.attr.foreground, tv, true)
+                && tv.type >= TypedValue.TYPE_FIRST_COLOR_INT && tv.type <= TypedValue.TYPE_LAST_COLOR_INT)
+            return tv.data;
+        return 0xFFEDEDED;
+    }
 
+    private void setIcon(int id, int type, int color) {
+        ((ImageView) findViewById(id)).setImageDrawable(new IconDrawable(type, color));
+    }
+
+    private void setupIcons() {
+        final int c = foregroundColor();
+        setIcon(R.id.sidebar_button, IconDrawable.MENU, c);
+        setIcon(R.id.search_button, IconDrawable.SEARCH, c);
+        setIcon(R.id.menu_button, IconDrawable.MORE, c);
+        setIcon(R.id.select_cancel, IconDrawable.CLOSE, c);
+        setIcon(R.id.select_all, IconDrawable.SELECT_ALL, c);
+        setIcon(R.id.select_range, IconDrawable.RANGE, c);
+        setIcon(R.id.icon_copy, IconDrawable.COPY, c);
+        setIcon(R.id.icon_move, IconDrawable.MOVE, c);
+        setIcon(R.id.icon_rename, IconDrawable.RENAME, c);
+        setIcon(R.id.icon_delete, IconDrawable.DELETE, c);
+        setIcon(R.id.icon_more, IconDrawable.MORE, c);
+        setIcon(R.id.path_edit_button, IconDrawable.RENAME, c);
+    }
+
+    private void buildPathBar(String path) {
+        final LinearLayout bar = findViewById(R.id.path_segments);
+        bar.removeAllViews();
+        final View home = makePathPart("Home");
+        home.setOnClickListener(v -> showHome());
+        bar.addView(home);
+        if (path != null) {
+            final String[] parts = path.split("/");
+            final StringBuilder prefix = new StringBuilder();
+            for (final String part : parts) {
+                if (part.isEmpty()) continue;
+                prefix.append('/').append(part);
+                final String target = prefix.toString();
+                final TextView sep = new TextView(this);
+                sep.setText(" > ");
+                sep.setTextColor(0xFF9E9E9E);
+                bar.addView(sep);
+                final View seg = makePathPart(part);
+                seg.setOnClickListener(v -> listItem(new File(target)));
+                bar.addView(seg);
+            }
+        }
+        final View scroll = findViewById(R.id.path_scroll);
+        scroll.post(() -> ((HorizontalScrollView) scroll).fullScroll(View.FOCUS_RIGHT));
+    }
+
+    private TextView makePathPart(String text) {
+        final TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(14);
+        tv.setPadding(dp(4), dp(8), dp(4), dp(8));
+        tv.setClickable(true);
+        return tv;
+    }
+
+    private void showMoreDialog() {
+        final ArrayList<String> labels = new ArrayList<>();
+        final ArrayList<Runnable> actions = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.DONUT) {
+            labels.add("Share");
+            actions.add(() -> {
+                fopen.share(getSelectedFiles());
+                currentState.changeTo(AppState.Mode.IDLE);
+            });
+        }
+        if (currentSelectedFiles.size() == 1) {
+            labels.add("Copy path");
+            actions.add(this::copyFilePath);
+        }
+        labels.add("Invert selection");
+        actions.add(() -> forEachItem(item -> selectFiles(item.file, item)));
+
+        final Dialog dialog = new Dialog(this, getCurrentDialogTheme());
+        dialog.setTitle("More");
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < labels.size(); i++) {
+            final Runnable action = actions.get(i);
+            final TextView item = new TextView(this);
+            item.setText(labels.get(i));
+            item.setTextSize(17);
+            item.setPadding(dp(20), dp(14), dp(20), dp(14));
+            item.setOnClickListener(v -> {
+                dialog.dismiss();
+                action.run();
+            });
+            box.addView(item, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        dialog.setContentView(box);
+        dialog.show();
+    }
+
+    private void setupTopBar() {
         findViewById(R.id.sidebar_button).setOnClickListener(v ->
                 setSidebarVisible(findViewById(R.id.sidebar).getVisibility() != View.VISIBLE));
         findViewById(R.id.sidebar_scrim).setOnClickListener(v -> setSidebarVisible(false));
 
         findViewById(R.id.menu_button).setOnClickListener(v -> {
             final View menuList = findViewById(R.id.menu_list);
-            if (menuList.isShown()) {
-                menuList.setVisibility(View.GONE);
-                if (currentState.mode == AppState.Mode.SELECT)
-                    setViewVisibility(R.id.quick_selection, View.VISIBLE);
+            menuList.setVisibility(menuList.isShown() ? View.GONE : View.VISIBLE);
+        });
+
+        findViewById(R.id.search_button).setOnClickListener(v -> {
+            final EditText filterBox = findViewById(R.id.filter);
+            if (filterBox.getVisibility() == View.VISIBLE) {
+                filterBox.setText("");
+                filterBox.setVisibility(View.GONE);
+                findViewById(R.id.title).setVisibility(View.VISIBLE);
             } else {
-                menuList.setVisibility(View.VISIBLE);
-                setViewVisibility(R.id.quick_selection, View.GONE);
+                findViewById(R.id.title).setVisibility(View.GONE);
+                filterBox.setVisibility(View.VISIBLE);
+                filterBox.requestFocus();
             }
+        });
+
+        findViewById(R.id.path_edit_button).setOnClickListener(v -> {
+            final EditText input = findViewById(R.id.path_input);
+            if (input.getVisibility() == View.VISIBLE) {
+                input.setVisibility(View.GONE);
+                findViewById(R.id.path_scroll).setVisibility(View.VISIBLE);
+            } else {
+                input.setText(currentState.filePath == null ? "" : currentState.filePath);
+                findViewById(R.id.path_scroll).setVisibility(View.GONE);
+                input.setVisibility(View.VISIBLE);
+                input.requestFocus();
+            }
+        });
+
+        ((EditText) findViewById(R.id.path_input)).setOnEditorActionListener((tv, actionId, event) -> {
+            final File target = new File(tv.getText().toString().trim());
+            if (target.isDirectory() && folderAccessible(target)) {
+                tv.setVisibility(View.GONE);
+                findViewById(R.id.path_scroll).setVisibility(View.VISIBLE);
+                listItem(target);
+            } else {
+                ToastHelper.showShort(this, "Not a folder");
+            }
+            return true;
         });
 
         ((EditText) findViewById(R.id.filter)).addTextChangedListener(new TextWatcher() {
@@ -739,11 +902,6 @@ public class MainActivity extends Activity {
     }
 
     private void setupSingleSelectMenu() {
-        findViewById(R.id.single_select_copy_path).setOnClickListener(v -> {
-            copyFilePath();
-            currentState.changeTo(AppState.Mode.IDLE);
-        });
-
         findViewById(R.id.single_select_rename).setOnClickListener(v -> {
             ((EditText) renameDialog.findViewById(R.id.new_name)).setText(currentSelectedFiles.get(0).getName());
             renameDialog.show();
@@ -783,18 +941,7 @@ public class MainActivity extends Activity {
 
         findViewById(R.id.select_range).setOnClickListener(v -> selectBetweenLastTwo());
 
-        findViewById(R.id.invert_select_all)
-                .setOnClickListener(v -> forEachItem(item -> selectFiles(item.file, item)));
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.DONUT) {
-            findViewById(R.id.share_selected)
-                    .setOnClickListener(v -> {
-                        fopen.share(getSelectedFiles());
-                        currentState.changeTo(AppState.Mode.IDLE);
-                    });
-        } else {
-            setViewVisibility(R.id.share_selected, View.GONE);
-        }
+        findViewById(R.id.op_more).setOnClickListener(v -> showMoreDialog());
     }
 
     private void setupPasteMenu() {
@@ -1059,8 +1206,7 @@ public class MainActivity extends Activity {
         void enterIdle() {
             setViewVisibility(R.id.paste_operation, View.GONE);
             setViewVisibility(R.id.select_operation, View.GONE);
-            setViewVisibility(R.id.quick_selection, View.GONE);
-            setViewVisibility(R.id.single_select_operation, View.GONE);
+            setViewVisibility(R.id.select_bar, View.GONE);
             forEachItem(item -> item.setBackgroundColor(Color.TRANSPARENT));
             currentSelectedFiles.clear();
         }
@@ -1068,15 +1214,14 @@ public class MainActivity extends Activity {
         void enterSelect() {
             setViewVisibility(R.id.paste_operation, View.GONE);
             setViewVisibility(R.id.select_operation, View.VISIBLE);
-            setViewVisibility(R.id.quick_selection, View.VISIBLE);
+            setViewVisibility(R.id.select_bar, View.VISIBLE);
             setViewVisibility(R.id.menu_list, View.GONE);
         }
 
         void enterPaste() {
             setViewVisibility(R.id.select_operation, View.GONE);
-            setViewVisibility(R.id.quick_selection, View.GONE);
+            setViewVisibility(R.id.select_bar, View.GONE);
             setViewVisibility(R.id.paste_operation, View.VISIBLE);
-            setViewVisibility(R.id.single_select_operation, View.GONE);
         }
 
         void enterOpenFile() {

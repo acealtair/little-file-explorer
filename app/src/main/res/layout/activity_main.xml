@@ -13,55 +13,48 @@
     a:layout_height="wrap_content"
     a:layout_alignParentLeft="true"
     a:layout_alignParentTop="true"
-    a:layout_gravity="start"
     a:background="?attr/topbarbg"
-    a:orientation="horizontal"
     tools:ignore="RtlHardcoded">
 
-    <Button
+    <ImageView
       a:id="@+id/sidebar_button"
-      a:layout_width="wrap_content"
-      a:layout_height="wrap_content"
+      a:layout_width="48dp"
+      a:layout_height="48dp"
       a:layout_alignParentLeft="true"
       a:layout_alignParentTop="true"
-      a:padding="10dp"
-      a:text=" = "
-      a:textSize="30sp"
-      tools:ignore="HardcodedText"/>
+      a:padding="12dp"
+      a:scaleType="fitCenter"/>
 
-    <Button
-      a:id="@+id/back_button"
-      a:layout_width="wrap_content"
-      a:layout_height="wrap_content"
-      a:layout_toRightOf="@id/sidebar_button"
-      a:layout_alignParentTop="true"
-      a:padding="10dp"
-      a:text=" &lt;- "
-      a:textSize="30sp"
-      tools:ignore="HardcodedText"/>
-
-    <Button
+    <ImageView
       a:id="@+id/menu_button"
-      a:layout_width="wrap_content"
-      a:layout_height="wrap_content"
-      a:layout_alignParentTop="true"
+      a:layout_width="48dp"
+      a:layout_height="48dp"
       a:layout_alignParentRight="true"
-      a:padding="10dp"
-      a:text=" ||| "
-      a:textSize="30sp"
-      tools:ignore="HardcodedText"/>
+      a:layout_alignParentTop="true"
+      a:padding="12dp"
+      a:scaleType="fitCenter"/>
+
+    <ImageView
+      a:id="@+id/search_button"
+      a:layout_width="48dp"
+      a:layout_height="48dp"
+      a:layout_alignParentTop="true"
+      a:layout_toLeftOf="@id/menu_button"
+      a:padding="12dp"
+      a:scaleType="fitCenter"/>
 
     <TextView
       a:id="@+id/title"
       a:layout_width="match_parent"
-      a:layout_height="wrap_content"
+      a:layout_height="48dp"
       a:layout_alignParentTop="true"
-      a:paddingLeft="5dp"
-      a:paddingRight="5dp"
-      a:layout_toLeftOf="@id/menu_button"
-      a:layout_toRightOf="@id/back_button"
+      a:layout_toLeftOf="@id/search_button"
+      a:layout_toRightOf="@id/sidebar_button"
       a:background="@android:color/transparent"
-      a:ellipsize="start"
+      a:ellipsize="end"
+      a:gravity="center_vertical"
+      a:paddingLeft="6dp"
+      a:paddingRight="6dp"
       a:singleLine="true"
       a:textSize="20sp"/>
 
@@ -70,24 +63,106 @@
       style="@style/editTextStyle"
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
-      a:singleLine="true"
-      a:padding="0dp"
       a:layout_below="@id/title"
-      a:layout_toLeftOf="@id/menu_button"
-      a:layout_toRightOf="@id/back_button"
-      a:layout_alignBottom="@id/back_button"
       a:hint="filter text"
+      a:padding="6dp"
+      a:singleLine="true"
+      a:visibility="gone"
       tools:ignore="HardcodedText"/>
 
+    <RelativeLayout
+      a:id="@+id/select_bar"
+      a:layout_width="match_parent"
+      a:layout_height="48dp"
+      a:layout_alignParentLeft="true"
+      a:layout_alignParentTop="true"
+      a:background="?attr/topbarbg"
+      a:visibility="gone">
 
-  
+      <ImageView
+        a:id="@+id/select_cancel"
+        a:layout_width="48dp"
+        a:layout_height="48dp"
+        a:layout_alignParentLeft="true"
+        a:padding="12dp"
+        a:scaleType="fitCenter"/>
+
+      <ImageView
+        a:id="@+id/select_range"
+        a:layout_width="48dp"
+        a:layout_height="48dp"
+        a:layout_alignParentRight="true"
+        a:padding="12dp"
+        a:scaleType="fitCenter"/>
+
+      <ImageView
+        a:id="@+id/select_all"
+        a:layout_width="48dp"
+        a:layout_height="48dp"
+        a:layout_toLeftOf="@id/select_range"
+        a:padding="12dp"
+        a:scaleType="fitCenter"/>
+
+      <TextView
+        a:id="@+id/select_count"
+        a:layout_width="match_parent"
+        a:layout_height="48dp"
+        a:layout_toLeftOf="@id/select_all"
+        a:layout_toRightOf="@id/select_cancel"
+        a:gravity="center_vertical"
+        a:paddingLeft="6dp"
+        a:textSize="20sp"/>
+    </RelativeLayout>
+  </RelativeLayout>
+
+  <RelativeLayout
+    a:id="@+id/path_bar"
+    a:layout_width="match_parent"
+    a:layout_height="40dp"
+    a:layout_below="@id/header"
+    a:background="?attr/topbarbg"
+    tools:ignore="RtlHardcoded">
+
+    <ImageView
+      a:id="@+id/path_edit_button"
+      a:layout_width="40dp"
+      a:layout_height="40dp"
+      a:layout_alignParentRight="true"
+      a:padding="10dp"
+      a:scaleType="fitCenter"/>
+
+    <HorizontalScrollView
+      a:id="@+id/path_scroll"
+      a:layout_width="match_parent"
+      a:layout_height="40dp"
+      a:layout_toLeftOf="@id/path_edit_button"
+      a:scrollbars="none">
+
+      <LinearLayout
+        a:id="@+id/path_segments"
+        a:layout_width="wrap_content"
+        a:layout_height="match_parent"
+        a:gravity="center_vertical"
+        a:orientation="horizontal"/>
+    </HorizontalScrollView>
+
+    <EditText
+      a:id="@+id/path_input"
+      style="@style/editTextStyle"
+      a:layout_width="match_parent"
+      a:layout_height="40dp"
+      a:layout_toLeftOf="@id/path_edit_button"
+      a:imeOptions="actionGo"
+      a:padding="6dp"
+      a:singleLine="true"
+      a:visibility="gone"/>
   </RelativeLayout>
 
   <ScrollView
     a:id="@+id/home_scroll"
     a:layout_width="match_parent"
     a:layout_height="match_parent"
-    a:layout_below="@id/header"
+    a:layout_below="@id/path_bar"
     a:visibility="gone">
 
     <LinearLayout
@@ -102,21 +177,24 @@
     a:id="@+id/list_scroll"
     a:layout_width="match_parent"
     a:layout_height="match_parent"
-    a:layout_below="@id/header">
+    a:layout_below="@id/path_bar">
 
     <LinearLayout
       a:id="@+id/list"
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
       a:orientation="vertical"
-      a:padding="6dp"/>
+      a:paddingBottom="70dp"
+      a:paddingLeft="6dp"
+      a:paddingRight="6dp"
+      a:paddingTop="6dp"/>
   </ScrollView>
 
   <LinearLayout
     a:id="@+id/drive_list"
     a:layout_width="match_parent"
     a:layout_height="wrap_content"
-    a:layout_below="@id/header"
+    a:layout_below="@id/path_bar"
     a:orientation="vertical"
     a:padding="6dp"/>
 
@@ -124,16 +202,16 @@
     a:id="@+id/menu_list"
     a:layout_width="wrap_content"
     a:layout_height="wrap_content"
-    a:layout_below="@id/header"
     a:layout_alignParentRight="true"
+    a:layout_below="@id/header"
     a:orientation="vertical"
     tools:ignore="RtlHardcoded">
 
     <Button
-        a:id="@+id/menu_toggle_theme"
-        a:layout_width="match_parent"
-        a:layout_height="wrap_content"
-        tools:ignore="HardcodedText"/>
+      a:id="@+id/menu_toggle_theme"
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      tools:ignore="HardcodedText"/>
 
     <Button
       a:id="@+id/menu_toggle_hidden"
@@ -165,115 +243,146 @@
   </LinearLayout>
 
   <LinearLayout
-    a:id="@+id/quick_selection"
-    a:layout_width="wrap_content"
-    a:layout_height="wrap_content"
-    a:layout_below="@id/header"
-    a:layout_alignParentRight="true"
-    a:orientation="vertical"
-    tools:ignore="RtlHardcoded">
-
-    <Button
-      a:id="@+id/select_all"
-      a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      a:text="Select all"
-      tools:ignore="HardcodedText"/>
-
-    <Button
-      a:id="@+id/select_range"
-      a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      a:text="Select range"
-      tools:ignore="HardcodedText"/>
-
-    <Button
-      a:id="@+id/invert_select_all"
-      a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      a:text="Invert select all"
-      tools:ignore="HardcodedText"/>
-
-    <Button
-      a:id="@+id/share_selected"
-      a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      a:text="Share selected"
-      tools:ignore="HardcodedText"/>
-
-  </LinearLayout>
-
-  <LinearLayout
-    a:id="@+id/single_select_operation"
-    a:layout_width="wrap_content"
-    a:layout_height="wrap_content"
-    a:layout_above="@id/select_operation"
-    a:layout_centerInParent="true"
-    a:orientation="horizontal">
-
-    <Button
-      a:id="@+id/single_select_rename"
-      a:layout_width="wrap_content"
-      a:layout_height="wrap_content"
-      a:text="Rename"
-      tools:ignore="HardcodedText"/>
-
-    <Button
-      a:id="@+id/single_select_copy_path"
-      a:layout_width="wrap_content"
-      a:layout_height="wrap_content"
-      a:text="Copy Path"
-      tools:ignore="HardcodedText"/>
-
-  </LinearLayout>
-
-  <LinearLayout
     a:id="@+id/select_operation"
-    a:layout_width="wrap_content"
+    a:layout_width="match_parent"
     a:layout_height="wrap_content"
     a:layout_alignParentBottom="true"
-    a:layout_centerInParent="true"
+    a:background="?attr/topbarbg"
     a:orientation="horizontal"
-    a:padding="6dp">
+    a:visibility="gone">
 
-    <Button
-      a:id="@+id/select_cut"
-      a:layout_width="wrap_content"
-      a:layout_height="wrap_content"
-      a:text="Cut"
-      tools:ignore="HardcodedText"/>
-
-    <Button
+    <LinearLayout
       a:id="@+id/select_copy"
-      a:layout_width="wrap_content"
+      a:layout_width="0dp"
       a:layout_height="wrap_content"
-      a:text="Copy"
-      tools:ignore="HardcodedText"/>
+      a:layout_weight="1"
+      a:clickable="true"
+      a:gravity="center_horizontal"
+      a:orientation="vertical"
+      a:paddingBottom="6dp"
+      a:paddingTop="6dp">
 
-    <Button
+      <ImageView
+        a:id="@+id/icon_copy"
+        a:layout_width="28dp"
+        a:layout_height="28dp"
+        a:scaleType="fitCenter"/>
+
+      <TextView
+        a:layout_width="wrap_content"
+        a:layout_height="wrap_content"
+        a:text="Copy"
+        a:textSize="11sp"
+        tools:ignore="HardcodedText"/>
+    </LinearLayout>
+    <LinearLayout
+      a:id="@+id/select_cut"
+      a:layout_width="0dp"
+      a:layout_height="wrap_content"
+      a:layout_weight="1"
+      a:clickable="true"
+      a:gravity="center_horizontal"
+      a:orientation="vertical"
+      a:paddingBottom="6dp"
+      a:paddingTop="6dp">
+
+      <ImageView
+        a:id="@+id/icon_move"
+        a:layout_width="28dp"
+        a:layout_height="28dp"
+        a:scaleType="fitCenter"/>
+
+      <TextView
+        a:layout_width="wrap_content"
+        a:layout_height="wrap_content"
+        a:text="Move"
+        a:textSize="11sp"
+        tools:ignore="HardcodedText"/>
+    </LinearLayout>
+    <LinearLayout
+      a:id="@+id/single_select_rename"
+      a:layout_width="0dp"
+      a:layout_height="wrap_content"
+      a:layout_weight="1"
+      a:clickable="true"
+      a:gravity="center_horizontal"
+      a:orientation="vertical"
+      a:paddingBottom="6dp"
+      a:paddingTop="6dp">
+
+      <ImageView
+        a:id="@+id/icon_rename"
+        a:layout_width="28dp"
+        a:layout_height="28dp"
+        a:scaleType="fitCenter"/>
+
+      <TextView
+        a:layout_width="wrap_content"
+        a:layout_height="wrap_content"
+        a:text="Rename"
+        a:textSize="11sp"
+        tools:ignore="HardcodedText"/>
+    </LinearLayout>
+    <LinearLayout
       a:id="@+id/select_delete"
-      a:layout_width="wrap_content"
+      a:layout_width="0dp"
       a:layout_height="wrap_content"
-      a:text="Delete"
-      tools:ignore="HardcodedText"/>
+      a:layout_weight="1"
+      a:clickable="true"
+      a:gravity="center_horizontal"
+      a:orientation="vertical"
+      a:paddingBottom="6dp"
+      a:paddingTop="6dp">
 
-    <Button
-      a:id="@+id/select_cancel"
-      a:layout_width="wrap_content"
+      <ImageView
+        a:id="@+id/icon_delete"
+        a:layout_width="28dp"
+        a:layout_height="28dp"
+        a:scaleType="fitCenter"/>
+
+      <TextView
+        a:layout_width="wrap_content"
+        a:layout_height="wrap_content"
+        a:text="Delete"
+        a:textSize="11sp"
+        tools:ignore="HardcodedText"/>
+    </LinearLayout>
+    <LinearLayout
+      a:id="@+id/op_more"
+      a:layout_width="0dp"
       a:layout_height="wrap_content"
-      a:text="Cancel"
-      tools:ignore="HardcodedText"/>
+      a:layout_weight="1"
+      a:clickable="true"
+      a:gravity="center_horizontal"
+      a:orientation="vertical"
+      a:paddingBottom="6dp"
+      a:paddingTop="6dp">
 
+      <ImageView
+        a:id="@+id/icon_more"
+        a:layout_width="28dp"
+        a:layout_height="28dp"
+        a:scaleType="fitCenter"/>
+
+      <TextView
+        a:layout_width="wrap_content"
+        a:layout_height="wrap_content"
+        a:text="More"
+        a:textSize="11sp"
+        tools:ignore="HardcodedText"/>
+    </LinearLayout>
   </LinearLayout>
 
   <LinearLayout
     a:id="@+id/paste_operation"
-    a:layout_width="wrap_content"
+    a:layout_width="match_parent"
     a:layout_height="wrap_content"
     a:layout_alignParentBottom="true"
-    a:layout_centerInParent="true"
+    a:background="?attr/topbarbg"
+    a:gravity="center_horizontal"
     a:orientation="horizontal"
-    a:padding="6dp">
+    a:padding="6dp"
+    a:visibility="gone">
 
     <Button
       a:id="@+id/paste_paste"
@@ -288,8 +397,8 @@
       a:layout_height="wrap_content"
       a:text="Cancel"
       tools:ignore="HardcodedText"/>
-
   </LinearLayout>
+
   <View
     a:id="@+id/sidebar_scrim"
     a:layout_width="match_parent"
