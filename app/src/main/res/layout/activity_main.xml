@@ -403,64 +403,28 @@
     a:id="@+id/sidebar_scrim"
     a:layout_width="match_parent"
     a:layout_height="match_parent"
-    a:layout_below="@id/header"
-    a:background="#80000000"
+    a:background="#B0000000"
     a:clickable="true"
     a:visibility="gone"/>
 
   <LinearLayout
     a:id="@+id/sidebar"
-    a:layout_width="260dp"
+    a:layout_width="280dp"
     a:layout_height="match_parent"
-    a:layout_below="@id/header"
     a:background="?attr/topbarbg"
     a:clickable="true"
     a:orientation="vertical"
-    a:padding="16dp"
     a:visibility="gone">
 
-    <TextView
+    <ScrollView
       a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      a:paddingBottom="16dp"
-      a:text="File Explorer"
-      a:textSize="22sp"
-      tools:ignore="HardcodedText"/>
+      a:layout_height="match_parent">
 
-    <TextView
-      a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      a:paddingTop="12dp"
-      a:paddingBottom="12dp"
-      a:text="Home"
-      a:textSize="16sp"
-      tools:ignore="HardcodedText"/>
-
-    <TextView
-      a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      a:paddingTop="12dp"
-      a:paddingBottom="12dp"
-      a:text="Favorites"
-      a:textSize="16sp"
-      tools:ignore="HardcodedText"/>
-
-    <TextView
-      a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      a:paddingTop="12dp"
-      a:paddingBottom="12dp"
-      a:text="Recent"
-      a:textSize="16sp"
-      tools:ignore="HardcodedText"/>
-
-    <TextView
-      a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      a:paddingTop="12dp"
-      a:paddingBottom="12dp"
-      a:text="Settings"
-      a:textSize="16sp"
-      tools:ignore="HardcodedText"/>
+      <LinearLayout
+        a:id="@+id/tab_list"
+        a:layout_width="match_parent"
+        a:layout_height="wrap_content"
+        a:orientation="vertical"/>
+    </ScrollView>
   </LinearLayout>
 </RelativeLayout>
