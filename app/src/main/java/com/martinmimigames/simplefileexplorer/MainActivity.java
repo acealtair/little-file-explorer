@@ -552,12 +552,8 @@ public class MainActivity extends Activity {
     /** picks an icon from the folder state or the file extension */
     private int iconFor(final File file) {
         if (file.isDirectory()) {
-            String[] children = null;
-            try {
-                children = file.list();
-            } catch (SecurityException ignored) {
-            }
-            return children != null && children.length > 0 ? R.drawable.folder_full : R.drawable.folder_empty;
+            // Folder contents are intentionally not inspected while listing a parent.
+            return R.drawable.folder_full;
         }
         final String name = file.getName().toLowerCase(Locale.ROOT);
         final int dot = name.lastIndexOf('.');
