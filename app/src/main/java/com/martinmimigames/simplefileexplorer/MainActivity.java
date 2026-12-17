@@ -446,13 +446,18 @@ public class MainActivity extends Activity {
     private ImageView pixelImage(final int res, final int dpSize) {
         final ImageView view = new ImageView(this);
         final Bitmap scaled;
+        // All file icons are 12x12 atlas cells. Check the scaled cache before
+        // decoding the source PNG: the previous code decoded it for every row.
+        final int factor = Math.max(1, Math.round(dp(dpSize) / 12.0f));
+        final int key = res * 64 + factor;
         synchronized (iconCache) {
-            final Bitmap source = BitmapFactory.decodeResource(getResources(), res, noScaling());
-            final int factor = Math.max(1, Math.round(dp(dpSize) / (float) source.getWidth()));
-            final int key = res * 64 + factor;
             Bitmap cached = iconCache.get(key);
             if (cached == null) {
-                cached = Bitmap.createScaledBitmap(source, source.getWidth() * factor, source.getHeight() * factor, false);
+                final Bitmap source = BitmapFactory.decodeResource(getResources(), res, noScaling());
+                if (source == null) return view;
+                cached = Bitmap.createScaledBitmap(source, source.getWidth() * factor,
+                        source.getHeight() * factor, false);
+                if (cached != source) source.recycle();
                 cached.setDensity(Bitmap.DENSITY_NONE);
                 iconCache.put(key, cached);
             }
