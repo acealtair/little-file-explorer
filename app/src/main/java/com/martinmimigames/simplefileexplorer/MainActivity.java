@@ -370,7 +370,7 @@ public class MainActivity extends Activity {
 
     private void appendStorageSummary() {
         if (pendingStorageSummary != null && !pendingStorageSummary.isEmpty()) {
-            addDialog(pendingStorageSummary + "\\n", 16);
+            addDialog(pendingStorageSummary + "\n", 16);
             pendingStorageSummary = null;
         }
     }
