@@ -104,13 +104,9 @@ public class ItemView extends LinearLayout {
     private static String describe(final File file) {
         final String date = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(new Date(file.lastModified()));
         if (file.isDirectory()) {
-            String[] children = null;
-            try {
-                children = file.list();
-            } catch (SecurityException ignored) {
-            }
-            final int count = children == null ? 0 : children.length;
-            return count + (count == 1 ? " item" : " items") + "   " + date;
+            // Do not enumerate a child directory just to draw its parent row.
+            // That turns one directory listing into hundreds of extra disk scans.
+            return "Folder   " + date;
         }
         return FileOperation.getReadableMemorySize(file.length()) + "   " + date;
     }
