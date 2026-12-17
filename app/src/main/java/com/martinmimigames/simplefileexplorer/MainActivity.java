@@ -12,7 +12,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.StatFs;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import com.martinmimigames.simplefileexplorer.layout.DeleteConfirmationDialogContainer;
@@ -164,10 +166,7 @@ public class MainActivity extends Activity {
                 if (checkPermission())
                     listItem(currentState.filePath);
             } else {
-                for (File folder : FileOperation.getAllStorages(this)) {
-                    if (checkPermission()) runOnUiThread(() -> listItem(folder));
-                    break;
-                }
+                if (checkPermission()) showHome();
             }
         });
     }
@@ -212,6 +211,8 @@ public class MainActivity extends Activity {
     private boolean updateDirectoryView(File folder) {
 
         runOnUiThread(() -> {
+            findViewById(R.id.home_scroll).setVisibility(View.GONE);
+            findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
             mainListView.removeAllViews();
             ((TextView) findViewById(R.id.title)).setText(currentState.filePath);
 
@@ -385,7 +386,7 @@ public class MainActivity extends Activity {
     private ImageView getImageView(int imageId) {
         final ImageView imageView = new ImageView(this);
         imageView.setImageResource(imageId);
-        final int width10 = width / 8;
+        final int width10 = dp(40);
         imageView.setAdjustViewBounds(true);
         imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
         imageView.setMinimumWidth(width10);
@@ -415,6 +416,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (findViewById(R.id.sidebar).getVisibility() == View.VISIBLE) {
+            setSidebarVisible(false);
+            return;
+        }
         if (!returnToParent())
             super.onBackPressed();
     }
@@ -425,14 +430,188 @@ public class MainActivity extends Activity {
      * @return false if failed, else true
      */
     boolean returnToParent() {
-        if (currentState.parent == null || !folderAccessible(currentState.parent))
+        // already on the home page
+        if (currentState.filePath == null)
             return false;
+        // top of a storage: go to the home page instead of leaving the app
+        if (currentState.parent == null || !folderAccessible(currentState.parent)) {
+            showHome();
+            return true;
+        }
         listItem(currentState.parent);
         return true;
     }
 
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void setSidebarVisible(boolean visible) {
+        final int visibility = visible ? View.VISIBLE : View.GONE;
+        findViewById(R.id.sidebar).setVisibility(visibility);
+        findViewById(R.id.sidebar_scrim).setVisibility(visibility);
+    }
+
+    /** one shortcut on the home page */
+    private static final class HomeTile {
+        final String label;
+        final String info;
+        final int icon;
+        final File target;
+
+        HomeTile(String label, String info, int icon, File target) {
+            this.label = label;
+            this.info = info;
+            this.icon = icon;
+            this.target = target;
+        }
+    }
+
+    private String storageInfo(File storage) {
+        try {
+            if (Build.VERSION.SDK_INT >= 18) {
+                StatFs stat = new StatFs(storage.getPath());
+                long total = stat.getTotalBytes();
+                long used = total - stat.getAvailableBytes();
+                return FileOperation.getReadableMemorySize(used) + " / " + FileOperation.getReadableMemorySize(total);
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
+    }
+
+    private void addShortcut(ArrayList<HomeTile> tiles, String label, File folder, int icon) {
+        if (folder.isDirectory() && folderAccessible(folder))
+            tiles.add(new HomeTile(label, "", icon, folder));
+    }
+
+    /** shows the home page: a grid of shortcuts to storages and common folders */
+    private void showHome() {
+        runOnUiThread(() -> {
+            currentState.changeTo(AppState.Mode.IDLE);
+            currentState.filePath = null;
+            currentState.parent = null;
+            ((TextView) findViewById(R.id.title)).setText("Home");
+            buildHome();
+            findViewById(R.id.list_scroll).setVisibility(View.GONE);
+            findViewById(R.id.home_scroll).setVisibility(View.VISIBLE);
+        });
+    }
+
+    private void buildHome() {
+        final LinearLayout content = findViewById(R.id.home_content);
+        content.removeAllViews();
+
+        final ArrayList<HomeTile> tiles = new ArrayList<>();
+        final File[] storages = FileOperation.getAllStorages(this);
+        for (int i = 0; i < storages.length; i++) {
+            if (!folderAccessible(storages[i])) continue;
+            tiles.add(new HomeTile(i == 0 ? "Main storage" : storages[i].getName(), storageInfo(storages[i]), R.drawable.folder, storages[i]));
+        }
+        if (storages.length > 0) {
+            final File root = storages[0];
+            addShortcut(tiles, "Downloads", new File(root, "Download"), R.drawable.folder);
+            addShortcut(tiles, "Images", new File(root, "Pictures"), R.drawable.picture);
+            addShortcut(tiles, "Audio", new File(root, "Music"), R.drawable.audio);
+            addShortcut(tiles, "Videos", new File(root, "Movies"), R.drawable.video);
+            addShortcut(tiles, "Camera", new File(root, "DCIM"), R.drawable.picture);
+        }
+
+        final int perRow = 3;
+        LinearLayout row = null;
+        for (int i = 0; i < tiles.size(); i++) {
+            if (i % perRow == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                content.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            }
+            final HomeTile tile = tiles.get(i);
+            final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            params.setMargins(dp(4), dp(4), dp(4), dp(4));
+            row.addView(makeTile(tile), params);
+        }
+        // pad the last row so tiles keep the same width
+        if (row != null && tiles.size() % perRow != 0) {
+            for (int k = tiles.size() % perRow; k < perRow; k++) {
+                row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+        }
+    }
+
+    private View makeTile(final HomeTile tile) {
+        final LinearLayout view = new LinearLayout(this);
+        view.setOrientation(LinearLayout.VERTICAL);
+        view.setGravity(Gravity.CENTER_HORIZONTAL);
+        view.setPadding(dp(6), dp(14), dp(6), dp(14));
+        view.setBackgroundResource(R.drawable.tile_bg);
+        view.setClickable(true);
+
+        final ImageView icon = new ImageView(this);
+        icon.setImageResource(tile.icon);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        view.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        final TextView label = new TextView(this);
+        label.setText(tile.label);
+        label.setTextSize(14);
+        label.setGravity(Gravity.CENTER);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        view.addView(label, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        if (!tile.info.isEmpty()) {
+            final TextView info = new TextView(this);
+            info.setText(tile.info);
+            info.setTextSize(11);
+            info.setTextColor(0xFF9E9E9E);
+            info.setGravity(Gravity.CENTER);
+            info.setSingleLine(true);
+            view.addView(info, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+
+        view.setOnClickListener(v -> {
+            if (checkPermission()) listItem(tile.target);
+        });
+        return view;
+    }
+
+    /**
+     * Selects every item between the last two selected ones (in list order).
+     */
+    private void selectBetweenLastTwo() {
+        final int count = currentSelectedFiles.size();
+        if (count < 2) {
+            ToastHelper.showShort(this, "Select two items first");
+            return;
+        }
+        final File first = currentSelectedFiles.get(count - 2);
+        final File second = currentSelectedFiles.get(count - 1);
+        int from = -1;
+        int to = -1;
+        for (int i = 0; i < mainListView.getChildCount(); i++) {
+            final View v = mainListView.getChildAt(i);
+            if (v instanceof ItemView item) {
+                if (item.file.equals(first)) from = i;
+                if (item.file.equals(second)) to = i;
+            }
+        }
+        if (from < 0 || to < 0) return;
+        final int low = Math.min(from, to);
+        final int high = Math.max(from, to);
+        for (int i = low + 1; i < high; i++) {
+            final View v = mainListView.getChildAt(i);
+            if (v instanceof ItemView item && item.getVisibility() == View.VISIBLE && !currentSelectedFiles.contains(item.file)) {
+                selectFiles(item.file, item);
+            }
+        }
+    }
+
     private void setupTopBar() {
         findViewById(R.id.back_button).setOnClickListener(v -> returnToParent());
+
+        findViewById(R.id.sidebar_button).setOnClickListener(v ->
+                setSidebarVisible(findViewById(R.id.sidebar).getVisibility() != View.VISIBLE));
+        findViewById(R.id.sidebar_scrim).setOnClickListener(v -> setSidebarVisible(false));
 
         findViewById(R.id.menu_button).setOnClickListener(v -> {
             final View menuList = findViewById(R.id.menu_list);
@@ -601,6 +780,8 @@ public class MainActivity extends Activity {
                             }
                         })
                 );
+
+        findViewById(R.id.select_range).setOnClickListener(v -> selectBetweenLastTwo());
 
         findViewById(R.id.invert_select_all)
                 .setOnClickListener(v -> forEachItem(item -> selectFiles(item.file, item)));

@@ -3,14 +3,20 @@ package com.martinmimigames.simplefileexplorer.view;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Color;
+import android.text.TextUtils;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import com.martinmimigames.simplefileexplorer.FileOperation;
 import mg.utils.helper.MainThread;
 
 import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 @SuppressLint("ViewConstructor")
 public class ItemView extends LinearLayout {
@@ -24,17 +30,53 @@ public class ItemView extends LinearLayout {
         this.setOnClickListener(onClickListener);
         this.setOnLongClickListener(onLongClickListener);
 
-        final TextView textView = new TextView(context);
-        textView.setText(file.getName());
-        textView.setBackgroundColor(Color.TRANSPARENT);
-        textView.setWidth(itemWidth - (itemWidth / 8));
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); //material list title
+        final float density = context.getResources().getDisplayMetrics().density;
+        this.setOrientation(HORIZONTAL);
+        this.setGravity(Gravity.CENTER_VERTICAL);
+        this.setPadding((int) (12 * density), (int) (8 * density), (int) (12 * density), (int) (8 * density));
+
+        final TextView nameView = new TextView(context);
+        nameView.setText(file.getName());
+        nameView.setBackgroundColor(Color.TRANSPARENT);
+        nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        nameView.setSingleLine(true);
+        nameView.setEllipsize(TextUtils.TruncateAt.END);
+
+        final TextView infoView = new TextView(context);
+        infoView.setText(describe(file));
+        infoView.setBackgroundColor(Color.TRANSPARENT);
+        infoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        infoView.setTextColor(0xFF9E9E9E);
+        infoView.setSingleLine(true);
+
+        final LinearLayout texts = new LinearLayout(context);
+        texts.setOrientation(VERTICAL);
+        texts.addView(nameView);
+        texts.addView(infoView);
+
+        final LayoutParams textParams = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+        textParams.leftMargin = (int) (12 * density);
 
         this.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         MainThread.run(() -> {
             this.addView(imageView);
-            this.addView(textView);
+            this.addView(texts, textParams);
             viewGroup.addView(this);
         });
+    }
+
+    /** second line of an entry: item count or size, then the modified date */
+    private static String describe(final File file) {
+        final String date = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(new Date(file.lastModified()));
+        if (file.isDirectory()) {
+            String[] children = null;
+            try {
+                children = file.list();
+            } catch (SecurityException ignored) {
+            }
+            final int count = children == null ? 0 : children.length;
+            return count + (count == 1 ? " item" : " items") + "   " + date;
+        }
+        return FileOperation.getReadableMemorySize(file.length()) + "   " + date;
     }
 }

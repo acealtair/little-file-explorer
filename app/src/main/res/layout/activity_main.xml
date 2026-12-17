@@ -19,10 +19,21 @@
     tools:ignore="RtlHardcoded">
 
     <Button
-      a:id="@+id/back_button"
+      a:id="@+id/sidebar_button"
       a:layout_width="wrap_content"
       a:layout_height="wrap_content"
       a:layout_alignParentLeft="true"
+      a:layout_alignParentTop="true"
+      a:padding="10dp"
+      a:text=" = "
+      a:textSize="30sp"
+      tools:ignore="HardcodedText"/>
+
+    <Button
+      a:id="@+id/back_button"
+      a:layout_width="wrap_content"
+      a:layout_height="wrap_content"
+      a:layout_toRightOf="@id/sidebar_button"
       a:layout_alignParentTop="true"
       a:padding="10dp"
       a:text=" &lt;- "
@@ -69,9 +80,26 @@
       tools:ignore="HardcodedText"/>
 
 
+  
   </RelativeLayout>
 
   <ScrollView
+    a:id="@+id/home_scroll"
+    a:layout_width="match_parent"
+    a:layout_height="match_parent"
+    a:layout_below="@id/header"
+    a:visibility="gone">
+
+    <LinearLayout
+      a:id="@+id/home_content"
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:orientation="vertical"
+      a:padding="6dp"/>
+  </ScrollView>
+
+  <ScrollView
+    a:id="@+id/list_scroll"
     a:layout_width="match_parent"
     a:layout_height="match_parent"
     a:layout_below="@id/header">
@@ -150,6 +178,13 @@
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
       a:text="Select all"
+      tools:ignore="HardcodedText"/>
+
+    <Button
+      a:id="@+id/select_range"
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:text="Select range"
       tools:ignore="HardcodedText"/>
 
     <Button
@@ -254,5 +289,69 @@
       a:text="Cancel"
       tools:ignore="HardcodedText"/>
 
+  </LinearLayout>
+  <View
+    a:id="@+id/sidebar_scrim"
+    a:layout_width="match_parent"
+    a:layout_height="match_parent"
+    a:layout_below="@id/header"
+    a:background="#80000000"
+    a:clickable="true"
+    a:visibility="gone"/>
+
+  <LinearLayout
+    a:id="@+id/sidebar"
+    a:layout_width="260dp"
+    a:layout_height="match_parent"
+    a:layout_below="@id/header"
+    a:background="?attr/topbarbg"
+    a:clickable="true"
+    a:orientation="vertical"
+    a:padding="16dp"
+    a:visibility="gone">
+
+    <TextView
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:paddingBottom="16dp"
+      a:text="File Explorer"
+      a:textSize="22sp"
+      tools:ignore="HardcodedText"/>
+
+    <TextView
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:paddingTop="12dp"
+      a:paddingBottom="12dp"
+      a:text="Home"
+      a:textSize="16sp"
+      tools:ignore="HardcodedText"/>
+
+    <TextView
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:paddingTop="12dp"
+      a:paddingBottom="12dp"
+      a:text="Favorites"
+      a:textSize="16sp"
+      tools:ignore="HardcodedText"/>
+
+    <TextView
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:paddingTop="12dp"
+      a:paddingBottom="12dp"
+      a:text="Recent"
+      a:textSize="16sp"
+      tools:ignore="HardcodedText"/>
+
+    <TextView
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:paddingTop="12dp"
+      a:paddingBottom="12dp"
+      a:text="Settings"
+      a:textSize="16sp"
+      tools:ignore="HardcodedText"/>
   </LinearLayout>
 </RelativeLayout>
