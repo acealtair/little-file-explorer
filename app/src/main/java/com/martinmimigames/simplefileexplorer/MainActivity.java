@@ -230,6 +230,8 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {
             findViewById(R.id.home_scroll).setVisibility(View.GONE);
             findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
+            findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
+            findViewById(R.id.search_button).setVisibility(View.VISIBLE);
             mainListView.removeAllViews();
             ((TextView) findViewById(R.id.title)).setText(shownName);
             buildPathBar(folderPath);
@@ -668,12 +670,18 @@ public class MainActivity extends Activity {
             });
             row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-            final ImageView close = new ImageView(this);
-            close.setImageDrawable(new IconDrawable(IconDrawable.CLOSE, fg));
-            close.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            close.setPadding(dp(14), dp(14), dp(14), dp(14));
-            close.setOnClickListener(v -> closeTab(index));
-            row.addView(close, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            if (tabs.size() > 1) {
+                final ImageView close = new ImageView(this);
+                close.setImageDrawable(new IconDrawable(IconDrawable.CLOSE, fg));
+                close.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                close.setPadding(dp(14), dp(14), dp(14), dp(14));
+                close.setOnClickListener(v -> closeTab(index));
+                row.addView(close, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            } else {
+                // keep the row the same height as rows that have an X
+                name.setMinimumHeight(dp(48));
+                name.setGravity(Gravity.CENTER_VERTICAL);
+            }
 
             list.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
             list.addView(makeDivider());
@@ -810,7 +818,13 @@ public class MainActivity extends Activity {
             currentState.changeTo(AppState.Mode.IDLE);
             currentState.filePath = null;
             currentState.parent = null;
-            ((TextView) findViewById(R.id.title)).setText("Home");
+            ((TextView) findViewById(R.id.title)).setText("Files");
+            findViewById(R.id.path_bar).setVisibility(View.GONE);
+            findViewById(R.id.search_button).setVisibility(View.INVISIBLE);
+            final EditText filterBox = findViewById(R.id.filter);
+            filterBox.setText("");
+            filterBox.setVisibility(View.GONE);
+            findViewById(R.id.title).setVisibility(View.VISIBLE);
             buildPathBar(null);
             buildHome();
             findViewById(R.id.list_scroll).setVisibility(View.GONE);
@@ -843,17 +857,19 @@ public class MainActivity extends Activity {
             if (i % perRow == 0) {
                 row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
-                content.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                row.setMinimumHeight(dp(120));
+                // every row gets an equal share of the screen height
+                content.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
             }
             final HomeTile tile = tiles.get(i);
-            final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
             params.setMargins(dp(4), dp(4), dp(4), dp(4));
             row.addView(makeTile(tile), params);
         }
         // pad the last row so tiles keep the same width
         if (row != null && tiles.size() % perRow != 0) {
             for (int k = tiles.size() % perRow; k < perRow; k++) {
-                row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+                row.addView(new View(this), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
             }
         }
     }
@@ -861,7 +877,7 @@ public class MainActivity extends Activity {
     private View makeTile(final HomeTile tile) {
         final LinearLayout view = new LinearLayout(this);
         view.setOrientation(LinearLayout.VERTICAL);
-        view.setGravity(Gravity.CENTER_HORIZONTAL);
+        view.setGravity(Gravity.CENTER);
         view.setPadding(dp(6), dp(14), dp(6), dp(14));
         view.setBackgroundResource(R.drawable.tile_bg);
         view.setClickable(true);

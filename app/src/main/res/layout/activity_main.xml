@@ -162,7 +162,8 @@
     a:id="@+id/home_scroll"
     a:layout_width="match_parent"
     a:layout_height="match_parent"
-    a:layout_below="@id/path_bar"
+    a:layout_below="@id/header"
+    a:fillViewport="true"
     a:visibility="gone">
 
     <LinearLayout
