@@ -360,13 +360,13 @@ public class MainActivity extends Activity {
         } else {
             // If the first batch does not fill the viewport, keep filling it
             // without requiring the user to perform an impossible scroll.
-            directoryScrollView.post(() -> {
+            // Continue loading while idle too. The short pause lets Android
+            // draw and process input between batches instead of monopolizing
+            // the UI thread until the whole directory has been attached.
+            directoryScrollView.postDelayed(() -> {
                 if (activeRenderRequest != directoryRequestId.get() || batchAppendScheduled) return;
-                if (directoryScrollView.getChildCount() == 0) return;
-                View content = directoryScrollView.getChildAt(0);
-                int remaining = content.getHeight() - (directoryScrollView.getScrollY() + directoryScrollView.getHeight());
-                if (remaining <= dp(180)) scheduleNextDirectoryBatch();
-            });
+                scheduleNextDirectoryBatch();
+            }, 80);
         }
     }
 
