@@ -347,11 +347,13 @@ public class MainActivity extends Activity {
     private void appendNextDirectoryBatch() {
         if (activeRenderRequest != directoryRequestId.get() || isFinishing()) return;
         int end = Math.min(nextDirectoryItem + DIRECTORY_BATCH_SIZE, pendingDirectoryItems.size());
+        ArrayList<ItemView> folderRows = new ArrayList<>();
         while (nextDirectoryItem < end) {
             File item = pendingDirectoryItems.get(nextDirectoryItem++);
-            if (item.isDirectory()) addDirectory(item);
+            if (item.isDirectory()) folderRows.add(addDirectory(item));
             else if (item.isFile()) addItem(getImageView(iconFor(item)), item);
         }
+        loadFolderCounts(folderRows, activeRenderRequest);
         filter();
         if (nextDirectoryItem >= pendingDirectoryItems.size()) {
             appendStorageSummary();
@@ -465,26 +467,36 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void addDirectory(final File folder) {
-        final ItemView row = addItem(getImageView(iconFor(folder)), folder);
-        final int requestId = activeRenderRequest;
-        executor.execute(() -> {
-            int count = -1;
-            try {
-                File[] children = folder.listFiles();
-                if (children != null) count = children.length;
-            } catch (SecurityException ignored) { }
-            final int result = count;
-            if (result >= 0) runOnUiThread(() -> {
-                if (requestId == directoryRequestId.get() && !isFinishing()) {
-                    row.setFolderCount(result);
-                }
-            });
-        });
+    private ItemView addDirectory(final File folder) {
+        return addItem(getImageView(iconFor(folder)), folder);
     }
 
     private ItemView addItem(final ImageView imageView, final File file) {
         return new ItemView(this, mainListView, imageView, file, width, shortTabOnButton, longPressOnButton, bookmarks.contains(file.getPath()));
+    }
+
+    private void loadFolderCounts(final ArrayList<ItemView> rows, final int requestId) {
+        if (rows.isEmpty()) return;
+        executor.execute(() -> {
+            final ArrayList<ItemView> completedRows = new ArrayList<>();
+            final ArrayList<Integer> counts = new ArrayList<>();
+            for (ItemView row : rows) {
+                if (requestId != directoryRequestId.get() || Thread.currentThread().isInterrupted()) return;
+                try {
+                    File[] children = row.file.listFiles();
+                    if (children != null) {
+                        completedRows.add(row);
+                        counts.add(children.length);
+                    }
+                } catch (SecurityException ignored) { }
+            }
+            runOnUiThread(() -> {
+                if (requestId != directoryRequestId.get() || isFinishing()) return;
+                for (int i = 0; i < completedRows.size(); i++) {
+                    completedRows.get(i).setFolderCount(counts.get(i));
+                }
+            });
+        });
     }
 
     /**
