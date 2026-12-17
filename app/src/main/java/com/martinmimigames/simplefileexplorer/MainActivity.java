@@ -372,23 +372,24 @@ public class MainActivity extends Activity {
 
     private void listItem(final File folder, final boolean record) {
         if (record) pushHistory(folder.getPath());
-        if (!folder.getPath().equals(currentState.filePath)) {
-            ((TextView) findViewById(R.id.filter)).setText("");
-        }
-
+        final boolean pathChanged = !folder.getPath().equals(currentState.filePath);
         final int requestId = directoryRequestId.incrementAndGet();
         currentState.parent = folder.getParentFile();
         currentState.filePath = folder.getPath();
 
-        // Clear immediately. The list stays blank while the background scan runs.
-        findViewById(R.id.home_scroll).setVisibility(View.GONE);
-        findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
-        findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
-        findViewById(R.id.search_button).setVisibility(View.VISIBLE);
-        mainListView.removeAllViews();
-        final String shownName = folder.getName().isEmpty() ? folder.getPath() : folder.getName();
-        ((TextView) findViewById(R.id.title)).setText(shownName);
-        buildPathBar(folder.getPath());
+        runOnUiThread(() -> {
+            if (requestId != directoryRequestId.get() || isFinishing()) return;
+            if (pathChanged) ((TextView) findViewById(R.id.filter)).setText("");
+            // Clear immediately. The list stays blank while the background scan runs.
+            findViewById(R.id.home_scroll).setVisibility(View.GONE);
+            findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
+            findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
+            findViewById(R.id.search_button).setVisibility(View.VISIBLE);
+            mainListView.removeAllViews();
+            final String shownName = folder.getName().isEmpty() ? folder.getPath() : folder.getName();
+            ((TextView) findViewById(R.id.title)).setText(shownName);
+            buildPathBar(folder.getPath());
+        });
 
         executor.execute(() -> updateDirectoryView(folder, requestId));
     }
