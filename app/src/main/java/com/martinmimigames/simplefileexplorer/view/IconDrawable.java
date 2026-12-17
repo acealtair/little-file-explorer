@@ -24,6 +24,7 @@ public class IconDrawable extends Drawable {
     public static final int SEARCH = 8;
     public static final int MENU = 9;
     public static final int BOOKMARK = 10;
+    public static final int ARROW_BACK = 12;
     public static final int BOOKMARK_FILLED = 11;
 
     private final int type;
@@ -126,6 +127,11 @@ public class IconDrawable extends Drawable {
                 line(canvas, 0.2f, 0.3f, 0.8f, 0.3f);
                 line(canvas, 0.2f, 0.5f, 0.8f, 0.5f);
                 line(canvas, 0.2f, 0.7f, 0.8f, 0.7f);
+                break;
+            case ARROW_BACK:
+                line(canvas, 0.8f, 0.5f, 0.22f, 0.5f);
+                line(canvas, 0.22f, 0.5f, 0.46f, 0.26f);
+                line(canvas, 0.22f, 0.5f, 0.46f, 0.74f);
                 break;
             case BOOKMARK:
             case BOOKMARK_FILLED:

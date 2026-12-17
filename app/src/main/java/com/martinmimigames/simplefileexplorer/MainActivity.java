@@ -49,7 +49,6 @@ import static android.Manifest.permission.WRITE_EXTERNAL_STORAGE;
 
 public class MainActivity extends Activity {
     private static final int ONGOING_OPERATION_ID = Integer.MAX_VALUE;
-    private static final int LOADING_VIEW_ID = Integer.MAX_VALUE - 1;
     private static final int HIGHLIGHT_COLOR = 0xFF00A4C9;
     private final ShortTabOnButton shortTabOnButton;
     private final LongPressOnButton longPressOnButton;
@@ -243,7 +242,6 @@ public class MainActivity extends Activity {
             buildPathBar(folderPath);
 
             // create process indicator
-            addIdDialog("Loading...", 16, LOADING_VIEW_ID);
             addIdDialog("cutting/copying/deleting files...", 16, ONGOING_OPERATION_ID);
             if (hasOperations == 0)
                 setViewVisibility(ONGOING_OPERATION_ID, View.GONE);
@@ -333,7 +331,6 @@ public class MainActivity extends Activity {
             } else addDialog("Access Denied", 16);
         }
 
-        runOnUiThread(() -> mainListView.removeView(findViewById(LOADING_VIEW_ID)));
         return true;
     }
 
@@ -566,6 +563,10 @@ public class MainActivity extends Activity {
             setSidebarVisible(false);
             return;
         }
+        if (findViewById(R.id.settings_screen).getVisibility() == View.VISIBLE) {
+            setSettingsVisible(false);
+            return;
+        }
         if (findViewById(R.id.select_bar).getVisibility() == View.VISIBLE) {
             currentState.changeTo(AppState.Mode.IDLE);
             return;
@@ -660,6 +661,7 @@ public class MainActivity extends Activity {
     /** shows the tab at index, without saving the one we are leaving */
     private void openTab(final int index) {
         currentTab = index;
+        setSettingsVisible(false);
         final Tab tab = tabs.get(index);
         history = tab.history;
         currentState.changeTo(AppState.Mode.IDLE);
@@ -794,6 +796,11 @@ public class MainActivity extends Activity {
         return line;
     }
 
+    private void setSettingsVisible(final boolean visible) {
+        findViewById(R.id.settings_screen).setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (visible) findViewById(R.id.menu_list).setVisibility(View.GONE);
+    }
+
     private void setSidebarVisible(final boolean visible) {
         if (visible == sidebarOpen) return;
         sidebarOpen = visible;
@@ -901,11 +908,6 @@ public class MainActivity extends Activity {
         return "";
     }
 
-    private void addShortcut(ArrayList<HomeTile> tiles, String label, File folder, int icon) {
-        if (folder.isDirectory() && folderAccessible(folder))
-            tiles.add(new HomeTile(label, "", icon, folder));
-    }
-
     /** shows the home page: a grid of shortcuts to storages and common folders */
     private void showHome() {
         showHome(true);
@@ -935,15 +937,19 @@ public class MainActivity extends Activity {
         final LinearLayout content = findViewById(R.id.home_content);
         content.removeAllViews();
 
-        // storage row: main storage, SD card (or a greyed out placeholder), then a free slot
+        // main storage, SD card (or a greyed out placeholder), recents (not built yet)
         final ArrayList<HomeTile> storageTiles = new ArrayList<>();
         final File[] storages = FileOperation.getAllStorages(this);
-        for (int i = 0; i < storages.length && storageTiles.size() < 3; i++) {
-            if (!folderAccessible(storages[i])) continue;
-            storageTiles.add(new HomeTile(i == 0 ? "Main storage" : storages[i].getName(), storageInfo(storages[i]), R.drawable.folder_full, storages[i]));
-        }
-        if (storageTiles.size() == 1)
+        if (storages.length > 0)
+            storageTiles.add(new HomeTile("Main storage", storageInfo(storages[0]), R.drawable.folder_full, storages[0]));
+        if (storages.length > 1 && folderAccessible(storages[1]))
+            storageTiles.add(new HomeTile(storages[1].getName(), storageInfo(storages[1]), R.drawable.folder_full, storages[1]));
+        else
             storageTiles.add(new HomeTile("SD Card", "UNAVAILABLE", R.drawable.folder_empty, null, false, false));
+        storageTiles.add(new HomeTile("Recents", "Coming soon", R.drawable.folder_empty, null, false, false));
+        for (int i = 2; i < storages.length; i++)
+            if (folderAccessible(storages[i]))
+                storageTiles.add(new HomeTile(storages[i].getName(), storageInfo(storages[i]), R.drawable.folder_full, storages[i]));
         addTileRows(content, storageTiles);
 
         // bookmarks the user added
@@ -954,16 +960,6 @@ public class MainActivity extends Activity {
         }
         addTileRows(content, marks);
 
-        final ArrayList<HomeTile> shortcuts = new ArrayList<>();
-        if (storages.length > 0) {
-            final File root = storages[0];
-            addShortcut(shortcuts, "Downloads", new File(root, "Download"), R.drawable.folder_full);
-            addShortcut(shortcuts, "Images", new File(root, "Pictures"), R.drawable.image);
-            addShortcut(shortcuts, "Audio", new File(root, "Music"), R.drawable.audio);
-            addShortcut(shortcuts, "Videos", new File(root, "Movies"), R.drawable.video);
-            addShortcut(shortcuts, "Camera", new File(root, "DCIM"), R.drawable.image);
-        }
-        addTileRows(content, shortcuts);
     }
 
     /** lays tiles out three to a row; unused slots stay empty so tiles keep the same width */
@@ -1103,6 +1099,7 @@ public class MainActivity extends Activity {
         setIcon(R.id.sidebar_button, IconDrawable.MENU, c);
         setIcon(R.id.search_button, IconDrawable.SEARCH, c);
         setIcon(R.id.menu_button, IconDrawable.MORE, c);
+        setIcon(R.id.settings_back, IconDrawable.ARROW_BACK, c);
         setIcon(R.id.select_cancel, IconDrawable.CLOSE, c);
         setIcon(R.id.select_all, IconDrawable.SELECT_ALL, c);
         setIcon(R.id.select_range, IconDrawable.RANGE, c);
@@ -1196,7 +1193,13 @@ public class MainActivity extends Activity {
         findViewById(R.id.sidebar_button).setOnClickListener(v -> setSidebarVisible(!sidebarOpen));
         findViewById(R.id.sidebar_scrim).setOnClickListener(v -> setSidebarVisible(false));
 
+        findViewById(R.id.settings_back).setOnClickListener(v -> setSettingsVisible(false));
         findViewById(R.id.menu_button).setOnClickListener(v -> {
+            // on the home page this button opens settings
+            if (currentState.filePath == null) {
+                setSettingsVisible(true);
+                return;
+            }
             final View menuList = findViewById(R.id.menu_list);
             menuList.setVisibility(menuList.isShown() ? View.GONE : View.VISIBLE);
         });

@@ -399,6 +399,41 @@
       tools:ignore="HardcodedText"/>
   </LinearLayout>
 
+  <RelativeLayout
+    a:id="@+id/settings_screen"
+    a:layout_width="match_parent"
+    a:layout_height="match_parent"
+    a:background="?attr/background"
+    a:clickable="true"
+    a:visibility="gone">
+
+    <RelativeLayout
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:layout_alignParentTop="true"
+      a:background="?attr/topbarbg"
+      tools:ignore="RtlHardcoded">
+
+      <ImageView
+        a:id="@+id/settings_back"
+        a:layout_width="48dp"
+        a:layout_height="48dp"
+        a:layout_alignParentLeft="true"
+        a:padding="12dp"
+        a:scaleType="fitCenter"/>
+
+      <TextView
+        a:layout_width="match_parent"
+        a:layout_height="48dp"
+        a:layout_toRightOf="@id/settings_back"
+        a:gravity="center_vertical"
+        a:paddingLeft="6dp"
+        a:text="Settings"
+        a:textSize="20sp"
+        tools:ignore="HardcodedText"/>
+    </RelativeLayout>
+  </RelativeLayout>
+
   <View
     a:id="@+id/sidebar_scrim"
     a:layout_width="match_parent"
