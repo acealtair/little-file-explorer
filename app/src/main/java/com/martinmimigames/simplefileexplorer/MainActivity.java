@@ -287,7 +287,7 @@ public class MainActivity extends Activity {
 
             if (items == null) {
                 if (path.contains("Android/data") || path.contains("Android/obb")) {
-                    addDialog("For Android 11 or higher, Android/data and Android/obb may be inaccessible.\\n", 16);
+                    addDialog("For Android 11 or higher, Android/data and Android/obb may be inaccessible.\n", 16);
                 } else {
                     addDialog("Access Denied", 16);
                 }
@@ -321,7 +321,7 @@ public class MainActivity extends Activity {
                 }
             }
 
-            if (storageSummary != null && !storageSummary.isEmpty()) addDialog(storageSummary + "\\n", 16);
+            if (storageSummary != null && !storageSummary.isEmpty()) addDialog(storageSummary + "\n", 16);
             filter();
         });
     }
@@ -335,7 +335,7 @@ public class MainActivity extends Activity {
                     : (long) stat.getBlockSize() * stat.getAvailableBlocks();
             String info = "Available size: " + FileOperation.getReadableMemorySize(available);
             if (Build.VERSION.SDK_INT >= 18) {
-                info += "\\nCapacity size: " + FileOperation.getReadableMemorySize(stat.getTotalBytes());
+                info += "\nCapacity size: " + FileOperation.getReadableMemorySize(stat.getTotalBytes());
             }
             return info;
         } catch (Exception ignored) {
