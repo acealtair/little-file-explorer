@@ -23,6 +23,8 @@ import java.util.Locale;
 public class ItemView extends LinearLayout {
     public final File file;
     private final Paint dividerPaint = new Paint();
+    private TextView infoView;
+    private String modifiedDate;
 
     public ItemView(Context context, ViewGroup viewGroup, final ImageView imageView, final File file, int itemWidth, OnClickListener onClickListener, OnLongClickListener onLongClickListener, boolean bookmarked) {
         super(context);
@@ -53,7 +55,8 @@ public class ItemView extends LinearLayout {
             nameView.setCompoundDrawablePadding((int) (6 * density));
         }
 
-        final TextView infoView = new TextView(context);
+        infoView = new TextView(context);
+        modifiedDate = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(new Date(file.lastModified()));
         infoView.setText(describe(file));
         infoView.setBackgroundColor(Color.TRANSPARENT);
         infoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
@@ -72,6 +75,13 @@ public class ItemView extends LinearLayout {
         this.addView(imageView);
         this.addView(texts, textParams);
         viewGroup.addView(this);
+    }
+
+    /** Update a directory row after its immediate child count is read off-thread. */
+    public void setFolderCount(final int count) {
+        if (file.isDirectory() && infoView != null) {
+            infoView.setText(count + (count == 1 ? " item, " : " items, ") + modifiedDate);
+        }
     }
 
     /** shows or hides the tiny bookmark ribbon after the name */
