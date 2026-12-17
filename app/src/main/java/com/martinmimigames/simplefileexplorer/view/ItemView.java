@@ -2,7 +2,9 @@ package com.martinmimigames.simplefileexplorer.view;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -21,11 +23,13 @@ import java.util.Locale;
 @SuppressLint("ViewConstructor")
 public class ItemView extends LinearLayout {
     public final File file;
+    private final Paint dividerPaint = new Paint();
 
     public ItemView(Context context, ViewGroup viewGroup, final ImageView imageView, final File file, int itemWidth, OnClickListener onClickListener, OnLongClickListener onLongClickListener) {
         super(context);
 
         this.file = file;
+        dividerPaint.setColor(0x33888888);
         this.setClickable(true);
         this.setOnClickListener(onClickListener);
         this.setOnLongClickListener(onLongClickListener);
@@ -63,6 +67,14 @@ public class ItemView extends LinearLayout {
             this.addView(texts, textParams);
             viewGroup.addView(this);
         });
+    }
+
+    /** thin divider line along the bottom of every row */
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
+        final float y = getHeight() - 1;
+        canvas.drawLine(getPaddingLeft(), y, getWidth(), y, dividerPaint);
     }
 
     /** second line of an entry: item count or size, then the modified date */
