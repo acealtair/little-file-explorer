@@ -25,14 +25,24 @@ android {
     }
 
     signingConfigs {
-        def keystorePropertiesFiles = rootProject.file("keystore.properties")
-        def keystoreProperties = new Properties()
-        keystoreProperties.load(new FileInputStream(keystorePropertiesFiles))
-        basic {
-            storeFile file(keystoreProperties['storeFile'])
-            storePassword keystoreProperties['storePassword']
-            keyAlias keystoreProperties['keyAlias']
-            keyPassword keystoreProperties['keyPassword']
+        // Fixed debug key (committed on purpose) so every CI build can update the previous one.
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        // Release signing only if a keystore.properties file is present.
+        def keystorePropertiesFile = rootProject.file("keystore.properties")
+        if (keystorePropertiesFile.exists()) {
+            def keystoreProperties = new Properties()
+            keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+            basic {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
         }
     }
 
@@ -42,10 +52,12 @@ android {
             shrinkResources true
             crunchPngs false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.basic
+            if (signingConfigs.findByName('basic') != null) {
+                signingConfig signingConfigs.basic
+            }
         }
         debug {
-            signingConfig signingConfigs.basic
+            signingConfig signingConfigs.debug
         }
     }
 
