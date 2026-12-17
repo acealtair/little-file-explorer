@@ -61,6 +61,13 @@ public class MainActivity extends Activity {
     private boolean allowHiddenFileDisplay;
     private int hasOperations;
     private LinearLayout mainListView;
+    private ScrollView directoryScrollView;
+    private ArrayList<File> pendingDirectoryItems = new ArrayList<>();
+    private int nextDirectoryItem;
+    private int activeRenderRequest;
+    private String pendingStorageSummary;
+    private boolean batchAppendScheduled;
+    private static final int DIRECTORY_BATCH_SIZE = 50;
     private int width;
     private boolean isCutElseCopy;
     private PermissionManager permissionManager;
@@ -146,9 +153,16 @@ public class MainActivity extends Activity {
         }
 
         mainListView = findViewById(R.id.list);
+        directoryScrollView = findViewById(R.id.list_scroll);
 
         width = Resources.getSystem().getDisplayMetrics().widthPixels;
         setupUI();
+        directoryScrollView.getViewTreeObserver().addOnScrollChangedListener(() -> {
+            if (directoryScrollView.getChildCount() == 0 || batchAppendScheduled) return;
+            View content = directoryScrollView.getChildAt(0);
+            int remaining = content.getHeight() - (directoryScrollView.getScrollY() + directoryScrollView.getHeight());
+            if (remaining <= dp(180)) scheduleNextDirectoryBatch();
+        });
 
         // default app state is idle state
         currentState.changeTo(AppState.Mode.IDLE);
@@ -276,6 +290,9 @@ public class MainActivity extends Activity {
             findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
             findViewById(R.id.search_button).setVisibility(View.VISIBLE);
             mainListView.removeAllViews();
+            pendingDirectoryItems.clear();
+            nextDirectoryItem = 0;
+            pendingStorageSummary = null;
 
             final String path = folder.getPath();
             final String shownName = folder.getName().isEmpty() ? path : folder.getName();
@@ -294,36 +311,58 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            if (items.length == 0) {
-                addDialog("Empty folder!", 16);
-            } else {
-                boolean hasFolders = false;
-                boolean hasFiles = false;
-                for (File item : items) {
-                    if (Thread.currentThread().isInterrupted()) return;
-                    if (item.isDirectory()) {
-                        if (!hasFolders) {
-                            addDialog("", 10);
-                            hasFolders = true;
-                        }
-                        addDirectory(item);
-                    }
-                }
-                for (File item : items) {
-                    if (Thread.currentThread().isInterrupted()) return;
-                    if (item.isFile()) {
-                        if (!hasFiles) {
-                            addDialog("", 10);
-                            hasFiles = true;
-                        }
-                        addItem(getImageView(iconFor(item)), item);
-                    }
-                }
-            }
+            pendingDirectoryItems.clear();
+            // Keep directories before files, matching the previous listing order.
+            for (File item : items) if (item.isDirectory()) pendingDirectoryItems.add(item);
+            for (File item : items) if (item.isFile()) pendingDirectoryItems.add(item);
+            nextDirectoryItem = 0;
+            activeRenderRequest = requestId;
+            pendingStorageSummary = storageSummary;
+            batchAppendScheduled = false;
 
-            if (storageSummary != null && !storageSummary.isEmpty()) addDialog(storageSummary + "\n", 16);
-            filter();
+            if (pendingDirectoryItems.isEmpty()) {
+                addDialog("Empty folder!", 16);
+                appendStorageSummary();
+            } else {
+                appendNextDirectoryBatch();
+            }
         });
+    }
+
+    /**
+     * Append a limited number of rows per UI frame. This keeps large directories
+     * responsive while the user starts browsing; more rows are added near the
+     * end of the current scroll content.
+     */
+    private void scheduleNextDirectoryBatch() {
+        if (batchAppendScheduled || nextDirectoryItem >= pendingDirectoryItems.size()) return;
+        batchAppendScheduled = true;
+        directoryScrollView.post(() -> {
+            batchAppendScheduled = false;
+            if (activeRenderRequest != directoryRequestId.get() || isFinishing()) return;
+            appendNextDirectoryBatch();
+        });
+    }
+
+    private void appendNextDirectoryBatch() {
+        if (activeRenderRequest != directoryRequestId.get() || isFinishing()) return;
+        int end = Math.min(nextDirectoryItem + DIRECTORY_BATCH_SIZE, pendingDirectoryItems.size());
+        while (nextDirectoryItem < end) {
+            File item = pendingDirectoryItems.get(nextDirectoryItem++);
+            if (item.isDirectory()) addDirectory(item);
+            else if (item.isFile()) addItem(getImageView(iconFor(item)), item);
+        }
+        filter();
+        if (nextDirectoryItem >= pendingDirectoryItems.size()) {
+            appendStorageSummary();
+        }
+    }
+
+    private void appendStorageSummary() {
+        if (pendingStorageSummary != null && !pendingStorageSummary.isEmpty()) {
+            addDialog(pendingStorageSummary + "\\n", 16);
+            pendingStorageSummary = null;
+        }
     }
 
     private String storageSummary(final File folder) {
