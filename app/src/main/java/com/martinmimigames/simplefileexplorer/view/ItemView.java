@@ -25,7 +25,7 @@ public class ItemView extends LinearLayout {
     public final File file;
     private final Paint dividerPaint = new Paint();
 
-    public ItemView(Context context, ViewGroup viewGroup, final ImageView imageView, final File file, int itemWidth, OnClickListener onClickListener, OnLongClickListener onLongClickListener) {
+    public ItemView(Context context, ViewGroup viewGroup, final ImageView imageView, final File file, int itemWidth, OnClickListener onClickListener, OnLongClickListener onLongClickListener, boolean bookmarked) {
         super(context);
 
         this.file = file;
@@ -45,6 +45,14 @@ public class ItemView extends LinearLayout {
         nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         nameView.setSingleLine(true);
         nameView.setEllipsize(TextUtils.TruncateAt.END);
+        if (bookmarked) {
+            // tiny bookmark ribbon right after the name
+            final IconDrawable mark = new IconDrawable(IconDrawable.BOOKMARK_FILLED, 0xFF00A4C9);
+            final int size = (int) (16 * density);
+            mark.setBounds(0, 0, size, size);
+            nameView.setCompoundDrawables(null, null, mark, null);
+            nameView.setCompoundDrawablePadding((int) (6 * density));
+        }
 
         final TextView infoView = new TextView(context);
         infoView.setText(describe(file));
@@ -67,6 +75,21 @@ public class ItemView extends LinearLayout {
             this.addView(texts, textParams);
             viewGroup.addView(this);
         });
+    }
+
+    /** shows or hides the tiny bookmark ribbon after the name */
+    public void setBookmarked(final boolean bookmarked) {
+        final TextView nameView = (TextView) ((LinearLayout) getChildAt(1)).getChildAt(0);
+        if (bookmarked) {
+            final float density = getResources().getDisplayMetrics().density;
+            final IconDrawable mark = new IconDrawable(IconDrawable.BOOKMARK_FILLED, 0xFF00A4C9);
+            final int size = (int) (16 * density);
+            mark.setBounds(0, 0, size, size);
+            nameView.setCompoundDrawables(null, null, mark, null);
+            nameView.setCompoundDrawablePadding((int) (6 * density));
+        } else {
+            nameView.setCompoundDrawables(null, null, null, null);
+        }
     }
 
     /** thin divider line along the bottom of every row */

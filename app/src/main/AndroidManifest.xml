@@ -2,8 +2,8 @@
 <manifest xmlns:a="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools"
   package="com.martinmimigames.simplefileexplorer"
-  a:versionCode="22"
-  a:versionName="4.18002">
+  a:versionCode="23"
+  a:versionName="4.18003">
 
   <uses-permission a:name="android.permission.WRITE_EXTERNAL_STORAGE" />
   <uses-permission a:name="android.permission.READ_EXTERNAL_STORAGE" />
@@ -13,7 +13,7 @@
   <uses-permission a:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
   <application
-    a:icon="@drawable/folder"
+    a:icon="@drawable/icon"
     a:label="Little File Explorer"
     a:requestLegacyExternalStorage="true"
     a:resizeableActivity="true"

@@ -7,7 +7,10 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.StatFs;
@@ -38,6 +41,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Locale;
 import java.util.concurrent.*;
 
 import static android.Manifest.permission.READ_EXTERNAL_STORAGE;
@@ -121,6 +125,7 @@ public class MainActivity extends Activity {
         currentState.theme = save.getInt(Preferences.THEME_KEY, (Build.VERSION.SDK_INT >= Build.VERSION_CODES.FROYO) ? AppState.Theme.SYSTEM_THEME : AppState.Theme.DARK_THEME);
 
         loadTabs(save);
+        loadBookmarks(save);
         final String startPath = tabs.get(currentTab).path;
         currentState.filePath = startPath.isEmpty() ? null : startPath;
 
@@ -196,6 +201,7 @@ public class MainActivity extends Activity {
         saveEditor.putString(Preferences.SORTER_KEY, currentState.sorterName);
         saveEditor.putInt(Preferences.THEME_KEY, currentState.theme);
         putTabs(saveEditor);
+        putBookmarks(saveEditor);
 
         saveEditor.commit();
     }
@@ -294,19 +300,7 @@ public class MainActivity extends Activity {
                         // if need to update, immediate return to avoid unwanted writing the list from concurrency
                         if (Thread.currentThread().isInterrupted()) return false;
 
-                        switch (FileProvider.getFileType(item).split("/")[0]) {
-                            case "image" -> addItem(getImageView(R.drawable.picture), item);
-                            case "video" -> addItem(getImageView(R.drawable.video), item);
-                            case "audio" -> addItem(getImageView(R.drawable.audio), item);
-                            case "application" -> {
-                                if (FileProvider.getFileType(item).contains("application/octet-stream"))
-                                    addItem(getImageView(R.drawable.unknown), item);
-                                else
-                                    addItem(getImageView(R.drawable.archive), item);
-                            }
-                            case "text" -> addItem(getImageView(R.drawable.file), item);
-                            default -> addItem(getImageView(R.drawable.unknown), item);
-                        }
+                        addItem(getImageView(iconFor(item)), item);
                     }
 
                 addDialog("", 10);
@@ -424,24 +418,121 @@ public class MainActivity extends Activity {
     }
 
     private void addDirectory(final File folder) {
-        addItem(getImageView(R.drawable.folder), folder);
+        addItem(getImageView(iconFor(folder)), folder);
     }
 
     private void addItem(final ImageView imageView, final File file) {
-        new ItemView(this, mainListView, imageView, file, width, shortTabOnButton, longPressOnButton);
+        new ItemView(this, mainListView, imageView, file, width, shortTabOnButton, longPressOnButton, bookmarks.contains(file.getPath()));
     }
 
     private ImageView getImageView(int imageId) {
-        final ImageView imageView = new ImageView(this);
-        imageView.setImageResource(imageId);
-        final int width10 = dp(40);
-        imageView.setAdjustViewBounds(true);
-        imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        imageView.setMinimumWidth(width10);
-        imageView.setMinimumHeight(width10);
-        imageView.setMaxWidth(width10);
-        imageView.setMaxHeight(width10);
-        return imageView;
+        return pixelImage(imageId, 40);
+    }
+
+    private final android.util.SparseArray<Bitmap> iconCache = new android.util.SparseArray<>();
+
+    /**
+     * Pixel art icon enlarged by a whole number so every pixel stays a sharp square.
+     */
+    private ImageView pixelImage(final int res, final int dpSize) {
+        final ImageView view = new ImageView(this);
+        final Bitmap scaled;
+        synchronized (iconCache) {
+            final Bitmap source = BitmapFactory.decodeResource(getResources(), res, noScaling());
+            final int factor = Math.max(1, Math.round(dp(dpSize) / (float) source.getWidth()));
+            final int key = res * 64 + factor;
+            Bitmap cached = iconCache.get(key);
+            if (cached == null) {
+                cached = Bitmap.createScaledBitmap(source, source.getWidth() * factor, source.getHeight() * factor, false);
+                cached.setDensity(Bitmap.DENSITY_NONE);
+                iconCache.put(key, cached);
+            }
+            scaled = cached;
+        }
+        final BitmapDrawable drawable = new BitmapDrawable(getResources(), scaled);
+        drawable.setFilterBitmap(false);
+        view.setImageDrawable(drawable);
+        view.setScaleType(ImageView.ScaleType.CENTER);
+        return view;
+    }
+
+    private static BitmapFactory.Options noScaling() {
+        final BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inScaled = false;
+        return options;
+    }
+
+    /** picks an icon from the folder state or the file extension */
+    private int iconFor(final File file) {
+        if (file.isDirectory()) {
+            String[] children = null;
+            try {
+                children = file.list();
+            } catch (SecurityException ignored) {
+            }
+            return children != null && children.length > 0 ? R.drawable.folder_full : R.drawable.folder_empty;
+        }
+        final String name = file.getName().toLowerCase(Locale.ROOT);
+        final int dot = name.lastIndexOf('.');
+        final String ext = dot < 0 ? "" : name.substring(dot + 1);
+        switch (ext) {
+            case "apk", "apks", "xapk":
+                return R.drawable.apk;
+            case "pdf":
+                return R.drawable.pdf;
+            case "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "jar", "lz", "zst":
+                return R.drawable.archive;
+            case "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "ppt", "pptx", "odp", "csv":
+                return R.drawable.document;
+            case "txt", "log", "md", "json", "xml", "ini", "cfg", "conf", "properties", "yml", "yaml", "toml",
+                    "java", "kt", "c", "h", "cpp", "hpp", "py", "js", "ts", "html", "htm", "css", "sh", "bat", "gradle", "lua":
+                return R.drawable.text;
+            default:
+                break;
+        }
+        switch (FileProvider.getFileType(file).split("/")[0]) {
+            case "image":
+                return R.drawable.image;
+            case "video":
+                return R.drawable.video;
+            case "audio":
+                return R.drawable.audio;
+            case "text":
+                return R.drawable.text;
+            default:
+                return R.drawable.unknown;
+        }
+    }
+
+    // ------------------------------------------------------------ bookmarks
+
+    private final ArrayList<String> bookmarks = new ArrayList<>();
+
+    private void loadBookmarks(android.content.SharedPreferences save) {
+        bookmarks.clear();
+        try {
+            final String json = save.getString(Preferences.BOOKMARKS_KEY, null);
+            if (json != null) {
+                final JSONArray array = new JSONArray(json);
+                for (int i = 0; i < array.length(); i++) bookmarks.add(array.getString(i));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void putBookmarks(android.content.SharedPreferences.Editor editor) {
+        final JSONArray array = new JSONArray();
+        for (final String path : bookmarks) array.put(path);
+        editor.putString(Preferences.BOOKMARKS_KEY, array.toString());
+    }
+
+    private void toggleBookmark(final File file) {
+        final String path = file.getPath();
+        if (!bookmarks.remove(path)) bookmarks.add(path);
+        final var editor = preferences.getSharedPreferences().edit();
+        putBookmarks(editor);
+        editor.commit();
+        forEachItem(item -> item.setBookmarked(bookmarks.contains(item.file.getPath())));
     }
 
     private void selectFiles(File file, View view) {
@@ -780,12 +871,20 @@ public class MainActivity extends Activity {
         final String info;
         final int icon;
         final File target;
+        final boolean enabled;
+        final boolean bookmark;
 
         HomeTile(String label, String info, int icon, File target) {
+            this(label, info, icon, target, true, false);
+        }
+
+        HomeTile(String label, String info, int icon, File target, boolean enabled, boolean bookmark) {
             this.label = label;
             this.info = info;
             this.icon = icon;
             this.target = target;
+            this.enabled = enabled;
+            this.bookmark = bookmark;
         }
     }
 
@@ -836,40 +935,54 @@ public class MainActivity extends Activity {
         final LinearLayout content = findViewById(R.id.home_content);
         content.removeAllViews();
 
-        final ArrayList<HomeTile> tiles = new ArrayList<>();
+        // storage row: main storage, SD card (or a greyed out placeholder), then a free slot
+        final ArrayList<HomeTile> storageTiles = new ArrayList<>();
         final File[] storages = FileOperation.getAllStorages(this);
-        for (int i = 0; i < storages.length; i++) {
+        for (int i = 0; i < storages.length && storageTiles.size() < 3; i++) {
             if (!folderAccessible(storages[i])) continue;
-            tiles.add(new HomeTile(i == 0 ? "Main storage" : storages[i].getName(), storageInfo(storages[i]), R.drawable.folder, storages[i]));
+            storageTiles.add(new HomeTile(i == 0 ? "Main storage" : storages[i].getName(), storageInfo(storages[i]), R.drawable.folder_full, storages[i]));
         }
+        if (storageTiles.size() == 1)
+            storageTiles.add(new HomeTile("SD Card", "UNAVAILABLE", R.drawable.folder_empty, null, false, false));
+        addTileRows(content, storageTiles);
+
+        // bookmarks the user added
+        final ArrayList<HomeTile> marks = new ArrayList<>();
+        for (final String path : bookmarks) {
+            final File file = new File(path);
+            if (file.exists()) marks.add(new HomeTile(file.getName(), "", iconFor(file), file, true, true));
+        }
+        addTileRows(content, marks);
+
+        final ArrayList<HomeTile> shortcuts = new ArrayList<>();
         if (storages.length > 0) {
             final File root = storages[0];
-            addShortcut(tiles, "Downloads", new File(root, "Download"), R.drawable.folder);
-            addShortcut(tiles, "Images", new File(root, "Pictures"), R.drawable.picture);
-            addShortcut(tiles, "Audio", new File(root, "Music"), R.drawable.audio);
-            addShortcut(tiles, "Videos", new File(root, "Movies"), R.drawable.video);
-            addShortcut(tiles, "Camera", new File(root, "DCIM"), R.drawable.picture);
+            addShortcut(shortcuts, "Downloads", new File(root, "Download"), R.drawable.folder_full);
+            addShortcut(shortcuts, "Images", new File(root, "Pictures"), R.drawable.image);
+            addShortcut(shortcuts, "Audio", new File(root, "Music"), R.drawable.audio);
+            addShortcut(shortcuts, "Videos", new File(root, "Movies"), R.drawable.video);
+            addShortcut(shortcuts, "Camera", new File(root, "DCIM"), R.drawable.image);
         }
+        addTileRows(content, shortcuts);
+    }
 
+    /** lays tiles out three to a row; unused slots stay empty so tiles keep the same width */
+    private void addTileRows(final LinearLayout content, final ArrayList<HomeTile> tiles) {
         final int perRow = 3;
         LinearLayout row = null;
         for (int i = 0; i < tiles.size(); i++) {
             if (i % perRow == 0) {
                 row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setMinimumHeight(dp(120));
-                // every row gets an equal share of the screen height
-                content.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+                content.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
             }
-            final HomeTile tile = tiles.get(i);
             final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
             params.setMargins(dp(4), dp(4), dp(4), dp(4));
-            row.addView(makeTile(tile), params);
+            row.addView(makeTile(tiles.get(i)), params);
         }
-        // pad the last row so tiles keep the same width
         if (row != null && tiles.size() % perRow != 0) {
             for (int k = tiles.size() % perRow; k < perRow; k++) {
-                row.addView(new View(this), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+                row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
             }
         }
     }
@@ -878,14 +991,13 @@ public class MainActivity extends Activity {
         final LinearLayout view = new LinearLayout(this);
         view.setOrientation(LinearLayout.VERTICAL);
         view.setGravity(Gravity.CENTER);
+        view.setMinimumHeight(dp(120));
         view.setPadding(dp(6), dp(14), dp(6), dp(14));
         view.setBackgroundResource(R.drawable.tile_bg);
-        view.setClickable(true);
+        view.setClickable(tile.enabled);
 
-        final ImageView icon = new ImageView(this);
-        icon.setImageResource(tile.icon);
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        view.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        final ImageView icon = pixelImage(tile.icon, 48);
+        view.addView(icon, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         final TextView label = new TextView(this);
         label.setText(tile.label);
@@ -893,6 +1005,7 @@ public class MainActivity extends Activity {
         label.setGravity(Gravity.CENTER);
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.END);
+        if (!tile.enabled) label.setTextColor(0xFF7A7A7A);
         view.addView(label, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         if (!tile.info.isEmpty()) {
@@ -905,10 +1018,41 @@ public class MainActivity extends Activity {
             view.addView(info, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         }
 
-        view.setOnClickListener(v -> {
-            if (checkPermission()) listItem(tile.target);
-        });
+        if (tile.enabled) {
+            view.setOnClickListener(v -> {
+                if (!checkPermission()) return;
+                if (tile.target.isDirectory()) {
+                    listItem(tile.target);
+                } else {
+                    currentState.changeTo(AppState.Mode.OPEN_FILE);
+                    currentSelectedFiles.clear();
+                    currentSelectedFiles.add(tile.target);
+                    openListDialog.setTitle(tile.target.getName());
+                    openListDialog.show();
+                }
+            });
+        }
+        if (tile.bookmark) {
+            view.setOnLongClickListener(v -> {
+                showRemoveBookmarkDialog(tile.target);
+                return true;
+            });
+        }
         return view;
+    }
+
+    private void showRemoveBookmarkDialog(final File file) {
+        final Dialog dialog = new Dialog(this, getCurrentDialogTheme());
+        dialog.setTitle(file.getName());
+        final Button remove = new Button(this);
+        remove.setText("Remove bookmark");
+        remove.setOnClickListener(v -> {
+            dialog.dismiss();
+            toggleBookmark(file);
+            buildHome();
+        });
+        dialog.setContentView(remove);
+        dialog.show();
     }
 
     /**
@@ -1016,6 +1160,12 @@ public class MainActivity extends Activity {
             });
         }
         if (currentSelectedFiles.size() == 1) {
+            final File only = currentSelectedFiles.get(0);
+            labels.add(bookmarks.contains(only.getPath()) ? "Remove bookmark" : "Bookmark");
+            actions.add(() -> {
+                toggleBookmark(only);
+                currentState.changeTo(AppState.Mode.IDLE);
+            });
             labels.add("Copy path");
             actions.add(this::copyFilePath);
         }

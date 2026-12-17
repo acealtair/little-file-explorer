@@ -8,6 +8,7 @@ final class Preferences {
     static final String FILE_PATH_KEY = "file_path";
     static final String TOGGLE_HIDDEN_KEY = "toggle_hidden";
 
+    static final String BOOKMARKS_KEY = "bookmarks";
     static final String TABS_KEY = "tabs";
     static final String TAB_INDEX_KEY = "tab_index";
 

@@ -3,6 +3,7 @@ package com.martinmimigames.simplefileexplorer.view;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
@@ -22,6 +23,8 @@ public class IconDrawable extends Drawable {
     public static final int MORE = 7;
     public static final int SEARCH = 8;
     public static final int MENU = 9;
+    public static final int BOOKMARK = 10;
+    public static final int BOOKMARK_FILLED = 11;
 
     private final int type;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -123,6 +126,19 @@ public class IconDrawable extends Drawable {
                 line(canvas, 0.2f, 0.3f, 0.8f, 0.3f);
                 line(canvas, 0.2f, 0.5f, 0.8f, 0.5f);
                 line(canvas, 0.2f, 0.7f, 0.8f, 0.7f);
+                break;
+            case BOOKMARK:
+            case BOOKMARK_FILLED:
+                final Path ribbon = new Path();
+                ribbon.moveTo(px(0.26f), py(0.1f));
+                ribbon.lineTo(px(0.74f), py(0.1f));
+                ribbon.lineTo(px(0.74f), py(0.9f));
+                ribbon.lineTo(px(0.5f), py(0.68f));
+                ribbon.lineTo(px(0.26f), py(0.9f));
+                ribbon.close();
+                if (type == BOOKMARK_FILLED) paint.setStyle(Paint.Style.FILL);
+                canvas.drawPath(ribbon, paint);
+                paint.setStyle(Paint.Style.STROKE);
                 break;
             default:
                 break;
