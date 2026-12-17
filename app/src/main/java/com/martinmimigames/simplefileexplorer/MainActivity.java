@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
     private int activeRenderRequest;
     private String pendingStorageSummary;
     private boolean batchAppendScheduled;
-    private static final int DIRECTORY_BATCH_SIZE = 50;
+    private static final int DIRECTORY_BATCH_SIZE = 100;
     private int width;
     private boolean isCutElseCopy;
     private PermissionManager permissionManager;
@@ -466,11 +466,25 @@ public class MainActivity extends Activity {
     }
 
     private void addDirectory(final File folder) {
-        addItem(getImageView(iconFor(folder)), folder);
+        final ItemView row = addItem(getImageView(iconFor(folder)), folder);
+        final int requestId = activeRenderRequest;
+        executor.execute(() -> {
+            int count = -1;
+            try {
+                File[] children = folder.listFiles();
+                if (children != null) count = children.length;
+            } catch (SecurityException ignored) { }
+            final int result = count;
+            if (result >= 0) runOnUiThread(() -> {
+                if (requestId == directoryRequestId.get() && !isFinishing()) {
+                    row.setFolderCount(result);
+                }
+            });
+        });
     }
 
-    private void addItem(final ImageView imageView, final File file) {
-        new ItemView(this, mainListView, imageView, file, width, shortTabOnButton, longPressOnButton, bookmarks.contains(file.getPath()));
+    private ItemView addItem(final ImageView imageView, final File file) {
+        return new ItemView(this, mainListView, imageView, file, width, shortTabOnButton, longPressOnButton, bookmarks.contains(file.getPath()));
     }
 
     /**
