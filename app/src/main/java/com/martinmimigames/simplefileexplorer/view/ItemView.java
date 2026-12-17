@@ -13,7 +13,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.martinmimigames.simplefileexplorer.FileOperation;
-import mg.utils.helper.MainThread;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -70,11 +69,9 @@ public class ItemView extends LinearLayout {
         textParams.leftMargin = (int) (12 * density);
 
         this.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        MainThread.run(() -> {
-            this.addView(imageView);
-            this.addView(texts, textParams);
-            viewGroup.addView(this);
-        });
+        this.addView(imageView);
+        this.addView(texts, textParams);
+        viewGroup.addView(this);
     }
 
     /** shows or hides the tiny bookmark ribbon after the name */
