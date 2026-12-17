@@ -1,1 +1,0 @@
-- Fixed not opening when no sdcard inserted
