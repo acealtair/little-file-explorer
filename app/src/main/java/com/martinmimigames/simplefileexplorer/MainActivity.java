@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     private static final int HIGHLIGHT_COLOR = 0xFF00A4C9;
     private final FileItemClickController itemClickController;
     final ArrayList<File> currentSelectedFiles;
+    ArrayList<String> history = new ArrayList<>();
     final ExecutorService executor;
     final FileOpener fopen;
     final AppState currentState;
@@ -268,6 +269,10 @@ public class MainActivity extends Activity {
     }
 
     // Directory access and filtering are owned by DirectoryController.
+    void updateDirectoryView(final File folder, final int requestId) {
+        directoryController.updateDirectoryView(folder, requestId);
+    }
+
     boolean folderAccessible(final File folder) {
         return directoryController.folderAccessible(folder);
     }
