@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     private static final int HIGHLIGHT_COLOR = 0xFF00A4C9;
     private final ShortTabOnButton shortTabOnButton;
     private final LongPressOnButton longPressOnButton;
-    private final ArrayList<File> currentSelectedFiles;
+    final ArrayList<File> currentSelectedFiles;
     private final ExecutorService executor;
     private final FileOpener fopen;
     private final AppState currentState;
@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
     private ListView mainListView;
     private TextView directoryStatus;
     private TextView operationStatus;
-    private DirectoryAdapter directoryAdapter;
+    DirectoryAdapter directoryAdapter;
     private int activeRenderRequest;
     private String pendingStorageSummary;
     private int width;
@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
     private Dialog renameDialog;
     private Dialog detailsDialog;
     private final Preferences preferences;
+    private final FileIconProvider iconProvider;
     private ConcurrentManager concurrentManager;
     private final AtomicInteger directoryRequestId = new AtomicInteger();
 
@@ -86,9 +87,10 @@ public class MainActivity extends Activity {
         currentSelectedFiles = new ArrayList<>(3);
         executor = Executors.newCachedThreadPool();
         fopen = new FileOpener(this);
-        currentState = new AppState();
+        currentState = new AppState(this);
 
         preferences = new Preferences();
+        iconProvider = new FileIconProvider(this);
 
         hasOperations = 0;
     }
@@ -155,8 +157,8 @@ public class MainActivity extends Activity {
         operationStatus = findViewById(R.id.operation_status);
         operationStatus.setId(ONGOING_OPERATION_ID);
         directoryAdapter = new DirectoryAdapter(this, shortTabOnButton, longPressOnButton,
-                (file, count) -> pixelImage(file.isDirectory() ?
-                        (count != null && count == 0 ? R.drawable.folder_empty : R.drawable.folder_full) : iconFor(file), 40).getDrawable());
+                (file, count) -> iconProvider.pixelImage(file.isDirectory() ?
+                        (count != null && count == 0 ? R.drawable.folder_empty : R.drawable.folder_full) : iconProvider.iconFor(file), 40).getDrawable());
         directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
         mainListView.setAdapter(directoryAdapter);
         ((com.martinmimigames.simplefileexplorer.view.PersistentScrollbar) findViewById(R.id.list_scrollbar)).attachTo(mainListView);
@@ -456,93 +458,6 @@ public class MainActivity extends Activity {
      */
     private void filter() {
         directoryAdapter.setFilter(((TextView) findViewById(R.id.filter)).getText().toString());
-    }
-
-    private ImageView getImageView(int imageId) {
-        return pixelImage(imageId, 40);
-    }
-
-    private final android.util.SparseArray<Bitmap> iconCache = new android.util.SparseArray<>();
-
-    /**
-     * Pixel art icon enlarged by a whole number so every pixel stays a sharp square.
-     */
-    private ImageView pixelImage(final int res, final int dpSize) {
-        final ImageView view = new ImageView(this);
-        final Bitmap scaled;
-        // All file icons are 12x12 atlas cells. Check the scaled cache before
-        // decoding the source PNG: the previous code decoded it for every row.
-        final int factor = Math.max(1, Math.round(dp(dpSize) / 12.0f));
-        final int key = res * 64 + factor;
-        synchronized (iconCache) {
-            Bitmap cached = iconCache.get(key);
-            if (cached == null) {
-                final Bitmap source = BitmapFactory.decodeResource(getResources(), res, noScaling());
-                if (source == null) return view;
-                cached = Bitmap.createScaledBitmap(source, source.getWidth() * factor,
-                        source.getHeight() * factor, false);
-                if (cached != source) source.recycle();
-                cached.setDensity(Bitmap.DENSITY_NONE);
-                iconCache.put(key, cached);
-            }
-            scaled = cached;
-        }
-        final BitmapDrawable drawable = new BitmapDrawable(getResources(), scaled);
-        drawable.setFilterBitmap(false);
-        view.setImageDrawable(drawable);
-        view.setScaleType(ImageView.ScaleType.CENTER);
-        return view;
-    }
-
-    private static BitmapFactory.Options noScaling() {
-        final BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inScaled = false;
-        return options;
-    }
-
-    /** picks an icon from the folder state or the file extension */
-    private int iconFor(final File file) {
-        if (file.isDirectory()) {
-            // Folder contents are intentionally not inspected while listing a parent.
-            return R.drawable.folder_full;
-        }
-        final String name = file.getName().toLowerCase(Locale.ROOT);
-        final int dot = name.lastIndexOf('.');
-        final String ext = dot < 0 ? "" : name.substring(dot + 1);
-        switch (ext) {
-            case "apk", "apks", "xapk":
-                return R.drawable.apk;
-            case "pdf":
-                return R.drawable.pdf;
-            case "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "jar", "lz", "zst", "cab", "iso", "dmg":
-                return R.drawable.archive;
-            case "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "ppt", "pptx", "odp",
-                    "csv", "html", "htm", "epub", "mobi", "azw", "azw3":
-                return R.drawable.document;
-            case "oga", "ogg", "opus", "mp3", "m4a", "aac", "flac", "wav", "wma", "aiff", "aif", "mid", "midi":
-                return R.drawable.audio;
-            case "txt", "log", "md", "markdown", "json", "jsonl", "xml", "ini", "cfg", "conf",
-                    "properties", "yml", "yaml", "toml", "sql", "csvs",
-                    "java", "kt", "kts", "c", "h", "cc", "cpp", "hh", "hpp", "rs", "go",
-                    "py", "pyw", "js", "jsx", "ts", "tsx", "css", "scss", "less",
-                    "sh", "bash", "zsh", "bat", "cmd", "ps1", "gradle", "lua", "rb", "php",
-                    "swift", "dart", "make", "mk", "cmake", "diff", "patch":
-                return R.drawable.text;
-            default:
-                break;
-        }
-        switch (FileProvider.getFileType(file).split("/")[0]) {
-            case "image":
-                return R.drawable.image;
-            case "video":
-                return R.drawable.video;
-            case "audio":
-                return R.drawable.audio;
-            case "text":
-                return R.drawable.text;
-            default:
-                return R.drawable.unknown;
-        }
     }
 
     // ------------------------------------------------------------ bookmarks
@@ -999,7 +914,7 @@ public class MainActivity extends Activity {
         final ArrayList<HomeTile> marks = new ArrayList<>();
         for (final String path : bookmarks) {
             final File file = new File(path);
-            if (file.exists()) marks.add(new HomeTile(file.getName(), "", iconFor(file), file, true, true));
+            if (file.exists()) marks.add(new HomeTile(file.getName(), "", iconProvider.iconFor(file), file, true, true));
         }
         addTileRows(content, marks);
 
@@ -1035,7 +950,7 @@ public class MainActivity extends Activity {
         view.setBackgroundResource(R.drawable.tile_bg);
         view.setClickable(tile.enabled);
 
-        final ImageView icon = pixelImage(tile.icon, 48);
+        final ImageView icon = iconProvider.pixelImage(tile.icon, 48);
         view.addView(icon, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         final TextView label = new TextView(this);
@@ -1461,7 +1376,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.paste_cancel).setOnClickListener(v -> currentState.changeTo(AppState.Mode.IDLE));
     }
 
-    private void setViewVisibility(int id, int visibility) {
+    void setViewVisibility(int id, int visibility) {
         runOnUiThread(() -> findViewById(id).setVisibility(visibility));
     }
 
@@ -1652,92 +1567,6 @@ public class MainActivity extends Activity {
             currentState.changeTo(AppState.Mode.SELECT);
             directoryAdapter.setSelected(currentSelectedFiles);
             updateSelectionUi();
-        }
-    }
-
-    private class AppState {
-
-        private String sorterName;
-        private boolean sorterAscending;
-
-        private String filePath;
-        private File parent;
-        private int theme;
-        byte mode;
-
-        @TargetApi(Build.VERSION_CODES.FROYO)
-        static final class Theme {
-
-            @SuppressLint("InlinedApi")
-            static final int LIGHT_THEME = Configuration.UI_MODE_NIGHT_NO;
-            @SuppressLint("InlinedApi")
-            static final int DARK_THEME = Configuration.UI_MODE_NIGHT_YES;
-            @TargetApi(Build.VERSION_CODES.FROYO)
-            static final int SYSTEM_THEME = -1;
-
-        }
-
-        static final class Sorters {
-            private static final Comparator<Long> LONG_COMPARATOR = (i1, i2) -> Math.toIntExact(Math.max(Math.min(i1 - i2, 1), -1));
-
-            static final Comparator<File> DESCENDING_CHARACTER = (f1, f2) -> f2.getName().compareToIgnoreCase(f1.getName());
-            static final String DESCENDING_CHARACTER_SORTER_TAG = "character";
-
-            static final Comparator<File> DESCENDING_MODIFIED_TIME = (f1, f2) -> LONG_COMPARATOR.compare(f2.lastModified(), f1.lastModified());
-            static final String DESCENDING_MODIFIED_TIME_SORTER_TAG = "modified";
-
-            static final Comparator<File> DESCENDING_FILE_SIZE = (f1, f2) -> LONG_COMPARATOR.compare(f2.length(), f1.length());
-            static final String DESCENDING_FILE_SIZE_TAG = "size";
-        }
-
-        static final class Mode {
-
-            static final byte IDLE = 0;
-            static final byte SELECT = 1;
-            static final byte PASTE = 2;
-            static final byte OPEN_FILE = 3;
-        }
-
-        void enterIdle() {
-            setViewVisibility(R.id.paste_operation, View.GONE);
-            setViewVisibility(R.id.select_operation, View.GONE);
-            setViewVisibility(R.id.select_bar, View.GONE);
-            currentSelectedFiles.clear();
-            directoryAdapter.clearSelection();
-        }
-
-        void enterSelect() {
-            setViewVisibility(R.id.paste_operation, View.GONE);
-            setViewVisibility(R.id.select_operation, View.VISIBLE);
-            setViewVisibility(R.id.select_bar, View.VISIBLE);
-            setViewVisibility(R.id.menu_list, View.GONE);
-        }
-
-        void enterPaste() {
-            setViewVisibility(R.id.select_operation, View.GONE);
-            setViewVisibility(R.id.select_bar, View.GONE);
-            setViewVisibility(R.id.paste_operation, View.VISIBLE);
-        }
-
-        void enterOpenFile() {
-            // empty
-        }
-
-        AppState() {
-            mode = Mode.IDLE;
-        }
-
-        public void changeTo(byte state) {
-            mode = state;
-            MainThread.run(() -> {
-                switch (state) {
-                    case Mode.SELECT -> enterSelect();
-                    case Mode.PASTE -> enterPaste();
-                    case Mode.OPEN_FILE -> enterOpenFile();
-                    // case idle -> enterIdle();
-                    default -> enterIdle();
-                }
-            });
         }
     }
 
