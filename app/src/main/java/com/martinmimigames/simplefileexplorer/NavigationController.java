@@ -9,7 +9,6 @@ import java.util.ArrayList;
 /** Coordinates navigation, back history, and home/folder transitions. */
 final class NavigationController {
     private final MainActivity activity;
-    private final ArrayList<String> history = new ArrayList<>();
 
     NavigationController(MainActivity activity) {
         this.activity = activity;
@@ -18,17 +17,17 @@ final class NavigationController {
     void pushHistory(String newPath) {
         String current = activity.currentState.filePath == null ? "" : activity.currentState.filePath;
         if (current.equals(newPath)) return;
-        synchronized (history) {
-            history.add(current);
-            if (history.size() > 100) history.remove(0);
+        synchronized (activity.history) {
+            activity.history.add(current);
+            if (activity.history.size() > 100) activity.history.remove(0);
         }
     }
 
     boolean goBack() {
         final String target;
         synchronized (history) {
-            if (history.isEmpty()) return false;
-            target = history.remove(history.size() - 1);
+            if (activity.history.isEmpty()) return false;
+            target = activity.history.remove(activity.history.size() - 1);
         }
         if (target.isEmpty()) showHome(false);
         else listItem(new File(target), false);
