@@ -14,6 +14,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.martinmimigames.simplefileexplorer.view.IconDrawable;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -109,7 +111,7 @@ final class TabController {
 
     private void openTab(final int index) {
         currentTab = index;
-        activity.setSettingsVisible(false);
+        setSettingsVisible(false);
         final Tab tab = tabs.get(index);
         activity.history = tab.history;
         activity.currentState.changeTo(AppState.Mode.IDLE);
