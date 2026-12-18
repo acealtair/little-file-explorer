@@ -76,6 +76,9 @@ public class ItemView extends LinearLayout {
 
     public void bind(File nextFile, Drawable icon, boolean bookmarked, Integer folderCount, boolean selected) {
         file = nextFile;
+        // selected rows have a cyan background, so grey text and the divider turn dark there
+        infoView.setTextColor(selected ? 0xFF303030 : 0xFF9E9E9E);
+        dividerPaint.setColor(selected ? 0x99303030 : 0x33888888);
         iconView.setImageDrawable(icon);
         nameView.setText(nextFile.getName());
         if (bookmarked) {
@@ -94,6 +97,12 @@ public class ItemView extends LinearLayout {
             infoView.setText(FileOperation.getReadableMemorySize(nextFile.length())+"   "+modifiedDate);
         }
         setBackgroundColor(Color.TRANSPARENT);
+    }
+
+    /** 255 is fully opaque; hidden files are drawn at about half */
+    @SuppressWarnings("deprecation")
+    public void setIconAlpha(int alpha) {
+        iconView.setAlpha(alpha);
     }
 
     public void setFolderCount(int count, Drawable icon) {

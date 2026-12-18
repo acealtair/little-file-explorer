@@ -96,6 +96,7 @@ final class DirectoryController {
             activity.findViewById(R.id.home_scroll).setVisibility(View.GONE);
             activity.findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
             activity.findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
+            activity.applyFolderChrome();
             activity.findViewById(R.id.search_button).setVisibility(View.VISIBLE);
             activity.directoryAdapter.setEntries(new ArrayList<>());
             activity.directoryStatus.setText("");

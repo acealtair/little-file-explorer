@@ -3,6 +3,10 @@ package com.martinmimigames.simplefileexplorer;
 import android.app.Dialog;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.os.Handler;
+import android.os.SystemClock;
+import android.view.ViewConfiguration;
+import android.widget.RelativeLayout;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.animation.AlphaAnimation;
@@ -41,7 +45,6 @@ final class TabController {
         this.activity = activity;
     }
 
-    boolean isSidebarOpen() { return sidebarOpen; }
 
     String currentPath() {
         return tabs.get(currentTab).path;
@@ -258,58 +261,128 @@ final class TabController {
         if (visible) activity.findViewById(R.id.menu_list).setVisibility(View.GONE);
     }
 
+    // ------------------------------------------------------------ drawer
+
+    static final int TOUCH_NORMAL = 0;
+    /** the drawer just took over the gesture: cancel the view under the finger */
+    static final int TOUCH_DRAG_START = 1;
+    /** the drawer owns the gesture: do not pass events on */
+    static final int TOUCH_DRAG = 2;
+
+    private static final int SETTLE_MS = 220;
+    private final Handler handler = new Handler();
+    /** 0 is closed, 1 is fully open, anything between is a drawer the user left half way */
+    private float sidebarOffset;
+    private boolean tracking;
+    private boolean dragging;
+    private float dragBase;
+    private float dragStartX;
+    private float lastX;
+    private long lastTime;
+    /** finger speed in pixels per millisecond, positive when moving right */
+    private float velocity;
+    private float animFrom;
+    private float animTo;
+    private long animStart;
+
+    boolean isSidebarOpen() { return sidebarOffset > 0f; }
+
     void setSidebarVisible(final boolean visible) {
-        if (visible == sidebarOpen) return;
-        sidebarOpen = visible;
-        final View sidebar = activity.findViewById(R.id.sidebar);
-        final View scrim = activity.findViewById(R.id.sidebar_scrim);
-        final Animation slide = new TranslateAnimation(
-                Animation.RELATIVE_TO_SELF, visible ? -1f : 0f,
-                Animation.RELATIVE_TO_SELF, visible ? 0f : -1f,
-                Animation.RELATIVE_TO_SELF, 0f, Animation.RELATIVE_TO_SELF, 0f);
-        final Animation fade = new AlphaAnimation(visible ? 0f : 1f, visible ? 1f : 0f);
-        slide.setDuration(180);
-        fade.setDuration(180);
-        if (visible) {
-            buildTabList();
-            sidebar.setVisibility(View.VISIBLE);
-            scrim.setVisibility(View.VISIBLE);
-        } else {
-            slide.setAnimationListener(new Animation.AnimationListener() {
-                @Override public void onAnimationStart(Animation animation) { }
-                @Override public void onAnimationEnd(Animation animation) {
-                    if (!sidebarOpen) {
-                        sidebar.setVisibility(View.GONE);
-                        scrim.setVisibility(View.GONE);
-                    }
-                }
-                @Override public void onAnimationRepeat(Animation animation) { }
-            });
-        }
-        sidebar.startAnimation(slide);
-        scrim.startAnimation(fade);
+        if (visible && sidebarOffset <= 0f) buildTabList();
+        settleTo(visible ? 1f : 0f);
     }
 
-    boolean handleTouchEvent(final MotionEvent event) {
+    private void applyOffset(final float offset) {
+        sidebarOffset = offset < 0f ? 0f : (offset > 1f ? 1f : offset);
+        sidebarOpen = sidebarOffset >= 1f;
+        final View sidebar = activity.findViewById(R.id.sidebar);
+        final View scrim = activity.findViewById(R.id.sidebar_scrim);
+        final int visibility = sidebarOffset > 0f ? View.VISIBLE : View.GONE;
+        if (sidebar.getVisibility() != visibility) sidebar.setVisibility(visibility);
+        if (scrim.getVisibility() != visibility) scrim.setVisibility(visibility);
+        final RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) sidebar.getLayoutParams();
+        params.leftMargin = -(int) ((1f - sidebarOffset) * params.width);
+        sidebar.setLayoutParams(params);
+        // the dark layer behind the drawer fades in with it
+        scrim.setBackgroundColor(((int) (0xB0 * sidebarOffset)) << 24);
+    }
+
+    /** glides from wherever the drawer is to open or closed, slower the further it has to go */
+    private void settleTo(final float target) {
+        handler.removeCallbacks(settleStep);
+        animFrom = sidebarOffset;
+        animTo = target;
+        animStart = SystemClock.uptimeMillis();
+        handler.post(settleStep);
+    }
+
+    private final Runnable settleStep = new Runnable() {
+        @Override
+        public void run() {
+            final float distance = Math.abs(animTo - animFrom);
+            final float duration = Math.max(1f, SETTLE_MS * distance);
+            float t = (SystemClock.uptimeMillis() - animStart) / duration;
+            if (t > 1f) t = 1f;
+            final float eased = 1f - (1f - t) * (1f - t);
+            applyOffset(animFrom + (animTo - animFrom) * eased);
+            if (t < 1f) handler.postDelayed(this, 16);
+        }
+    };
+
+    int handleTouchEvent(final MotionEvent event) {
+        final float x = event.getRawX();
+        final float y = event.getRawY();
         switch (event.getAction()) {
             case MotionEvent.ACTION_DOWN:
-                touchDownX = event.getRawX();
-                touchDownY = event.getRawY();
+                touchDownX = x;
+                touchDownY = y;
+                lastX = x;
+                lastTime = event.getEventTime();
+                velocity = 0f;
+                dragging = false;
+                // closed: a drag starts near the left side; open or half open: anywhere
+                tracking = sidebarOffset > 0f || (x < activity.width * 0.35f && !startedOnPathBar());
+                if (tracking) handler.removeCallbacks(settleStep);
                 break;
-            case MotionEvent.ACTION_UP:
-                final float dx = event.getRawX() - touchDownX;
-                final float dy = event.getRawY() - touchDownY;
-                if (Math.abs(dx) > activity.dp(70) && Math.abs(dx) > 2 * Math.abs(dy)) {
-                    if (dx < 0 && sidebarOpen) setSidebarVisible(false);
-                    else if (dx > 0 && !sidebarOpen
-                            && touchDownX < activity.width * 0.35f && !startedOnPathBar())
-                        setSidebarVisible(true);
+            case MotionEvent.ACTION_MOVE:
+                if (!tracking) break;
+                final long dt = event.getEventTime() - lastTime;
+                if (dt > 0) velocity = 0.7f * velocity + 0.3f * ((x - lastX) / dt);
+                lastX = x;
+                lastTime = event.getEventTime();
+                if (!dragging) {
+                    final float dx = x - touchDownX;
+                    final float dy = y - touchDownY;
+                    final float slop = ViewConfiguration.get(activity).getScaledTouchSlop();
+                    if (Math.abs(dx) > slop && Math.abs(dx) > 2 * Math.abs(dy) && (dx > 0 || sidebarOffset > 0f)) {
+                        dragging = true;
+                        dragBase = sidebarOffset;
+                        dragStartX = x;
+                        if (sidebarOffset <= 0f) buildTabList();
+                        applyOffset(dragBase);
+                        return TOUCH_DRAG_START;
+                    }
+                    break;
                 }
+                applyOffset(dragBase + (x - dragStartX) / activity.dp(280));
+                return TOUCH_DRAG;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                final boolean wasDragging = dragging;
+                dragging = false;
+                tracking = false;
+                if (wasDragging) {
+                    // a quick flick decides; otherwise whichever side it is nearer to
+                    settleTo(velocity > 0.5f ? 1f : (velocity < -0.5f ? 0f : (sidebarOffset >= 0.5f ? 1f : 0f)));
+                    return TOUCH_DRAG;
+                }
+                // grabbed a moving drawer and let go without dragging: finish the move
+                if (sidebarOffset > 0f && sidebarOffset < 1f) settleTo(sidebarOffset >= 0.5f ? 1f : 0f);
                 break;
             default:
                 break;
         }
-        return false;
+        return TOUCH_NORMAL;
     }
 
     private boolean startedOnPathBar() {

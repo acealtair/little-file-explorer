@@ -27,6 +27,9 @@ final class HomePageController {
         final File target;
         final boolean enabled;
         final boolean bookmark;
+        /** filled in by makeTile so a tile can be updated after it is shown */
+        ImageView iconView;
+        TextView infoView;
 
         HomeTile(String label, String info, int icon, File target) {
             this(label, info, icon, target, true, false);
@@ -69,13 +72,15 @@ final class HomePageController {
             storageTiles.add(new HomeTile("SD Card", storageInfo(storages[1]), R.drawable.folder_full, storages[1]));
         else
             storageTiles.add(new HomeTile("SD Card", "UNAVAILABLE", R.drawable.folder_empty, null, false, false));
-        storageTiles.add(new HomeTile("Recents", "Last " + activity.recentsDays + (activity.recentsDays == 1 ? " day" : " days"),
-                R.drawable.folder_full, new File(MainActivity.RECENTS_PATH)));
+        final HomeTile recentsTile = new HomeTile("Recents", "Counting...", R.drawable.folder_full,
+                new File(MainActivity.RECENTS_PATH));
+        storageTiles.add(recentsTile);
         for (int i = 2; i < storages.length; i++)
             if (activity.folderAccessible(storages[i]))
                 storageTiles.add(new HomeTile(storages[i].getName(), storageInfo(storages[i]), R.drawable.folder_full, storages[i]));
         // Permanent shortcuts keep their own first grid.
         addTileRows(content, storageTiles);
+        fillRecentsTile(recentsTile);
 
         // Bookmarks are a separate section, using the exact same three-column tile layout.
         if (!activity.bookmarks.isEmpty()) {
@@ -120,6 +125,21 @@ final class HomePageController {
         }
     }
 
+    /** counts the recent files in the background, then shows the count and the newest file's icon */
+    private void fillRecentsTile(final HomeTile tile) {
+        activity.executor.execute(() -> {
+            final ArrayList<File> found = RecentsScanner.scan(activity, activity.recentsDays, true);
+            activity.runOnUiThread(() -> {
+                if (activity.isFinishing() || tile.infoView == null) return;
+                final int n = found.size();
+                tile.infoView.setText(n >= RecentsScanner.MAX_RESULTS ? n + "+ items" : n + (n == 1 ? " item" : " items"));
+                if (n > 0)
+                    tile.iconView.setImageDrawable(
+                            activity.iconProvider.pixelImage(activity.iconProvider.iconFor(found.get(0)), 48).getDrawable());
+            });
+        });
+    }
+
     private View makeTile(final HomeTile tile) {
         final LinearLayout view = new LinearLayout(activity);
         view.setOrientation(LinearLayout.VERTICAL);
@@ -130,6 +150,7 @@ final class HomePageController {
         view.setClickable(tile.enabled);
 
         final ImageView icon = activity.iconProvider.pixelImage(tile.icon, 48);
+        tile.iconView = icon;
         view.addView(icon, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         final TextView label = new TextView(activity);
@@ -148,6 +169,7 @@ final class HomePageController {
             info.setTextColor(0xFF9E9E9E);
             info.setGravity(Gravity.CENTER);
             info.setSingleLine(true);
+            tile.infoView = info;
             view.addView(info, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         }
 

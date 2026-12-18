@@ -26,6 +26,7 @@ public final class DirectoryAdapter extends BaseAdapter {
     private final Set<String> bookmarks = new HashSet<>();
     private final Set<String> selected = new HashSet<>();
     private String filter = "";
+    private boolean dimHidden = true;
     public DirectoryAdapter(Context c, View.OnClickListener click, View.OnLongClickListener longClick, IconProvider icons) {
         context=c; this.click=click; this.longClick=longClick; this.icons=icons;
     }
@@ -34,6 +35,8 @@ public final class DirectoryAdapter extends BaseAdapter {
     private void rebuildVisible() { visibleEntries.clear(); for(File f:entries) if(f.getName().toLowerCase(Locale.getDefault()).contains(filter)) visibleEntries.add(f); }
     public void putChildCount(String path, int count) { childCounts.put(path,count); notifyDataSetChanged(); }
     public void setSelectedPath(String path, boolean value) { if(value) selected.add(path); else selected.remove(path); notifyDataSetChanged(); }
+    /** hidden files get a half transparent icon, except where hidden files are always shown (Recents) */
+    public void setDimHidden(boolean value) { dimHidden=value; notifyDataSetChanged(); }
     public void clearSelection() { selected.clear(); notifyDataSetChanged(); }
     public int getEntryCount() { return entries.size(); }
     public java.util.List<File> getEntries() { return new ArrayList<>(entries); }
@@ -51,6 +54,7 @@ public final class DirectoryAdapter extends BaseAdapter {
         Integer count=file.isDirectory()?childCounts.get(file.getPath()):null;
         boolean isSelected = selected.contains(file.getPath());
         row.bind(file,icons.iconFor(file,count),bookmarks.contains(file.getPath()),count,isSelected);
+        row.setIconAlpha(dimHidden && file.isHidden() ? 128 : 255);
         row.setBackgroundColor(isSelected?0xFF00A4C9:Color.TRANSPARENT);
         return row;
     }

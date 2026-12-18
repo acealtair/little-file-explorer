@@ -111,7 +111,7 @@ public final class PersistentScrollbar extends View
         final int right = getWidth() - edgeGap;
         thumbRect.set(right - width, thumbTop, right, thumbTop + thumbHeight);
         paint.setColor(dragging ? 0xFFBDBDBD : 0x99A0A0A0);
-        canvas.drawRoundRect(thumbRect, width / 2f, width / 2f, paint);
+        canvas.drawRect(thumbRect, paint);
     }
 
     @Override

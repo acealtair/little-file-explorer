@@ -20,6 +20,7 @@ import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.ViewGroup;
 import android.view.View;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
@@ -300,7 +301,7 @@ public class MainActivity extends Activity {
             findViewById(R.id.home_scroll).setVisibility(View.GONE);
             findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
             findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
-            findViewById(R.id.menu_button).setVisibility(View.VISIBLE);
+            applyFolderChrome();
             findViewById(R.id.search_button).setVisibility(View.VISIBLE);
             directoryAdapter.setEntries(new ArrayList<>());
             directoryStatus.setText("");
@@ -341,18 +342,22 @@ public class MainActivity extends Activity {
             ((TextView) findViewById(R.id.filter)).setText("");
             findViewById(R.id.home_scroll).setVisibility(View.GONE);
             findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
-            findViewById(R.id.path_bar).setVisibility(View.GONE);
+            findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
+            findViewById(R.id.path_edit_button).setVisibility(View.INVISIBLE);
             findViewById(R.id.menu_button).setVisibility(View.INVISIBLE);
+            setMenuSlot(false);
+            directoryAdapter.setDimHidden(false);
             findViewById(R.id.search_button).setVisibility(View.VISIBLE);
             directoryAdapter.setEntries(new ArrayList<>());
             directoryStatus.setText("");
             directoryStatus.setVisibility(View.GONE);
             ((TextView) findViewById(R.id.title)).setText("Recents");
-            buildPathBar(null);
+            buildPathBar(RECENTS_PATH);
         });
 
         executor.execute(() -> {
-            final ArrayList<File> found = RecentsScanner.scan(this, recentsDays, allowHiddenFileDisplay);
+            // Recents always includes hidden files
+            final ArrayList<File> found = RecentsScanner.scan(this, recentsDays, true);
             runOnUiThread(() -> {
                 if (requestId != directoryRequestId.get() || isFinishing()) return;
                 activeRenderRequest = requestId;
@@ -441,7 +446,16 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchTouchEvent(final MotionEvent ev) {
-        tabController.handleTouchEvent(ev);
+        final int touch = tabController.handleTouchEvent(ev);
+        if (touch == TabController.TOUCH_DRAG_START) {
+            // the drawer took over this gesture: cancel whatever view was under the finger
+            final MotionEvent cancel = MotionEvent.obtain(ev);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+            return true;
+        }
+        if (touch == TabController.TOUCH_DRAG) return true;
         return super.dispatchTouchEvent(ev);
     }
 
@@ -459,12 +473,11 @@ public class MainActivity extends Activity {
             currentState.parent = null;
             ((TextView) findViewById(R.id.title)).setText("Files");
             findViewById(R.id.path_bar).setVisibility(View.GONE);
+            setMenuSlot(true);
             findViewById(R.id.menu_button).setVisibility(View.VISIBLE);
             findViewById(R.id.search_button).setVisibility(View.INVISIBLE);
-            final EditText filterBox = findViewById(R.id.filter);
-            filterBox.setText("");
-            filterBox.setVisibility(View.GONE);
-            findViewById(R.id.title).setVisibility(View.VISIBLE);
+            closeSearch();
+            directoryAdapter.setDimHidden(true);
             buildPathBar(null);
             homePage.build();
             findViewById(R.id.list_scroll).setVisibility(View.GONE);
@@ -525,6 +538,37 @@ public class MainActivity extends Activity {
         setIcon(R.id.path_edit_button, IconDrawable.RENAME, c);
     }
 
+    /** named starting points for the path bar: every storage and every bookmarked folder */
+    private ArrayList<String[]> pathAnchors() {
+        final ArrayList<String[]> anchors = new ArrayList<>();
+        final File[] storages = FileOperation.getAllStorages(this);
+        for (int i = 0; i < storages.length; i++) {
+            final String name = i == 0 ? "Main Storage" : (i == 1 ? "SD Card" : storages[i].getName());
+            anchors.add(new String[]{trimSlash(storages[i].getAbsolutePath()), name});
+        }
+        for (final String bookmark : bookmarks) {
+            if (bookmark == null || bookmark.length() == 0) continue;
+            final String clean = trimSlash(bookmark);
+            String name = new File(clean).getName();
+            if (name.length() == 0) name = clean;
+            anchors.add(new String[]{clean, name});
+        }
+        return anchors;
+    }
+
+    private static String trimSlash(String path) {
+        while (path.length() > 1 && path.endsWith("/")) path = path.substring(0, path.length() - 1);
+        return path;
+    }
+
+    private void addPathSeparator(final LinearLayout bar) {
+        final TextView separator = new TextView(this);
+        separator.setText(" > ");
+        separator.setTextColor(0xFF9E9E9E);
+        bar.addView(separator);
+    }
+
+    /** Home > Main Storage > folder, where the named start is the deepest storage or bookmark holding the path */
     void buildPathBar(String path) {
         final LinearLayout bar = findViewById(R.id.path_segments);
         bar.removeAllViews();
@@ -532,37 +576,35 @@ public class MainActivity extends Activity {
         home.setOnClickListener(v -> showHome());
         bar.addView(home);
 
-        if (path != null) {
-            String rootPath = "";
-            String remainingPath = path;
-            final File[] storages = FileOperation.getAllStorages(this);
-            if (storages.length > 0) {
-                String primary = storages[0].getAbsolutePath();
-                while (primary.length() > 1 && primary.endsWith("/"))
-                    primary = primary.substring(0, primary.length() - 1);
-                if (path.equals(primary) || path.startsWith(primary + "/")) {
-                    rootPath = primary;
-                    remainingPath = path.substring(primary.length());
-                    final String target = primary;
-                    final TextView separator = new TextView(this);
-                    separator.setText(" > ");
-                    separator.setTextColor(0xFF9E9E9E);
-                    bar.addView(separator);
-                    final View sdcard = makePathPart("sdcard");
-                    sdcard.setOnClickListener(v -> listItem(new File(target)));
-                    bar.addView(sdcard);
+        if (RECENTS_PATH.equals(path)) {
+            addPathSeparator(bar);
+            bar.addView(makePathPart("Recents"));
+        } else if (path != null) {
+            String anchorPath = "";
+            String anchorName = null;
+            for (final String[] anchor : pathAnchors()) {
+                if ((path.equals(anchor[0]) || path.startsWith(anchor[0] + "/"))
+                        && anchor[0].length() > anchorPath.length()) {
+                    anchorPath = anchor[0];
+                    anchorName = anchor[1];
                 }
             }
-
-            StringBuilder prefix = new StringBuilder(rootPath);
-            for (final String part : remainingPath.split("/")) {
+            final StringBuilder prefix = new StringBuilder();
+            String remaining = path;
+            if (anchorName != null) {
+                final String target = anchorPath;
+                addPathSeparator(bar);
+                final View anchorView = makePathPart(anchorName);
+                anchorView.setOnClickListener(v -> listItem(new File(target)));
+                bar.addView(anchorView);
+                prefix.append(anchorPath);
+                remaining = path.substring(anchorPath.length());
+            }
+            for (final String part : remaining.split("/")) {
                 if (part.isEmpty()) continue;
                 prefix.append('/').append(part);
                 final String target = prefix.toString();
-                final TextView separator = new TextView(this);
-                separator.setText(" > ");
-                separator.setTextColor(0xFF9E9E9E);
-                bar.addView(separator);
+                addPathSeparator(bar);
                 final View segment = makePathPart(part);
                 segment.setOnClickListener(v -> listItem(new File(target)));
                 bar.addView(segment);
@@ -570,6 +612,37 @@ public class MainActivity extends Activity {
         }
         final View scroll = findViewById(R.id.path_scroll);
         scroll.post(() -> ((HorizontalScrollView) scroll).fullScroll(View.FOCUS_RIGHT));
+    }
+
+    /** header state for a real folder: menu button back in place, path editing available, hidden icons dimmed */
+    void applyFolderChrome() {
+        setMenuSlot(true);
+        findViewById(R.id.menu_button).setVisibility(View.VISIBLE);
+        findViewById(R.id.path_edit_button).setVisibility(View.VISIBLE);
+        directoryAdapter.setDimHidden(true);
+    }
+
+    /** Recents has no menu, so the search button slides into the menu button's place */
+    private void setMenuSlot(final boolean present) {
+        final View menu = findViewById(R.id.menu_button);
+        final ViewGroup.LayoutParams params = menu.getLayoutParams();
+        params.width = present ? dp(48) : 0;
+        menu.setLayoutParams(params);
+    }
+
+    void fadeIn(final View view) {
+        final AlphaAnimation fade = new AlphaAnimation(0f, 1f);
+        fade.setDuration(140);
+        view.startAnimation(fade);
+    }
+
+    /** search box goes back to the title; the button becomes a magnifier again */
+    private void closeSearch() {
+        final EditText filterBox = findViewById(R.id.filter);
+        filterBox.setText("");
+        filterBox.setVisibility(View.GONE);
+        findViewById(R.id.title).setVisibility(View.VISIBLE);
+        setIcon(R.id.search_button, IconDrawable.SEARCH, foregroundColor());
     }
 
     private TextView makePathPart(String text) {
@@ -636,19 +709,24 @@ public class MainActivity extends Activity {
                 return;
             }
             final View menuList = findViewById(R.id.menu_list);
-            menuList.setVisibility(menuList.isShown() ? View.GONE : View.VISIBLE);
+            if (menuList.isShown()) {
+                menuList.setVisibility(View.GONE);
+            } else {
+                menuList.setVisibility(View.VISIBLE);
+                fadeIn(menuList);
+            }
         });
 
         findViewById(R.id.search_button).setOnClickListener(v -> {
             final EditText filterBox = findViewById(R.id.filter);
             if (filterBox.getVisibility() == View.VISIBLE) {
-                filterBox.setText("");
-                filterBox.setVisibility(View.GONE);
-                findViewById(R.id.title).setVisibility(View.VISIBLE);
+                closeSearch();
             } else {
                 findViewById(R.id.title).setVisibility(View.GONE);
                 filterBox.setVisibility(View.VISIBLE);
+                fadeIn(filterBox);
                 filterBox.requestFocus();
+                setIcon(R.id.search_button, IconDrawable.CLOSE, foregroundColor());
             }
         });
 
