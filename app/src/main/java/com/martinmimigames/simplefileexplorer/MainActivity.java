@@ -442,27 +442,6 @@ public class MainActivity extends Activity {
     /**
      * Selects every item between the last two selected ones (in list order).
      */
-    private void selectBetweenLastTwo() {
-        final int count = currentSelectedFiles.size();
-        if (count < 2) {
-            ToastHelper.showShort(this, "Select two items first");
-            return;
-        }
-        final File first = currentSelectedFiles.get(count - 2);
-        final File second = currentSelectedFiles.get(count - 1);
-        int from = -1, to = -1;
-        for (int i = 0; i < directoryAdapter.getCount(); i++) {
-            File item = directoryAdapter.getFile(i);
-            if (item.equals(first)) from = i;
-            if (item.equals(second)) to = i;
-        }
-        if (from < 0 || to < 0) return;
-        for (int i = Math.min(from, to) + 1; i < Math.max(from, to); i++) {
-            File item = directoryAdapter.getFile(i);
-            if (!currentSelectedFiles.contains(item)) selectionManager.selectFiles(item);
-        }
-    }
-
     int foregroundColor() {
         final TypedValue tv = new TypedValue();
         if (getTheme().resolveAttribute(R.attr.foreground, tv, true)
@@ -700,7 +679,7 @@ public class MainActivity extends Activity {
 
         findViewById(R.id.select_all).setOnClickListener(v -> selectionManager.selectAllFiles());
 
-        findViewById(R.id.select_range).setOnClickListener(v -> selectBetweenLastTwo());
+        findViewById(R.id.select_range).setOnClickListener(v -> selectionManager.selectBetweenLastTwo());
 
         findViewById(R.id.op_more).setOnClickListener(v -> showMoreDialog());
     }
