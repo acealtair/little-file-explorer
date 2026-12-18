@@ -216,7 +216,9 @@
       a:scrollbarThumbVertical="@drawable/scrollbar_thumb"
       a:scrollbarTrackVertical="@android:color/transparent"
       a:scrollbarStyle="outsideOverlay"
-      a:fastScrollEnabled="true"/>
+      a:fadeScrollbars="false"
+      a:fastScrollEnabled="true"
+      a:fastScrollAlwaysVisible="true"/>
   </LinearLayout>
 
   <LinearLayout
