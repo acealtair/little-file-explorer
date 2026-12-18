@@ -1001,7 +1001,7 @@ public class MainActivity extends Activity {
         if (from < 0 || to < 0) return;
         for (int i = Math.min(from, to) + 1; i < Math.max(from, to); i++) {
             File item = directoryAdapter.getFile(i);
-            if (!currentSelectedFiles.contains(item)) selectFiles(item, null);
+            if (!currentSelectedFiles.contains(item)) selectionManager.selectFiles(item);
         }
     }
 
