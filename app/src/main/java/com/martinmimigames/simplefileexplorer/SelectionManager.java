@@ -11,26 +11,26 @@ final class SelectionManager {
     SelectionManager(MainActivity activity) { this.activity = activity; }
 
     void selectFiles(File file) {
-        if (!currentSelectedFiles.contains(file)) {
-            currentSelectedFiles.add(file);
-            directoryAdapter.setSelectedPath(file.getPath(), true);
+        if (!activity.currentSelectedFiles.contains(file)) {
+            activity.currentSelectedFiles.add(file);
+            activity.directoryAdapter.setSelectedPath(file.getPath(), true);
         } else {
-            currentSelectedFiles.remove(file);
-            directoryAdapter.setSelectedPath(file.getPath(), false);
+            activity.currentSelectedFiles.remove(file);
+            activity.directoryAdapter.setSelectedPath(file.getPath(), false);
         }
-        if (currentSelectedFiles.isEmpty()) {
-            currentState.changeTo(AppState.Mode.IDLE);
+        if (activity.currentSelectedFiles.isEmpty()) {
+            activity.currentState.changeTo(AppState.Mode.IDLE);
         } else {
-            if (currentState.mode != AppState.Mode.SELECT)
-                currentState.changeTo(AppState.Mode.SELECT);
+            if (activity.currentState.mode != AppState.Mode.SELECT)
+                activity.currentState.changeTo(AppState.Mode.SELECT);
             updateSelectionUi();
         }
     }
 
-    private void updateSelectionUi {
-        int total = directoryAdapter.getEntryCount();
-        ((TextView) findViewById(R.id.select_count)).setText(currentSelectedFiles.size() + "/" + total);
-        findViewById(R.id.single_select_rename).setVisibility(currentSelectedFiles.size() == 1 ? View.VISIBLE : View.GONE);
+    private void updateSelectionUi() {
+        int total = activity.directoryAdapter.getEntryCount();
+        ((TextView) activity.findViewById(R.id.select_count)).setText(activity.currentSelectedFiles.size() + "/" + total);
+        activity.findViewById(R.id.single_select_rename).setVisibility(activity.currentSelectedFiles.size() == 1 ? View.VISIBLE : View.GONE);
     }
 
 
@@ -41,28 +41,28 @@ final class SelectionManager {
      * @param forEachItemFunctionalInterface function to be run against each item in mainListView
      */
     void selectAllFiles() {
-        java.util.HashSet<File> selected = new java.util.HashSet<>(currentSelectedFiles);
-        for (File file : directoryAdapter.getEntries())
-            if (selected.add(file)) currentSelectedFiles.add(file);
-        if (!currentSelectedFiles.isEmpty()) {
-            currentState.changeTo(AppState.Mode.SELECT);
-            directoryAdapter.setSelected(currentSelectedFiles);
+        java.util.HashSet<File> selected = new java.util.HashSet<>(activity.currentSelectedFiles);
+        for (File file : activity.directoryAdapter.getEntries())
+            if (selected.add(file)) activity.currentSelectedFiles.add(file);
+        if (!activity.currentSelectedFiles.isEmpty()) {
+            activity.currentState.changeTo(AppState.Mode.SELECT);
+            activity.directoryAdapter.setSelected(activity.currentSelectedFiles);
             updateSelectionUi();
         }
     }
 
     void invertSelection() {
-        java.util.HashSet<File> selected = new java.util.HashSet<>(currentSelectedFiles);
+        java.util.HashSet<File> selected = new java.util.HashSet<>(activity.currentSelectedFiles);
         ArrayList<File> inverted = new ArrayList<>();
-        for (File file : directoryAdapter.getEntries())
+        for (File file : activity.directoryAdapter.getEntries())
             if (!selected.contains(file)) inverted.add(file);
-        currentSelectedFiles.clear();
-        currentSelectedFiles.addAll(inverted);
-        if (currentSelectedFiles.isEmpty()) {
-            currentState.changeTo(AppState.Mode.IDLE);
+        activity.currentSelectedFiles.clear();
+        activity.currentSelectedFiles.addAll(inverted);
+        if (activity.currentSelectedFiles.isEmpty()) {
+            activity.currentState.changeTo(AppState.Mode.IDLE);
         } else {
-            currentState.changeTo(AppState.Mode.SELECT);
-            directoryAdapter.setSelected(currentSelectedFiles);
+            activity.currentState.changeTo(AppState.Mode.SELECT);
+            activity.directoryAdapter.setSelected(activity.currentSelectedFiles);
             updateSelectionUi();
         }
     }

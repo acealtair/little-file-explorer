@@ -1396,7 +1396,7 @@ public class MainActivity extends Activity {
             if (currentState.mode == AppState.Mode.IDLE || currentState.mode == AppState.Mode.SELECT) {
                 currentState.changeTo(AppState.Mode.SELECT);
                 final File file = ((ItemView) view).file;
-                selectFiles(file, view);
+                selectionManager.selectFiles(file);
             }
             return true;
         }
