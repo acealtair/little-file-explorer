@@ -29,7 +29,7 @@ public final class DirectoryAdapter extends BaseAdapter {
     public DirectoryAdapter(Context c, View.OnClickListener click, View.OnLongClickListener longClick, IconProvider icons) {
         context=c; this.click=click; this.longClick=longClick; this.icons=icons;
     }
-    public void setEntries(java.util.List<File> files) { entries.clear(); entries.addAll(files); rebuildVisible(); notifyDataSetChanged(); }
+    public void setEntries(java.util.List<File> files) { entries.clear(); entries.addAll(files); childCounts.clear(); selected.clear(); rebuildVisible(); notifyDataSetChanged(); }
     public void setFilter(String value) { filter=value==null?"":value.toLowerCase(Locale.getDefault()); rebuildVisible(); notifyDataSetChanged(); }
     private void rebuildVisible() { visibleEntries.clear(); for(File f:entries) if(f.getName().toLowerCase(Locale.getDefault()).contains(filter)) visibleEntries.add(f); }
     public void putChildCount(String path, int count) { childCounts.put(path,count); notifyDataSetChanged(); }
