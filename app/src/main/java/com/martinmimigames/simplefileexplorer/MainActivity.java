@@ -49,17 +49,17 @@ import static android.Manifest.permission.READ_EXTERNAL_STORAGE;
 import static android.Manifest.permission.WRITE_EXTERNAL_STORAGE;
 
 public class MainActivity extends Activity {
-    private static final int ONGOING_OPERATION_ID = Integer.MAX_VALUE;
+    static final int ONGOING_OPERATION_ID = Integer.MAX_VALUE;
     private static final int HIGHLIGHT_COLOR = 0xFF00A4C9;
     private final ShortTabOnButton shortTabOnButton;
     private final LongPressOnButton longPressOnButton;
     final ArrayList<File> currentSelectedFiles;
-    private final ExecutorService executor;
-    private final FileOpener fopen;
+    final ExecutorService executor;
+    final FileOpener fopen;
     private final AppState currentState;
 
     private boolean allowHiddenFileDisplay;
-    private int hasOperations;
+    int hasOperations;
     private ListView mainListView;
     private TextView directoryStatus;
     private TextView operationStatus;
@@ -69,14 +69,10 @@ public class MainActivity extends Activity {
     private int width;
     private boolean isCutElseCopy;
     private PermissionManager permissionManager;
-    private Dialog openListDialog;
-    private Dialog deleteConfirmationDialog;
-    private DeleteConfirmationDialogContainer deleteConfirmationDialogContainer;
-    private Dialog createDirectoryDialog;
-    private Dialog renameDialog;
-    private Dialog detailsDialog;
     private final Preferences preferences;
     private final FileIconProvider iconProvider;
+    private final DialogManager dialogs;
+    private final SelectionManager selectionManager;
     private ConcurrentManager concurrentManager;
     private final AtomicInteger directoryRequestId = new AtomicInteger();
 
@@ -91,6 +87,8 @@ public class MainActivity extends Activity {
 
         preferences = new Preferences();
         iconProvider = new FileIconProvider(this);
+        dialogs = new DialogManager(this);
+        selectionManager = new SelectionManager(this);
 
         hasOperations = 0;
     }
@@ -110,10 +108,7 @@ public class MainActivity extends Activity {
         setupSelectMenu();
         setupSingleSelectMenu();
         setupPasteMenu();
-        setupOpenListDialogue();
-        setupRenameDialog();
-        setupDeleteDialog();
-        setupCreateDirectoryDialog();
+        dialogs.setup();
     }
 
     @Override
@@ -181,7 +176,7 @@ public class MainActivity extends Activity {
         return (theme == AppState.Theme.LIGHT_THEME) ? R.style.app_theme_light : R.style.app_theme_default;
     }
 
-    private int getCurrentDialogTheme() {
+    int getCurrentDialogTheme() {
         int theme = currentState.theme;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.FROYO && currentState.theme == AppState.Theme.SYSTEM_THEME) {
             theme = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
@@ -234,7 +229,7 @@ public class MainActivity extends Activity {
         return permissionManager.havePermission(new String[]{READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE});
     }
 
-    private void listItem(String path) {
+    void listItem(String path) {
         listItem(new File(path));
     }
 
@@ -357,7 +352,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void listItem(final File folder) {
+    void listItem(final File folder) {
         listItem(folder, true);
     }
 
@@ -384,7 +379,7 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    private void listItem(final File folder, final boolean record) {
+    void listItem(final File folder, final boolean record) {
         if (record) pushHistory(folder.getPath());
         final boolean pathChanged = !folder.getPath().equals(currentState.filePath);
         final int requestId = directoryRequestId.incrementAndGet();
@@ -489,29 +484,6 @@ public class MainActivity extends Activity {
         putBookmarks(editor);
         editor.commit();
         directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
-    }
-
-    private void selectFiles(File file, View view) {
-        if (!currentSelectedFiles.contains(file)) {
-            currentSelectedFiles.add(file);
-            directoryAdapter.setSelectedPath(file.getPath(), true);
-        } else {
-            currentSelectedFiles.remove(file);
-            directoryAdapter.setSelectedPath(file.getPath(), false);
-        }
-        if (currentSelectedFiles.isEmpty()) {
-            currentState.changeTo(AppState.Mode.IDLE);
-        } else {
-            if (currentState.mode != AppState.Mode.SELECT)
-                currentState.changeTo(AppState.Mode.SELECT);
-            updateSelectionUi();
-        }
-    }
-
-    private void updateSelectionUi() {
-        int total = directoryAdapter.getEntryCount();
-        ((TextView) findViewById(R.id.select_count)).setText(currentSelectedFiles.size() + "/" + total);
-        findViewById(R.id.single_select_rename).setVisibility(currentSelectedFiles.size() == 1 ? View.VISIBLE : View.GONE);
     }
 
     @Override
@@ -981,8 +953,8 @@ public class MainActivity extends Activity {
                     currentState.changeTo(AppState.Mode.OPEN_FILE);
                     currentSelectedFiles.clear();
                     currentSelectedFiles.add(tile.target);
-                    openListDialog.setTitle(tile.target.getName());
-                    openListDialog.show();
+                    dialogs.openListDialog.setTitle(tile.target.getName());
+                    dialogs.openListDialog.show();
                 }
             });
         }
@@ -1118,7 +1090,7 @@ public class MainActivity extends Activity {
             actions.add(this::copyFilePath);
         }
         labels.add("Invert selection");
-        actions.add(this::invertSelection);
+        actions.add(selectionManager::invertSelection);
 
         final Dialog dialog = new Dialog(this, getCurrentDialogTheme());
         dialog.setTitle("More");
@@ -1266,7 +1238,7 @@ public class MainActivity extends Activity {
 
         findViewById(R.id.menu_create_new_directory)
                 .setOnClickListener(v -> {
-                    createDirectoryDialog.show();
+                    dialogs.createDirectoryDialog.show();
                     setViewVisibility(R.id.menu_list, View.GONE);
                 });
 
@@ -1308,8 +1280,8 @@ public class MainActivity extends Activity {
 
     private void setupSingleSelectMenu() {
         findViewById(R.id.single_select_rename).setOnClickListener(v -> {
-            ((EditText) renameDialog.findViewById(R.id.new_name)).setText(currentSelectedFiles.get(0).getName());
-            renameDialog.show();
+            ((EditText) dialogs.renameDialog.findViewById(R.id.new_name)).setText(currentSelectedFiles.get(0).getName());
+            dialogs.renameDialog.show();
         });
     }
 
@@ -1331,12 +1303,12 @@ public class MainActivity extends Activity {
                     list.append(",\n");
                 }
             }
-            deleteConfirmationDialogContainer.deleteList.setText(list.toString());
-            deleteConfirmationDialog.show();
+            dialogs.deleteConfirmationDialogContainer.deleteList.setText(list.toString());
+            dialogs.deleteConfirmationDialog.show();
         });
         findViewById(R.id.select_cancel).setOnClickListener(v -> currentState.changeTo(AppState.Mode.IDLE));
 
-        findViewById(R.id.select_all).setOnClickListener(v -> selectAllFiles());
+        findViewById(R.id.select_all).setOnClickListener(v -> selectionManager.selectAllFiles());
 
         findViewById(R.id.select_range).setOnClickListener(v -> selectBetweenLastTwo());
 
@@ -1389,185 +1361,8 @@ public class MainActivity extends Activity {
         currentState.changeTo(AppState.Mode.IDLE);
     }
 
-    private void setupOpenListDialogue() {
-        openListDialog = new Dialog(this, getCurrentDialogTheme());
-        var openListDialogContainer = new OpenListDialogContainer(this);
-        openListDialog.setContentView(openListDialogContainer.base);
-        openListDialogContainer.open.setOnClickListener(v -> {
-            openListDialog.dismiss();
-            fopen.open(currentSelectedFiles.get(0));
-            currentState.changeTo(AppState.Mode.IDLE);
-        });
-
-        detailsDialog = new Dialog(this, getCurrentDialogTheme());
-        var detailsDialogContainer = new DetailsDialogContainer(this);
-        detailsDialog.setContentView(detailsDialogContainer.base);
-        detailsDialog.setOnCancelListener(d -> {
-            detailsDialog.dismiss();
-            concurrentManager.md5Calculator.cancel(true);
-        });
-
-        openListDialogContainer.details.setOnClickListener(v -> {
-            openListDialog.dismiss();
-            currentState.changeTo(AppState.Mode.IDLE);
-            detailsDialog.show();
-            var file = currentSelectedFiles.get(0);
-            detailsDialog.setTitle("Details: " + file.getName());
-            detailsDialogContainer.size.setText("Size: " + FileOperation.getReadableMemorySize(file.length()) + " (" + file.length() + "B)");
-            detailsDialogContainer.lastModified.setText("Last modified: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(file.lastModified()));
-            detailsDialogContainer.mime.setText("MIME type: " + FileProvider.getFileType(file));
-            detailsDialogContainer.md5.setText("MD5: calculating...");
-            concurrentManager.md5Calculator = executor.submit(() -> {
-                String md5hash = FileOperation.getMD5(this, file);
-                // returns null if some error happened or interruption
-                if (md5hash == null) return;
-                runOnUiThread(() -> {
-                    detailsDialogContainer.md5.setText("MD5: " + md5hash);
-                    detailsDialogContainer.copyMd5.setOnClickListener((b2) -> {
-                        ClipBoard.copyText(this, md5hash);
-                        ToastHelper.showShort(this, "copied");
-                    });
-                    detailsDialogContainer.checkMd5.setOnClickListener((b2) -> {
-                        if (ClipBoard.getClipboardText(this).equalsIgnoreCase(md5hash)) {
-                            ToastHelper.showShort(this, "MD5 match");
-                        } else {
-                            ToastHelper.showShort(this, "MD5 mismatch");
-                        }
-                    });
-                });
-            });
-        });
-
-        openListDialogContainer.share.setOnClickListener(v -> {
-            openListDialog.dismiss();
-            fopen.share(getSelectedFiles());
-            currentState.changeTo(AppState.Mode.IDLE);
-        });
-
-        openListDialogContainer.cancel.setOnClickListener(v -> {
-            openListDialog.dismiss();
-            currentState.changeTo(AppState.Mode.IDLE);
-        });
-        openListDialog.setOnCancelListener(d -> currentState.changeTo(AppState.Mode.IDLE));
-    }
-
     File[] getSelectedFiles() {
         return currentSelectedFiles.toArray(new File[0]);
-    }
-
-    private void setupRenameDialog() {
-        renameDialog = new Dialog(this, getCurrentDialogTheme());
-        renameDialog.setTitle("Rename File/Folder");
-        renameDialog.setContentView(R.layout.rename_confirmation);
-        renameDialog.findViewById(R.id.rename_rename)
-                .setOnClickListener(
-                        v -> {
-                            String name = ((EditText) renameDialog.findViewById(R.id.new_name)).getText().toString();
-                            File src = currentSelectedFiles.get(0);
-                            File dst = new File(src.getParent(), name);
-                            if (!FileOperation.move(src, dst)) {
-                                ToastHelper.showShort(this, "invalid name");
-                                return;
-                            }
-                            renameDialog.dismiss();
-                            currentState.changeTo(AppState.Mode.IDLE);
-                            listItem(currentState.filePath);
-                        }
-                );
-        renameDialog.findViewById(R.id.rename_cancel)
-                .setOnClickListener(
-                        v -> {
-                            renameDialog.dismiss();
-                            currentState.changeTo(AppState.Mode.IDLE);
-                        }
-                );
-    }
-
-    private void setupDeleteDialog() {
-        deleteConfirmationDialog = new Dialog(this, getCurrentDialogTheme());
-        deleteConfirmationDialog.setCancelable(false);
-        deleteConfirmationDialog.setTitle("Confirm delete:");
-        deleteConfirmationDialogContainer = new DeleteConfirmationDialogContainer(this);
-        deleteConfirmationDialog.setContentView(deleteConfirmationDialogContainer.base);
-        deleteConfirmationDialogContainer.delete.setOnClickListener(v -> {
-            deleteConfirmationDialog.dismiss();
-            executor.execute(() -> {
-                if (findViewById(ONGOING_OPERATION_ID) != null)
-                    setViewVisibility(ONGOING_OPERATION_ID, View.VISIBLE);
-                final int currentOperation = hasOperations + 1;
-                hasOperations = currentOperation;
-                var selectedFiles = getSelectedFiles();
-                currentState.changeTo(AppState.Mode.IDLE);
-                for (var file : selectedFiles) {
-                    if (!FileOperation.delete(file)) {
-                        ToastHelper.showShort(this, "Failed to delete " + file.getName());
-                    }
-                }
-                if (hasOperations == currentOperation)
-                    hasOperations = 0;
-                if (findViewById(ONGOING_OPERATION_ID) != null)
-                    setViewVisibility(ONGOING_OPERATION_ID, View.GONE);
-                listItem(currentState.filePath);
-            });
-        });
-        deleteConfirmationDialogContainer.cancel.setOnClickListener(v -> {
-            deleteConfirmationDialog.dismiss();
-            currentState.changeTo(AppState.Mode.IDLE);
-        });
-    }
-
-    private void setupCreateDirectoryDialog() {
-        createDirectoryDialog = new Dialog(this, getCurrentDialogTheme());
-        createDirectoryDialog.setTitle("Create new folder");
-        createDirectoryDialog.setContentView(R.layout.new_directory);
-        createDirectoryDialog.findViewById(R.id.new_directory_cancel).setOnClickListener(v -> createDirectoryDialog.dismiss());
-        createDirectoryDialog.findViewById(R.id.new_directory_create).setOnClickListener(v -> {
-            EditText namer = createDirectoryDialog.findViewById(R.id.new_directory_name);
-            var name = namer.getText().toString();
-            namer.setText("");
-            var folder = new File(currentState.filePath, name);
-            if (!folder.exists()) {
-                // no invalid name for folders
-                folder.mkdirs();
-                listItem(currentState.filePath);
-            } else {
-                ToastHelper.showShort(this, "Folder already exists");
-            }
-            createDirectoryDialog.dismiss();
-        });
-    }
-
-    /**
-     * Loop call function for each entry item stored in mainListView.
-     * Must be called in uiThread to avoid threading issues.
-     *
-     * @param forEachItemFunctionalInterface function to be run against each item in mainListView
-     */
-    private void selectAllFiles() {
-        java.util.HashSet<File> selected = new java.util.HashSet<>(currentSelectedFiles);
-        for (File file : directoryAdapter.getEntries())
-            if (selected.add(file)) currentSelectedFiles.add(file);
-        if (!currentSelectedFiles.isEmpty()) {
-            currentState.changeTo(AppState.Mode.SELECT);
-            directoryAdapter.setSelected(currentSelectedFiles);
-            updateSelectionUi();
-        }
-    }
-
-    private void invertSelection() {
-        java.util.HashSet<File> selected = new java.util.HashSet<>(currentSelectedFiles);
-        ArrayList<File> inverted = new ArrayList<>();
-        for (File file : directoryAdapter.getEntries())
-            if (!selected.contains(file)) inverted.add(file);
-        currentSelectedFiles.clear();
-        currentSelectedFiles.addAll(inverted);
-        if (currentSelectedFiles.isEmpty()) {
-            currentState.changeTo(AppState.Mode.IDLE);
-        } else {
-            currentState.changeTo(AppState.Mode.SELECT);
-            directoryAdapter.setSelected(currentSelectedFiles);
-            updateSelectionUi();
-        }
     }
 
     private class ShortTabOnButton implements View.OnClickListener {
@@ -1578,7 +1373,7 @@ public class MainActivity extends Activity {
                 return;
 
             if (currentState.mode == AppState.Mode.SELECT) {
-                selectFiles(file, view);
+                selectionManager.selectFiles(file);
             } else /*if (currentState.mode == AppState.Mode.IDLE)*/ {
                 if (file.isDirectory()) {
                     listItem(file);
@@ -1587,8 +1382,8 @@ public class MainActivity extends Activity {
                     currentSelectedFiles.clear();
                     currentSelectedFiles.add(file);
 
-                    openListDialog.setTitle(file.getName());
-                    openListDialog.show();
+                    dialogs.openListDialog.setTitle(file.getName());
+                    dialogs.openListDialog.show();
                 }
             }
         }
