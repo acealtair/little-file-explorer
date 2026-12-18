@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
     final MenuController menuController;
     final PasteController pasteController;
     final RecentsController recentsController;
+    final NavigationController navigationController;
 
     public MainActivity() {
         concurrentManager = new ConcurrentManager();
@@ -101,6 +102,7 @@ public class MainActivity extends Activity {
         menuController = new MenuController(this);
         pasteController = new PasteController(this);
         recentsController = new RecentsController(this);
+        navigationController = new NavigationController(this);
 
         hasOperations = 0;
     }
@@ -247,77 +249,23 @@ public class MainActivity extends Activity {
     }
 
     void listItem(String path) {
-        listItem(new File(path));
-    }
-
-    /**
-     * Directory listing is split into two phases:
-     * 1. Filesystem enumeration and sorting run on the executor.
-     * 2. The complete result is attached to the view hierarchy in one UI task.
-     *
-     * A monotonically increasing request id prevents a slow, older scan from
-     * replacing a newer directory after the user navigates quickly.
-     */
-    private void updateDirectoryView(final File folder, final int requestId) {
-        directoryController.updateDirectoryView(folder, requestId);
+        navigationController.listItem(path);
     }
 
     void listItem(final File folder) {
-        listItem(folder, true);
-    }
-
-    ArrayList<String> history = new ArrayList<>();
-
-    void pushHistory(String newPath) {
-        final String current = currentState.filePath == null ? "" : currentState.filePath;
-        if (current.equals(newPath)) return;
-        synchronized (history) {
-            history.add(current);
-            if (history.size() > 100) history.remove(0);
-        }
-    }
-
-    /** goes back to the previously visited location; false if there is none */
-    private boolean goBack() {
-        final String target;
-        synchronized (history) {
-            if (history.isEmpty()) return false;
-            target = history.remove(history.size() - 1);
-        }
-        if (target.isEmpty()) showHome(false);
-        else listItem(new File(target), false);
-        return true;
+        navigationController.listItem(folder);
     }
 
     void listItem(final File folder, final boolean record) {
-        if (RECENTS_PATH.equals(folder.getPath())) {
-            showRecents(record);
-            return;
-        }
-        if (record) pushHistory(folder.getPath());
-        final boolean pathChanged = !folder.getPath().equals(currentState.filePath);
-        final int requestId = directoryRequestId.incrementAndGet();
-        currentState.parent = folder.getParentFile();
-        currentState.filePath = folder.getPath();
+        navigationController.listItem(folder, record);
+    }
 
-        runOnUiThread(() -> {
-            if (requestId != directoryRequestId.get() || isFinishing()) return;
-            if (pathChanged) ((TextView) findViewById(R.id.filter)).setText("");
-            // Clear immediately. The list stays blank while the background scan runs.
-            findViewById(R.id.home_scroll).setVisibility(View.GONE);
-            findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
-            findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
-            applyFolderChrome();
-            findViewById(R.id.search_button).setVisibility(View.VISIBLE);
-            directoryAdapter.setEntries(new ArrayList<>());
-            directoryStatus.setText("");
-            directoryStatus.setVisibility(View.GONE);
-            final String shownName = folder.getName().isEmpty() ? folder.getPath() : folder.getName();
-            ((TextView) findViewById(R.id.title)).setText(shownName);
-            buildPathBar(folder.getPath());
-        });
+    void pushHistory(String newPath) {
+        navigationController.pushHistory(newPath);
+    }
 
-        executor.execute(() -> updateDirectoryView(folder, requestId));
+    private boolean goBack() {
+        return navigationController.goBack();
     }
 
     // Directory access and filtering are owned by DirectoryController.
@@ -411,35 +359,14 @@ public class MainActivity extends Activity {
         return super.dispatchTouchEvent(ev);
     }
 
-    /** shows the home page: a grid of shortcuts to storages and common folders */
     private void showHome() {
         showHome(true);
     }
 
     void showHome(boolean record) {
-        if (record) pushHistory("");
-        directoryRequestId.incrementAndGet();
-        runOnUiThread(() -> {
-            currentState.changeTo(AppState.Mode.IDLE);
-            currentState.filePath = null;
-            currentState.parent = null;
-            ((TextView) findViewById(R.id.title)).setText("Files");
-            findViewById(R.id.path_bar).setVisibility(View.GONE);
-            setMenuSlot(true);
-            findViewById(R.id.menu_button).setVisibility(View.VISIBLE);
-            findViewById(R.id.search_button).setVisibility(View.INVISIBLE);
-            closeSearch();
-            directoryAdapter.setDimHidden(true);
-            buildPathBar(null);
-            homePage.build();
-            findViewById(R.id.list_scroll).setVisibility(View.GONE);
-            findViewById(R.id.home_scroll).setVisibility(View.VISIBLE);
-        });
+        navigationController.showHome(record);
     }
 
-    /**
-     * Selects every item between the last two selected ones (in list order).
-     */
     int foregroundColor() {
         final TypedValue tv = new TypedValue();
         if (getTheme().resolveAttribute(R.attr.foreground, tv, true)
@@ -484,7 +411,7 @@ public class MainActivity extends Activity {
     }
 
     /** Recents has no menu, so the search button slides into the menu button's place */
-    private void setMenuSlot(final boolean present) {
+    void setMenuSlot(final boolean present) {
         final View menu = findViewById(R.id.menu_button);
         final ViewGroup.LayoutParams params = menu.getLayoutParams();
         params.width = present ? dp(48) : 0;
@@ -516,7 +443,7 @@ public class MainActivity extends Activity {
     }
 
     /** search box goes back to the title; the button becomes a magnifier again */
-    private void closeSearch() {
+    void closeSearch() {
         final EditText filterBox = findViewById(R.id.filter);
         filterBox.setText("");
         filterBox.setVisibility(View.GONE);
