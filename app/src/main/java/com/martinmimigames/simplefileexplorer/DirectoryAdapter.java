@@ -21,6 +21,7 @@ public final class DirectoryAdapter extends BaseAdapter {
     private final View.OnLongClickListener longClick;
     private final IconProvider icons;
     private final ArrayList<File> entries = new ArrayList<>();
+    private final ArrayList<File> visibleEntries = new ArrayList<>();
     private final HashMap<String,Integer> childCounts = new HashMap<>();
     private final Set<String> bookmarks = new HashSet<>();
     private final Set<String> selected = new HashSet<>();
@@ -28,8 +29,9 @@ public final class DirectoryAdapter extends BaseAdapter {
     public DirectoryAdapter(Context c, View.OnClickListener click, View.OnLongClickListener longClick, IconProvider icons) {
         context=c; this.click=click; this.longClick=longClick; this.icons=icons;
     }
-    public void setEntries(java.util.List<File> files) { entries.clear(); entries.addAll(files); notifyDataSetChanged(); }
-    public void setFilter(String value) { filter=value==null?"":value.toLowerCase(Locale.ROOT); notifyDataSetChanged(); }
+    public void setEntries(java.util.List<File> files) { entries.clear(); entries.addAll(files); rebuildVisible(); notifyDataSetChanged(); }
+    public void setFilter(String value) { filter=value==null?"":value.toLowerCase(Locale.getDefault()); rebuildVisible(); notifyDataSetChanged(); }
+    private void rebuildVisible() { visibleEntries.clear(); for(File f:entries) if(f.getName().toLowerCase(Locale.getDefault()).contains(filter)) visibleEntries.add(f); }
     public void putChildCount(String path, int count) { childCounts.put(path,count); notifyDataSetChanged(); }
     public void setSelectedPath(String path, boolean value) { if(value) selected.add(path); else selected.remove(path); notifyDataSetChanged(); }
     public void clearSelection() { selected.clear(); notifyDataSetChanged(); }
@@ -38,10 +40,9 @@ public final class DirectoryAdapter extends BaseAdapter {
     public void setChildCounts(java.util.Map<String,Integer> counts) { childCounts.clear(); childCounts.putAll(counts); notifyDataSetChanged(); }
     public void setBookmarks(java.util.List<String> paths) { bookmarks.clear(); bookmarks.addAll(paths); notifyDataSetChanged(); }
     public void setSelected(java.util.List<File> files) { selected.clear(); for(File f:files) selected.add(f.getPath()); notifyDataSetChanged(); }
-    public File getFile(int position) { int i=sourcePosition(position); return i<0?null:entries.get(i); }
-    @Override public int getCount() { int n=0; for(File f:entries) if(f.getName().toLowerCase(Locale.ROOT).contains(filter)) n++; return n; }
+    public File getFile(int position) { return visibleEntries.get(position); }
+    @Override public int getCount() { return visibleEntries.size(); }
     @Override public Object getItem(int position) { return getFile(position); }
-    private int sourcePosition(int position) { for(int i=0,n=0;i<entries.size();i++) if(entries.get(i).getName().toLowerCase(Locale.ROOT).contains(filter)) { if(n++==position)return i; } return -1; }
     @Override public long getItemId(int position) { return position; }
     @Override public boolean hasStableIds() { return false; }
     @Override public View getView(int position, View convertView, ViewGroup parent) {
