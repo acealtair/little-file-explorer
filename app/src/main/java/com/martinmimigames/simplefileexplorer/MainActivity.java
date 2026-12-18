@@ -26,8 +26,6 @@ import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
 import android.view.animation.TranslateAnimation;
 import android.widget.*;
-import org.json.JSONArray;
-import org.json.JSONObject;
 import com.martinmimigames.simplefileexplorer.layout.DeleteConfirmationDialogContainer;
 import com.martinmimigames.simplefileexplorer.layout.DetailsDialogContainer;
 import com.martinmimigames.simplefileexplorer.layout.OpenListDialogContainer;
@@ -78,6 +76,7 @@ public class MainActivity extends Activity {
     private ConcurrentManager concurrentManager;
     final AtomicInteger directoryRequestId = new AtomicInteger();
     final DirectoryController directoryController;
+    final BookmarkManager bookmarkManager;
 
     public MainActivity() {
         concurrentManager = new ConcurrentManager();
@@ -95,6 +94,8 @@ public class MainActivity extends Activity {
         homePage = new HomePageController(this);
         directoryController = new DirectoryController(this);
         tabController = new TabController(this);
+        bookmarkManager = new BookmarkManager(this);
+        bookmarks = bookmarkManager.getPaths();
 
         hasOperations = 0;
     }
@@ -374,35 +375,18 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------ bookmarks
 
-    final ArrayList<String> bookmarks = new ArrayList<>();
+    final ArrayList<String> bookmarks;
 
     private void loadBookmarks(android.content.SharedPreferences save) {
-        bookmarks.clear();
-        try {
-            final String json = save.getString(Preferences.BOOKMARKS_KEY, null);
-            if (json != null) {
-                final JSONArray array = new JSONArray(json);
-                for (int i = 0; i < array.length(); i++) bookmarks.add(array.getString(i));
-            }
-        } catch (Exception ignored) {
-        }
+        bookmarkManager.load(save);
     }
 
     private void putBookmarks(android.content.SharedPreferences.Editor editor) {
-        final JSONArray array = new JSONArray();
-        for (final String path : bookmarks) array.put(path);
-        editor.putString(Preferences.BOOKMARKS_KEY, array.toString());
+        bookmarkManager.put(editor);
     }
 
     void toggleBookmark(final File file) {
-        final String path = file.getPath();
-        if (!bookmarks.remove(path)) bookmarks.add(path);
-        final var editor = preferences.getSharedPreferences().edit();
-        putBookmarks(editor);
-        editor.commit();
-        directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
-        final View home = findViewById(R.id.home_scroll);
-        if (home != null && home.getVisibility() == View.VISIBLE) homePage.build();
+        bookmarkManager.toggle(file);
     }
 
     @Override
@@ -647,19 +631,7 @@ public class MainActivity extends Activity {
 
     /** bookmarks or un-bookmarks every file in one go */
     void setBookmarked(final java.util.List<File> files, final boolean on) {
-        for (final File file : files) {
-            if (on) {
-                if (!bookmarks.contains(file.getPath())) bookmarks.add(file.getPath());
-            } else {
-                bookmarks.remove(file.getPath());
-            }
-        }
-        final var editor = preferences.getSharedPreferences().edit();
-        putBookmarks(editor);
-        editor.commit();
-        directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
-        final View home = findViewById(R.id.home_scroll);
-        if (home != null && home.getVisibility() == View.VISIBLE) homePage.build();
+        bookmarkManager.set(files, on);
     }
 
     void fadeIn(final View view) {
