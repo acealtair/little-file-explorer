@@ -73,24 +73,14 @@ final class HomePageController {
         for (int i = 2; i < storages.length; i++)
             if (activity.folderAccessible(storages[i]))
                 storageTiles.add(new HomeTile(storages[i].getName(), storageInfo(storages[i]), R.drawable.folder_full, storages[i]));
-        addTileRows(content, storageTiles);
-
-        // activity.bookmarks the user added
-        final ArrayList<HomeTile> marks = new ArrayList<>();
+        // Put bookmarks in the same three-column tile grid as the permanent shortcuts.
         for (final String path : activity.bookmarks) {
             final File file = new File(path);
-            if (file.exists()) marks.add(new HomeTile(file.getName(), "", activity.iconProvider.iconFor(file), file, true, true));
+            if (file.exists()) {
+                storageTiles.add(new HomeTile(file.getName(), "", activity.iconProvider.iconFor(file), file, true, true));
+            }
         }
-        if (!marks.isEmpty()) {
-            final TextView heading = new TextView(activity);
-            heading.setText("Bookmarks");
-            heading.setTextSize(18);
-            heading.setPadding(activity.dp(8), activity.dp(18), activity.dp(8), activity.dp(4));
-            content.addView(heading, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-            addTileRows(content, marks);
-        }
-
+        addTileRows(content, storageTiles);
     }
 
     /** lays tiles out three to a row; unused slots stay empty so tiles keep the same width */
