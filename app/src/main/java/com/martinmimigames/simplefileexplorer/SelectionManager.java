@@ -68,4 +68,27 @@ final class SelectionManager {
     }
 
 
+    /** Selects all visible entries between the last two selected files. */
+    void selectBetweenLastTwo() {
+        int count = activity.currentSelectedFiles.size();
+        if (count < 2) {
+            mg.utils.notify.ToastHelper.showShort(activity, "Select two items first");
+            return;
+        }
+        File first = activity.currentSelectedFiles.get(count - 2);
+        File second = activity.currentSelectedFiles.get(count - 1);
+        int from = -1;
+        int to = -1;
+        for (int i = 0; i < activity.directoryAdapter.getCount(); i++) {
+            File item = activity.directoryAdapter.getFile(i);
+            if (item.equals(first)) from = i;
+            if (item.equals(second)) to = i;
+        }
+        if (from < 0 || to < 0) return;
+        for (int i = Math.min(from, to) + 1; i < Math.max(from, to); i++) {
+            File item = activity.directoryAdapter.getFile(i);
+            if (!activity.currentSelectedFiles.contains(item)) selectFiles(item);
+        }
+    }
+
 }
