@@ -105,8 +105,19 @@ final class TabController {
         if (tab.name != null) return tab.name;
         final String path = isCurrent ? activity.currentState.filePath : tab.path;
         if (path == null || path.isEmpty()) return "Home";
+
+        // Give storage roots stable, human-readable names instead of filesystem paths.
+        final File[] storages = FileOperation.getAllStorages(activity);
+        for (int i = 0; i < storages.length; i++) {
+            if (path.equals(storages[i].getAbsolutePath())) {
+                if (i == 0) return "Main Storage";
+                if (i == 1) return "SD Card";
+                return storages[i].getName();
+            }
+        }
+
         final String name = new File(path).getName();
-        return name.isEmpty() ? path : name;
+        return name.isEmpty() ? path : ".../" + name;
     }
 
     private void openTab(final int index) {
