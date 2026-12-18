@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
     final ArrayList<File> currentSelectedFiles;
     final ExecutorService executor;
     final FileOpener fopen;
-    private final AppState currentState;
+    final AppState currentState;
 
     private boolean allowHiddenFileDisplay;
     int hasOperations;
