@@ -21,6 +21,8 @@ final class DialogManager {
     Dialog createDirectoryDialog;
     Dialog createItemDialog;
     Dialog renameDialog;
+    /** true while the rename dialog is renaming a whole selection to a numbered pattern */
+    boolean bulkRename;
     Dialog detailsDialog;
 
     DialogManager(MainActivity activity) { this.activity = activity; }
@@ -104,6 +106,17 @@ final class DialogManager {
                 .setOnClickListener(
                         v -> {
                             String name = ((EditText) renameDialog.findViewById(R.id.new_name)).getText().toString();
+                            if (bulkRename) {
+                                final String error = BulkRename.run(activity.orderedSelection(), name);
+                                if (error != null) {
+                                    ToastHelper.showShort(activity, error);
+                                    return;
+                                }
+                                renameDialog.dismiss();
+                                activity.currentState.changeTo(AppState.Mode.IDLE);
+                                activity.listItem(activity.currentState.filePath);
+                                return;
+                            }
                             File src = activity.currentSelectedFiles.get(0);
                             File dst = new File(src.getParent(), name);
                             if (!FileOperation.move(src, dst)) {

@@ -234,46 +234,67 @@
     a:layout_height="wrap_content"
     a:layout_alignParentRight="true"
     a:layout_below="@id/header"
+    a:layout_marginRight="6dp"
+    a:layout_marginTop="2dp"
     a:background="?attr/topbarbg"
-    a:minWidth="220dp"
+    a:minWidth="190dp"
     a:orientation="vertical"
-    a:padding="4dp"
+    a:paddingBottom="4dp"
+    a:paddingTop="4dp"
+    a:visibility="gone"
     tools:ignore="RtlHardcoded">
 
-    <Button
+    <TextView
       a:id="@+id/menu_create_new_directory"
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
+      a:background="@android:drawable/list_selector_background"
+      a:clickable="true"
+      a:paddingBottom="12dp"
+      a:paddingLeft="16dp"
+      a:paddingRight="16dp"
+      a:paddingTop="12dp"
       a:text="New Folder"
+      a:textSize="16sp"
       tools:ignore="HardcodedText"/>
 
-    <Button
+    <TextView
       a:id="@+id/menu_create_new_item"
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
+      a:background="@android:drawable/list_selector_background"
+      a:clickable="true"
+      a:paddingBottom="12dp"
+      a:paddingLeft="16dp"
+      a:paddingRight="16dp"
+      a:paddingTop="12dp"
       a:text="New Item"
+      a:textSize="16sp"
       tools:ignore="HardcodedText"/>
 
     <View
       a:layout_width="match_parent"
-      a:layout_height="10dp"/>
+      a:layout_height="8dp"/>
 
     <LinearLayout
       a:id="@+id/menu_toggle_hidden"
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
-      a:background="?attr/buttonBackground"
+      a:background="@android:drawable/list_selector_background"
       a:clickable="true"
       a:gravity="center_vertical"
-      a:layout_margin="2dp"
       a:orientation="horizontal"
-      a:padding="10dp">
+      a:paddingBottom="4dp"
+      a:paddingLeft="16dp"
+      a:paddingRight="10dp"
+      a:paddingTop="4dp">
 
       <TextView
         a:layout_width="0dp"
         a:layout_height="wrap_content"
         a:layout_weight="1"
         a:text="Show Hidden"
+        a:textSize="16sp"
         tools:ignore="HardcodedText"/>
 
       <CheckBox
@@ -288,18 +309,21 @@
       a:id="@+id/menu_folders_first"
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
-      a:background="?attr/buttonBackground"
+      a:background="@android:drawable/list_selector_background"
       a:clickable="true"
       a:gravity="center_vertical"
-      a:layout_margin="2dp"
       a:orientation="horizontal"
-      a:padding="10dp">
+      a:paddingBottom="4dp"
+      a:paddingLeft="16dp"
+      a:paddingRight="10dp"
+      a:paddingTop="4dp">
 
       <TextView
         a:layout_width="0dp"
         a:layout_height="wrap_content"
         a:layout_weight="1"
         a:text="Folders first"
+        a:textSize="16sp"
         tools:ignore="HardcodedText"/>
 
       <CheckBox
@@ -310,10 +334,18 @@
         a:focusable="false"/>
     </LinearLayout>
 
-    <Button
+    <TextView
       a:id="@+id/menu_sorter"
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
+      a:background="@android:drawable/list_selector_background"
+      a:clickable="true"
+      a:paddingBottom="12dp"
+      a:paddingLeft="16dp"
+      a:paddingRight="16dp"
+      a:paddingTop="12dp"
+      a:text="Sort by"
+      a:textSize="16sp"
       tools:ignore="HardcodedText"/>
 
   </LinearLayout>

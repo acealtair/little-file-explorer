@@ -446,6 +446,11 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchTouchEvent(final MotionEvent ev) {
+        if (ev.getAction() == MotionEvent.ACTION_DOWN) {
+            final View menu = findViewById(R.id.menu_list);
+            if (menu.getVisibility() == View.VISIBLE && !touches(menu, ev) && !touches(findViewById(R.id.menu_button), ev))
+                menu.setVisibility(View.GONE);
+        }
         final int touch = tabController.handleTouchEvent(ev);
         if (touch == TabController.TOUCH_DRAG_START) {
             // the drawer took over this gesture: cancel whatever view was under the finger
@@ -630,6 +635,43 @@ public class MainActivity extends Activity {
         menu.setLayoutParams(params);
     }
 
+    private static boolean touches(final View view, final MotionEvent ev) {
+        final int[] position = new int[2];
+        view.getLocationOnScreen(position);
+        return ev.getRawX() >= position[0] && ev.getRawX() < position[0] + view.getWidth()
+                && ev.getRawY() >= position[1] && ev.getRawY() < position[1] + view.getHeight();
+    }
+
+    /** the selected files in the order the list shows them, so numbering follows the current sorting */
+    ArrayList<File> orderedSelection() {
+        final java.util.HashSet<String> picked = new java.util.HashSet<>();
+        for (final File file : currentSelectedFiles) picked.add(file.getPath());
+        final ArrayList<File> ordered = new ArrayList<>();
+        for (int i = 0; i < directoryAdapter.getCount(); i++) {
+            final File file = directoryAdapter.getFile(i);
+            if (picked.remove(file.getPath())) ordered.add(file);
+        }
+        for (final File file : currentSelectedFiles) if (picked.contains(file.getPath())) ordered.add(file);
+        return ordered;
+    }
+
+    /** bookmarks or un-bookmarks every file in one go */
+    void setBookmarked(final java.util.List<File> files, final boolean on) {
+        for (final File file : files) {
+            if (on) {
+                if (!bookmarks.contains(file.getPath())) bookmarks.add(file.getPath());
+            } else {
+                bookmarks.remove(file.getPath());
+            }
+        }
+        final var editor = preferences.getSharedPreferences().edit();
+        putBookmarks(editor);
+        editor.commit();
+        directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
+        final View home = findViewById(R.id.home_scroll);
+        if (home != null && home.getVisibility() == View.VISIBLE) homePage.build();
+    }
+
     void fadeIn(final View view) {
         final AlphaAnimation fade = new AlphaAnimation(0f, 1f);
         fade.setDuration(140);
@@ -664,13 +706,21 @@ public class MainActivity extends Activity {
                 currentState.changeTo(AppState.Mode.IDLE);
             });
         }
-        if (currentSelectedFiles.size() == 1) {
-            final File only = currentSelectedFiles.get(0);
-            labels.add(bookmarks.contains(only.getPath()) ? "Remove bookmark" : "Bookmark");
+        // bookmark all or remove all, but only when the selection agrees (all marked or none marked)
+        int marked = 0;
+        for (final File file : currentSelectedFiles) if (bookmarks.contains(file.getPath())) marked++;
+        final int selectedCount = currentSelectedFiles.size();
+        if (selectedCount > 0 && (marked == 0 || marked == selectedCount)) {
+            final boolean remove = marked > 0;
+            labels.add(selectedCount == 1 ? (remove ? "Remove bookmark" : "Bookmark")
+                    : (remove ? "Remove bookmarks" : "Bookmark all"));
+            final ArrayList<File> chosen = new ArrayList<>(currentSelectedFiles);
             actions.add(() -> {
-                toggleBookmark(only);
+                setBookmarked(chosen, !remove);
                 currentState.changeTo(AppState.Mode.IDLE);
             });
+        }
+        if (selectedCount == 1) {
             labels.add("Copy path");
             actions.add(this::copyFilePath);
         }
@@ -819,7 +869,7 @@ public class MainActivity extends Activity {
         });
 
         // each click moves to the next sort mode: date up/down, name up/down, size up/down
-        final Button sorter = findViewById(R.id.menu_sorter);
+        final TextView sorter = findViewById(R.id.menu_sorter);
         sorter.setText("Sort by " + AppState.Sort.label(currentState.sortMode));
         sorter.setOnClickListener(v -> {
             currentState.sortMode = (currentState.sortMode + 1) % AppState.Sort.COUNT;
@@ -842,7 +892,12 @@ public class MainActivity extends Activity {
 
     private void setupSingleSelectMenu() {
         findViewById(R.id.single_select_rename).setOnClickListener(v -> {
-            ((EditText) dialogs.renameDialog.findViewById(R.id.new_name)).setText(currentSelectedFiles.get(0).getName());
+            final EditText box = dialogs.renameDialog.findViewById(R.id.new_name);
+            final boolean bulk = currentSelectedFiles.size() > 1;
+            dialogs.bulkRename = bulk;
+            dialogs.renameDialog.setTitle(bulk ? "Rename " + currentSelectedFiles.size() + " items" : "Rename File/Folder");
+            box.setHint(bulk ? "example.txt -> example_1.txt, example_2.txt ..." : "");
+            box.setText(bulk ? "" : currentSelectedFiles.get(0).getName());
             dialogs.renameDialog.show();
         });
     }

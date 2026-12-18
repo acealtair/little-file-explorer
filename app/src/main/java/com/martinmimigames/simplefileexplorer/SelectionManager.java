@@ -30,7 +30,7 @@ final class SelectionManager {
     private void updateSelectionUi() {
         int total = activity.directoryAdapter.getEntryCount();
         ((TextView) activity.findViewById(R.id.select_count)).setText(activity.currentSelectedFiles.size() + "/" + total);
-        activity.findViewById(R.id.single_select_rename).setVisibility(activity.currentSelectedFiles.size() == 1 ? View.VISIBLE : View.GONE);
+        activity.findViewById(R.id.single_select_rename).setVisibility(activity.currentSelectedFiles.size() >= 1 ? View.VISIBLE : View.GONE);
     }
 
 
