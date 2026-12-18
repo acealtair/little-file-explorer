@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private int hasOperations;
     private ListView mainListView;
     private TextView directoryStatus;
+    private TextView operationStatus;
     private DirectoryAdapter directoryAdapter;
     private int activeRenderRequest;
     private String pendingStorageSummary;
@@ -151,6 +152,8 @@ public class MainActivity extends Activity {
 
         mainListView = findViewById(R.id.list);
         directoryStatus = findViewById(R.id.directory_status);
+        operationStatus = findViewById(R.id.operation_status);
+        operationStatus.setId(ONGOING_OPERATION_ID);
         directoryAdapter = new DirectoryAdapter(this, shortTabOnButton, longPressOnButton,
                 (file, count) -> pixelImage(file.isDirectory() ?
                         (count != null && count == 0 ? R.drawable.folder_empty : R.drawable.folder_full) : iconFor(file), 40).getDrawable());
@@ -402,14 +405,19 @@ public class MainActivity extends Activity {
     }
 
     private void addIdDialog(final String dialog, final int textSize, final int id) {
-        directoryStatus.setText(dialog);
-        directoryStatus.setTextSize(textSize);
-        directoryStatus.setId(id);
-        directoryStatus.setVisibility(View.VISIBLE);
+        if (id == ONGOING_OPERATION_ID) {
+            operationStatus.setText(dialog);
+            operationStatus.setTextSize(textSize);
+            operationStatus.setVisibility(View.VISIBLE);
+        } else {
+            addDialog(dialog, textSize);
+        }
     }
 
     private void addDialog(final String dialog, final int textSize) {
-        addIdDialog(dialog, textSize, View.NO_ID);
+        directoryStatus.setText(dialog);
+        directoryStatus.setTextSize(textSize);
+        directoryStatus.setVisibility(View.VISIBLE);
     }
 
     //return true if can read
