@@ -258,7 +258,6 @@ final class TabController {
 
     void setSettingsVisible(final boolean visible) {
         activity.findViewById(R.id.settings_screen).setVisibility(visible ? View.VISIBLE : View.GONE);
-        if (visible) activity.findViewById(R.id.menu_list).setVisibility(View.GONE);
     }
 
     // ------------------------------------------------------------ drawer

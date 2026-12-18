@@ -446,11 +446,6 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchTouchEvent(final MotionEvent ev) {
-        if (ev.getAction() == MotionEvent.ACTION_DOWN) {
-            final View menu = findViewById(R.id.menu_list);
-            if (menu.getVisibility() == View.VISIBLE && !touches(menu, ev) && !touches(findViewById(R.id.menu_button), ev))
-                menu.setVisibility(View.GONE);
-        }
         final int touch = tabController.handleTouchEvent(ev);
         if (touch == TabController.TOUCH_DRAG_START) {
             // the drawer took over this gesture: cancel whatever view was under the finger
@@ -541,6 +536,8 @@ public class MainActivity extends Activity {
         setIcon(R.id.icon_delete, IconDrawable.DELETE, c);
         setIcon(R.id.icon_more, IconDrawable.MORE, c);
         setIcon(R.id.path_edit_button, IconDrawable.RENAME, c);
+        setIcon(R.id.icon_paste, IconDrawable.PASTE, c);
+        setIcon(R.id.icon_cancel, IconDrawable.CLOSE, c);
     }
 
     /** named starting points for the path bar: every storage and every bookmarked folder */
@@ -635,13 +632,6 @@ public class MainActivity extends Activity {
         menu.setLayoutParams(params);
     }
 
-    private static boolean touches(final View view, final MotionEvent ev) {
-        final int[] position = new int[2];
-        view.getLocationOnScreen(position);
-        return ev.getRawX() >= position[0] && ev.getRawX() < position[0] + view.getWidth()
-                && ev.getRawY() >= position[1] && ev.getRawY() < position[1] + view.getHeight();
-    }
-
     /** the selected files in the order the list shows them, so numbering follows the current sorting */
     ArrayList<File> orderedSelection() {
         final java.util.HashSet<String> picked = new java.util.HashSet<>();
@@ -694,6 +684,84 @@ public class MainActivity extends Activity {
         tv.setPadding(dp(4), dp(8), dp(4), dp(8));
         tv.setClickable(true);
         return tv;
+    }
+
+    private interface BoolAction {
+        void run(boolean value);
+    }
+
+    private void refreshList() {
+        if (currentState.filePath != null) listItem(currentState.filePath);
+    }
+
+    private TextView menuRow(final String text, final Runnable action) {
+        final TextView item = new TextView(this);
+        item.setText(text);
+        item.setTextSize(17);
+        item.setPadding(dp(20), dp(14), dp(20), dp(14));
+        item.setOnClickListener(v -> action.run());
+        return item;
+    }
+
+    private View toggleRow(final String text, final boolean checked, final BoolAction action) {
+        final LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(20), dp(6), dp(14), dp(6));
+        final TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextSize(17);
+        row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        final CheckBox box = new CheckBox(this);
+        box.setChecked(checked);
+        box.setClickable(false);
+        box.setFocusable(false);
+        row.addView(box);
+        row.setClickable(true);
+        row.setOnClickListener(v -> {
+            box.toggle();
+            action.run(box.isChecked());
+        });
+        return row;
+    }
+
+    /** the list menu: a small dialog in the same style as the selection's More menu */
+    private void showListMenu() {
+        final Dialog dialog = new Dialog(this, getCurrentDialogTheme());
+        dialog.setTitle("Menu");
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        final LinearLayout.LayoutParams full = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+
+        box.addView(menuRow("New Folder", () -> {
+            dialog.dismiss();
+            dialogs.createDirectoryDialog.show();
+        }), full);
+        box.addView(menuRow("New Item", () -> {
+            dialog.dismiss();
+            dialogs.createItemDialog.show();
+        }), full);
+        box.addView(new View(this), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(8)));
+        box.addView(toggleRow("Show Hidden", allowHiddenFileDisplay, value -> {
+            allowHiddenFileDisplay = value;
+            refreshList();
+        }), full);
+        box.addView(toggleRow("Folders first", currentState.foldersFirst, value -> {
+            currentState.foldersFirst = value;
+            refreshList();
+        }), full);
+        // each tap moves to the next sort mode: date up/down, name up/down, size up/down
+        final TextView sorter = menuRow("Sort by " + AppState.Sort.label(currentState.sortMode), null);
+        sorter.setOnClickListener(v -> {
+            currentState.sortMode = (currentState.sortMode + 1) % AppState.Sort.COUNT;
+            sorter.setText("Sort by " + AppState.Sort.label(currentState.sortMode));
+            refreshList();
+        });
+        box.addView(sorter, full);
+
+        dialog.setContentView(box);
+        dialog.show();
     }
 
     private void showMoreDialog() {
@@ -758,13 +826,7 @@ public class MainActivity extends Activity {
                 setSettingsVisible(true);
                 return;
             }
-            final View menuList = findViewById(R.id.menu_list);
-            if (menuList.isShown()) {
-                menuList.setVisibility(View.GONE);
-            } else {
-                menuList.setVisibility(View.VISIBLE);
-                fadeIn(menuList);
-            }
+            showListMenu();
         });
 
         findViewById(R.id.search_button).setOnClickListener(v -> {
@@ -826,8 +888,6 @@ public class MainActivity extends Activity {
 
     @SuppressLint("SetTextI18n")
     private void setupMenu() {
-        setViewVisibility(R.id.menu_list, View.GONE);
-
         ((TextView) findViewById(R.id.menu_toggle_theme)).setText("Theme: " + switch (currentState.theme) {
             case AppState.Theme.LIGHT_THEME -> "Light";
             case AppState.Theme.SYSTEM_THEME -> "System";
@@ -848,45 +908,6 @@ public class MainActivity extends Activity {
                     } else {
                         ToastHelper.showShort(this, "relaunch app to apply");
                     }
-                });
-
-        final CheckBox hiddenBox = findViewById(R.id.menu_check_hidden);
-        hiddenBox.setChecked(allowHiddenFileDisplay);
-        findViewById(R.id.menu_toggle_hidden).setOnClickListener(v -> {
-            allowHiddenFileDisplay = !allowHiddenFileDisplay;
-            hiddenBox.setChecked(allowHiddenFileDisplay);
-            setViewVisibility(R.id.menu_list, View.GONE);
-            if (currentState.filePath != null) listItem(currentState.filePath);
-        });
-
-        final CheckBox foldersFirstBox = findViewById(R.id.menu_check_folders_first);
-        foldersFirstBox.setChecked(currentState.foldersFirst);
-        findViewById(R.id.menu_folders_first).setOnClickListener(v -> {
-            currentState.foldersFirst = !currentState.foldersFirst;
-            foldersFirstBox.setChecked(currentState.foldersFirst);
-            setViewVisibility(R.id.menu_list, View.GONE);
-            if (currentState.filePath != null) listItem(currentState.filePath);
-        });
-
-        // each click moves to the next sort mode: date up/down, name up/down, size up/down
-        final TextView sorter = findViewById(R.id.menu_sorter);
-        sorter.setText("Sort by " + AppState.Sort.label(currentState.sortMode));
-        sorter.setOnClickListener(v -> {
-            currentState.sortMode = (currentState.sortMode + 1) % AppState.Sort.COUNT;
-            sorter.setText("Sort by " + AppState.Sort.label(currentState.sortMode));
-            if (currentState.filePath != null) listItem(currentState.filePath);
-        });
-
-        findViewById(R.id.menu_create_new_directory)
-                .setOnClickListener(v -> {
-                    dialogs.createDirectoryDialog.show();
-                    setViewVisibility(R.id.menu_list, View.GONE);
-                });
-
-        findViewById(R.id.menu_create_new_item)
-                .setOnClickListener(v -> {
-                    dialogs.createItemDialog.show();
-                    setViewVisibility(R.id.menu_list, View.GONE);
                 });
     }
 

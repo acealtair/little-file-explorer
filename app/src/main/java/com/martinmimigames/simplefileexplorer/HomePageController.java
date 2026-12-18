@@ -7,6 +7,11 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import com.martinmimigames.simplefileexplorer.view.IconDrawable;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -93,14 +98,36 @@ final class HomePageController {
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
             final ArrayList<HomeTile> bookmarkTiles = new ArrayList<>();
-            for (final String path : activity.bookmarks) {
+            String problem = null;
+            for (final String path : new ArrayList<>(activity.bookmarks)) {
                 if (path == null || path.length() == 0) continue;
-                final File file = new File(path);
-                String name = file.getName();
-                if (name.length() == 0) name = path;
-                bookmarkTiles.add(new HomeTile(name, "", activity.iconProvider.iconFor(file), file, true, true));
+                try {
+                    final File file = new File(path);
+                    String name = file.getName();
+                    if (name.length() == 0) name = path;
+                    final String date = file.exists()
+                            ? new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(new Date(file.lastModified()))
+                            : "Missing";
+                    bookmarkTiles.add(new HomeTile(name, date, activity.iconProvider.iconFor(file), file, true, true));
+                } catch (Throwable error) {
+                    problem = String.valueOf(error);
+                }
             }
-            addTileRows(content, bookmarkTiles);
+            try {
+                addTileRows(content, bookmarkTiles);
+            } catch (Throwable error) {
+                problem = String.valueOf(error);
+            }
+            if (problem != null || bookmarkTiles.isEmpty()) {
+                // never leave a heading with nothing under it: say what went wrong
+                final TextView note = new TextView(activity);
+                note.setText("Bookmarks could not be shown: "
+                        + (problem != null ? problem : activity.bookmarks.size() + " saved, none readable"));
+                note.setTextSize(12);
+                note.setTextColor(0xFFFF8A80);
+                note.setPadding(activity.dp(8), activity.dp(4), activity.dp(8), activity.dp(4));
+                content.addView(note);
+            }
         }
     }
 
@@ -192,6 +219,19 @@ final class HomePageController {
                 showRemoveBookmarkDialog(tile.target);
                 return true;
             });
+        }
+        if (tile.bookmark) {
+            // bookmark ribbon in the corner, like the one in the file list
+            final FrameLayout frame = new FrameLayout(activity);
+            frame.addView(view, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            final ImageView mark = new ImageView(activity);
+            mark.setImageDrawable(new IconDrawable(IconDrawable.BOOKMARK_FILLED, 0xFF00A4C9));
+            final FrameLayout.LayoutParams markParams = new FrameLayout.LayoutParams(
+                    activity.dp(20), activity.dp(20), Gravity.TOP | Gravity.RIGHT);
+            markParams.setMargins(0, activity.dp(6), activity.dp(6), 0);
+            frame.addView(mark, markParams);
+            return frame;
         }
         return view;
     }

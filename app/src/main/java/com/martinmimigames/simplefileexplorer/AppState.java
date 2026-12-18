@@ -73,7 +73,6 @@ final class AppState {
             activity.setViewVisibility(R.id.paste_operation, View.GONE);
             activity.setViewVisibility(R.id.select_operation, View.VISIBLE);
             activity.setViewVisibility(R.id.select_bar, View.VISIBLE);
-            activity.setViewVisibility(R.id.menu_list, View.GONE);
         }
 
         void enterPaste() {

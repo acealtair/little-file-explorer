@@ -25,6 +25,7 @@ public class IconDrawable extends Drawable {
     public static final int MENU = 9;
     public static final int BOOKMARK = 10;
     public static final int ARROW_BACK = 12;
+    public static final int PASTE = 13;
     public static final int BOOKMARK_FILLED = 11;
 
     private final int type;
@@ -89,6 +90,13 @@ public class IconDrawable extends Drawable {
                 line(canvas, 0.34f, 0.5f, 0.42f, 0.58f);
                 line(canvas, 0.66f, 0.5f, 0.58f, 0.42f);
                 line(canvas, 0.66f, 0.5f, 0.58f, 0.58f);
+                break;
+            case PASTE:
+                // clipboard: board, clip on top, two lines of text
+                box(canvas, 0.22f, 0.2f, 0.78f, 0.88f);
+                box(canvas, 0.38f, 0.08f, 0.62f, 0.28f);
+                line(canvas, 0.34f, 0.52f, 0.66f, 0.52f);
+                line(canvas, 0.34f, 0.7f, 0.66f, 0.7f);
                 break;
             case COPY:
                 box(canvas, 0.34f, 0.14f, 0.82f, 0.66f);
