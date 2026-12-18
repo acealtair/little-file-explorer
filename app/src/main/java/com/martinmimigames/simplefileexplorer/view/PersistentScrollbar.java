@@ -3,6 +3,7 @@ package com.martinmimigames.simplefileexplorer.view;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
@@ -20,7 +21,8 @@ public final class PersistentScrollbar extends View
     private int normalWidth;
     private int pickedWidth;
     private int minimumThumbHeight;
-    private int pickedInset;
+    private int edgeGap;
+    private final RectF thumbRect = new RectF();
     private int grabOffset;
     private boolean dragging;
 
@@ -41,11 +43,11 @@ public final class PersistentScrollbar extends View
 
     private void initialize(Context context) {
         float density = context.getResources().getDisplayMetrics().density;
-        normalWidth = Math.max(2, (int) (3.0f * density + 0.5f));
-        pickedWidth = Math.max(normalWidth + 2, (int) (5.0f * density + 0.5f));
-        minimumThumbHeight = Math.max(16, (int) (28.0f * density + 0.5f));
-        pickedInset = Math.max(2, (int) (4.0f * density + 0.5f));
-        paint.setColor(0xFF888888);
+        normalWidth = Math.max(3, (int) (4.0f * density + 0.5f));
+        pickedWidth = Math.max(normalWidth + 2, (int) (7.0f * density + 0.5f));
+        minimumThumbHeight = Math.max(24, (int) (36.0f * density + 0.5f));
+        edgeGap = Math.max(1, (int) (2.0f * density + 0.5f));
+        paint.setAntiAlias(true);
         paint.setStyle(Paint.Style.FILL);
         setClickable(true);
     }
@@ -59,49 +61,41 @@ public final class PersistentScrollbar extends View
         }
     }
 
-    private void updateThumb() {
-        if (list == null) {
-            thumbHeight = 0;
-            invalidate();
-            return;
-        }
-
-        int count = list.getCount();
-        int visible = list.getChildCount();
-        int height = getHeight();
-        if (count <= visible || visible <= 0 || height <= 0) {
-            thumbHeight = 0;
-            invalidate();
-            return;
-        }
-
-        // Thumb length is based only on the visible fraction of the list.
-        thumbHeight = (int) ((long) height * visible / count);
-        if (thumbHeight < minimumThumbHeight) thumbHeight = minimumThumbHeight;
-        if (thumbHeight > height) thumbHeight = height;
-
-        int travel = height - thumbHeight;
-        int lastFirstPosition = count - visible;
-        int first = list.getFirstVisiblePosition();
-        int top = lastFirstPosition <= 0 ? 0
-                : (int) ((long) travel * first / lastFirstPosition);
-
-        // Account for the partially visible first row.
-        View firstChild = list.getChildAt(0);
-        if (firstChild != null && lastFirstFirstPosition(lastFirstPosition)) {
-            int rowHeight = firstChild.getHeight();
-            if (rowHeight > 0) {
-                top += (int) ((long) travel * (-firstChild.getTop())
-                        / ((long) lastFirstPosition * rowHeight));
-            }
-        }
-
-        thumbTop = clamp(top, 0, travel);
-        invalidate();
+    /** average row height in pixels, including the divider; 0 when nothing is shown */
+    private int rowHeight() {
+        final int visible = list.getChildCount();
+        if (visible <= 0) return 0;
+        int sum = 0;
+        for (int i = 0; i < visible; i++) sum += list.getChildAt(i).getHeight();
+        return sum / visible + list.getDividerHeight();
     }
 
-    private boolean lastFirstFirstPosition(int lastFirstPosition) {
-        return lastFirstPosition > 0;
+    /** viewport height of the list, without its padding */
+    private int viewportHeight() {
+        return list.getHeight() - list.getPaddingTop() - list.getPaddingBottom();
+    }
+
+    private void updateThumb() {
+        thumbHeight = 0;
+        if (list != null) {
+            final int height = getHeight();
+            final int row = rowHeight();
+            final long viewport = viewportHeight();
+            final long total = (long) list.getCount() * row;
+            if (height > 0 && row > 0 && total > viewport && viewport > 0) {
+                // Both size and position are measured in pixels of scrolled content, so the
+                // thumb keeps a constant size while the rows scroll in and out of view.
+                thumbHeight = clamp((int) (height * viewport / total), minimumThumbHeight, height);
+                final View first = list.getChildAt(0);
+                long offset = (long) list.getFirstVisiblePosition() * row
+                        + (list.getPaddingTop() - first.getTop());
+                final long maxOffset = total - viewport;
+                if (offset < 0) offset = 0;
+                if (offset > maxOffset) offset = maxOffset;
+                thumbTop = (int) ((long) (height - thumbHeight) * offset / maxOffset);
+            }
+        }
+        invalidate();
     }
 
     private int clamp(int value, int min, int max) {
@@ -113,13 +107,11 @@ public final class PersistentScrollbar extends View
         super.onDraw(canvas);
         if (thumbHeight <= 0) return;
 
-        int width = dragging ? pickedWidth : normalWidth;
-        int drawHeight = dragging
-                ? Math.max(1, thumbHeight - pickedInset * 2)
-                : thumbHeight;
-        int drawTop = thumbTop + (thumbHeight - drawHeight) / 2;
-        canvas.drawRect(getWidth() - width, drawTop, getWidth(),
-                drawTop + drawHeight, paint);
+        final int width = dragging ? pickedWidth : normalWidth;
+        final int right = getWidth() - edgeGap;
+        thumbRect.set(right - width, thumbTop, right, thumbTop + thumbHeight);
+        paint.setColor(dragging ? 0xFFBDBDBD : 0x99A0A0A0);
+        canvas.drawRoundRect(thumbRect, width / 2f, width / 2f, paint);
     }
 
     @Override
@@ -167,16 +159,17 @@ public final class PersistentScrollbar extends View
     }
 
     private void moveTo(int touchY) {
-        int travel = getHeight() - thumbHeight;
-        if (travel <= 0 || list == null) return;
+        final int travel = getHeight() - thumbHeight;
+        final int row = list == null ? 0 : rowHeight();
+        if (travel <= 0 || row <= 0) return;
 
-        int top = clamp(touchY - grabOffset, 0, travel);
-        int count = list.getCount();
-        int visible = list.getChildCount();
-        int lastFirstPosition = count - visible;
-        int position = (int) ((long) lastFirstPosition * top / travel);
+        final int top = clamp(touchY - grabOffset, 0, travel);
+        final long maxOffset = (long) list.getCount() * row - viewportHeight();
+        if (maxOffset <= 0) return;
+        final long offset = maxOffset * top / travel;
         thumbTop = top;
-        list.setSelection(position);
+        // scroll to a pixel offset, not just a row, so dragging moves smoothly
+        list.setSelectionFromTop((int) (offset / row), -(int) (offset % row));
         invalidate();
     }
 }

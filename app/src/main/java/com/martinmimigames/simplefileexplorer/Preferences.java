@@ -12,8 +12,9 @@ final class Preferences {
     static final String TABS_KEY = "tabs";
     static final String TAB_INDEX_KEY = "tab_index";
 
-    static final String SORTER_KEY = "sorter2";
-    static final String SORTER_FLIP = "sorterf";
+    static final String SORT_MODE_KEY = "sort_mode";
+    static final String FOLDERS_FIRST_KEY = "folders_first";
+    static final String RECENTS_DAYS_KEY = "recents_days";
     static final String THEME_KEY = "theme2";
 
     SharedPreferences sharedPreferences;

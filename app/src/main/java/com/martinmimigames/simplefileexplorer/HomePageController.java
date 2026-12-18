@@ -60,7 +60,7 @@ final class HomePageController {
         final LinearLayout content = activity.findViewById(R.id.home_content);
         content.removeAllViews();
 
-        // main storage, SD card (or a greyed out placeholder), recents (not built yet)
+        // main storage, SD card (or a greyed out placeholder), recents
         final ArrayList<HomeTile> storageTiles = new ArrayList<>();
         final File[] storages = FileOperation.getAllStorages(activity);
         if (storages.length > 0)
@@ -69,7 +69,8 @@ final class HomePageController {
             storageTiles.add(new HomeTile("SD Card", storageInfo(storages[1]), R.drawable.folder_full, storages[1]));
         else
             storageTiles.add(new HomeTile("SD Card", "UNAVAILABLE", R.drawable.folder_empty, null, false, false));
-        storageTiles.add(new HomeTile("Recents", "Coming soon", R.drawable.folder_empty, null, false, false));
+        storageTiles.add(new HomeTile("Recents", "Last " + activity.recentsDays + (activity.recentsDays == 1 ? " day" : " days"),
+                R.drawable.folder_full, new File(MainActivity.RECENTS_PATH)));
         for (int i = 2; i < storages.length; i++)
             if (activity.folderAccessible(storages[i]))
                 storageTiles.add(new HomeTile(storages[i].getName(), storageInfo(storages[i]), R.drawable.folder_full, storages[i]));
@@ -153,7 +154,7 @@ final class HomePageController {
         if (tile.enabled) {
             view.setOnClickListener(v -> {
                 if (!activity.checkPermission()) return;
-                if (tile.target.isDirectory()) {
+                if (MainActivity.RECENTS_PATH.equals(tile.target.getPath()) || tile.target.isDirectory()) {
                     activity.listItem(tile.target);
                 } else {
                     activity.currentState.changeTo(AppState.Mode.OPEN_FILE);

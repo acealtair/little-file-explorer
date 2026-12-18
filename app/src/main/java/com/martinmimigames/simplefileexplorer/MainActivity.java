@@ -128,8 +128,11 @@ public class MainActivity extends Activity {
 
         var save = preferences.getSharedPreferences();
         allowHiddenFileDisplay = save.getBoolean(Preferences.TOGGLE_HIDDEN_KEY, false);
-        currentState.sorterName = save.getString(Preferences.SORTER_KEY, AppState.Sorters.DESCENDING_CHARACTER_SORTER_TAG);
-        currentState.sorterAscending = save.getBoolean(Preferences.SORTER_FLIP, true);
+        currentState.sortMode = save.getInt(Preferences.SORT_MODE_KEY, AppState.Sort.NAME_UP);
+        if (currentState.sortMode < 0 || currentState.sortMode >= AppState.Sort.COUNT)
+            currentState.sortMode = AppState.Sort.NAME_UP;
+        currentState.foldersFirst = save.getBoolean(Preferences.FOLDERS_FIRST_KEY, true);
+        recentsDays = save.getInt(Preferences.RECENTS_DAYS_KEY, DEFAULT_RECENTS_DAYS);
         currentState.theme = save.getInt(Preferences.THEME_KEY, (Build.VERSION.SDK_INT >= Build.VERSION_CODES.FROYO) ? AppState.Theme.SYSTEM_THEME : AppState.Theme.DARK_THEME);
 
         loadTabs(save);
@@ -200,7 +203,7 @@ public class MainActivity extends Activity {
         super.onStart();
 
         executor.execute(() -> {
-            if (currentState.filePath != null && new File(currentState.filePath).exists()) {
+            if (currentState.filePath != null && (RECENTS_PATH.equals(currentState.filePath) || new File(currentState.filePath).exists())) {
                 if (checkPermission())
                     listItem(currentState.filePath);
             } else {
@@ -218,7 +221,9 @@ public class MainActivity extends Activity {
         saveEditor.putBoolean(Preferences.TOGGLE_HIDDEN_KEY, allowHiddenFileDisplay);
         saveEditor.putString(Preferences.FILE_PATH_KEY, currentState.filePath);
 
-        saveEditor.putString(Preferences.SORTER_KEY, currentState.sorterName);
+        saveEditor.putInt(Preferences.SORT_MODE_KEY, currentState.sortMode);
+        saveEditor.putBoolean(Preferences.FOLDERS_FIRST_KEY, currentState.foldersFirst);
+        saveEditor.putInt(Preferences.RECENTS_DAYS_KEY, recentsDays);
         saveEditor.putInt(Preferences.THEME_KEY, currentState.theme);
         putTabs(saveEditor);
         putBookmarks(saveEditor);
@@ -278,6 +283,10 @@ public class MainActivity extends Activity {
     }
 
     void listItem(final File folder, final boolean record) {
+        if (RECENTS_PATH.equals(folder.getPath())) {
+            showRecents(record);
+            return;
+        }
         if (record) pushHistory(folder.getPath());
         final boolean pathChanged = !folder.getPath().equals(currentState.filePath);
         final int requestId = directoryRequestId.incrementAndGet();
@@ -291,6 +300,7 @@ public class MainActivity extends Activity {
             findViewById(R.id.home_scroll).setVisibility(View.GONE);
             findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
             findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
+            findViewById(R.id.menu_button).setVisibility(View.VISIBLE);
             findViewById(R.id.search_button).setVisibility(View.VISIBLE);
             directoryAdapter.setEntries(new ArrayList<>());
             directoryStatus.setText("");
@@ -310,6 +320,51 @@ public class MainActivity extends Activity {
 
     private void filter() {
         directoryController.filter();
+    }
+
+    // ------------------------------------------------------------ recents
+
+    /** pseudo path used for the Recents list, so tabs, history and refresh treat it like a location */
+    static final String RECENTS_PATH = "@recents";
+    static final int DEFAULT_RECENTS_DAYS = 7;
+    /** files added within this many days show in Recents (will become a setting) */
+    int recentsDays = DEFAULT_RECENTS_DAYS;
+
+    private void showRecents(final boolean record) {
+        if (record) pushHistory(RECENTS_PATH);
+        final int requestId = directoryRequestId.incrementAndGet();
+        currentState.filePath = RECENTS_PATH;
+        currentState.parent = null;
+
+        runOnUiThread(() -> {
+            if (requestId != directoryRequestId.get() || isFinishing()) return;
+            ((TextView) findViewById(R.id.filter)).setText("");
+            findViewById(R.id.home_scroll).setVisibility(View.GONE);
+            findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
+            findViewById(R.id.path_bar).setVisibility(View.GONE);
+            findViewById(R.id.menu_button).setVisibility(View.INVISIBLE);
+            findViewById(R.id.search_button).setVisibility(View.VISIBLE);
+            directoryAdapter.setEntries(new ArrayList<>());
+            directoryStatus.setText("");
+            directoryStatus.setVisibility(View.GONE);
+            ((TextView) findViewById(R.id.title)).setText("Recents");
+            buildPathBar(null);
+        });
+
+        executor.execute(() -> {
+            final ArrayList<File> found = RecentsScanner.scan(this, recentsDays, allowHiddenFileDisplay);
+            runOnUiThread(() -> {
+                if (requestId != directoryRequestId.get() || isFinishing()) return;
+                activeRenderRequest = requestId;
+                directoryAdapter.setEntries(found);
+                directoryAdapter.setFilter(((TextView) findViewById(R.id.filter)).getText().toString());
+                if (found.isEmpty()) {
+                    directoryStatus.setText("No new files in the last " + recentsDays + (recentsDays == 1 ? " day" : " days"));
+                    directoryStatus.setTextSize(16);
+                    directoryStatus.setVisibility(View.VISIBLE);
+                }
+            });
+        });
     }
 
     // ------------------------------------------------------------ bookmarks
@@ -404,6 +459,7 @@ public class MainActivity extends Activity {
             currentState.parent = null;
             ((TextView) findViewById(R.id.title)).setText("Files");
             findViewById(R.id.path_bar).setVisibility(View.GONE);
+            findViewById(R.id.menu_button).setVisibility(View.VISIBLE);
             findViewById(R.id.search_button).setVisibility(View.INVISIBLE);
             final EditText filterBox = findViewById(R.id.filter);
             filterBox.setText("");
@@ -666,31 +722,32 @@ public class MainActivity extends Activity {
                     }
                 });
 
-        findViewById(R.id.menu_toggle_hidden)
-                .setOnClickListener(v -> {
-                    allowHiddenFileDisplay = !allowHiddenFileDisplay;
-                    listItem(currentState.filePath);
-                    setViewVisibility(R.id.menu_list, View.GONE);
-                });
+        final CheckBox hiddenBox = findViewById(R.id.menu_check_hidden);
+        hiddenBox.setChecked(allowHiddenFileDisplay);
+        findViewById(R.id.menu_toggle_hidden).setOnClickListener(v -> {
+            allowHiddenFileDisplay = !allowHiddenFileDisplay;
+            hiddenBox.setChecked(allowHiddenFileDisplay);
+            setViewVisibility(R.id.menu_list, View.GONE);
+            if (currentState.filePath != null) listItem(currentState.filePath);
+        });
 
-        View.OnClickListener onSorterClickedListener = v -> {
-            currentState.sorterAscending = !currentState.sorterAscending;
-            if (!currentState.sorterAscending) {
-                currentState.sorterName = switch (currentState.sorterName) {
-                    case AppState.Sorters.DESCENDING_CHARACTER_SORTER_TAG ->
-                            AppState.Sorters.DESCENDING_MODIFIED_TIME_SORTER_TAG;
-                    case AppState.Sorters.DESCENDING_MODIFIED_TIME_SORTER_TAG ->
-                            AppState.Sorters.DESCENDING_FILE_SIZE_TAG;
-                    // case AppState.Sorters.DESCENDING_FILE_SIZE_TAG -> AppState.Sorters.DESCENDING_NAME_SORTER_TAG;
-                    default -> AppState.Sorters.DESCENDING_CHARACTER_SORTER_TAG;
-                };
-            }
-            ((TextView) findViewById(R.id.menu_sorter)).setText("By " + currentState.sorterName + " " + (currentState.sorterAscending ? "ASC" : "DESC"));
-            listItem(currentState.filePath);
-        };
+        final CheckBox foldersFirstBox = findViewById(R.id.menu_check_folders_first);
+        foldersFirstBox.setChecked(currentState.foldersFirst);
+        findViewById(R.id.menu_folders_first).setOnClickListener(v -> {
+            currentState.foldersFirst = !currentState.foldersFirst;
+            foldersFirstBox.setChecked(currentState.foldersFirst);
+            setViewVisibility(R.id.menu_list, View.GONE);
+            if (currentState.filePath != null) listItem(currentState.filePath);
+        });
 
-        findViewById(R.id.menu_sorter).setOnClickListener(onSorterClickedListener);
-        ((TextView) findViewById(R.id.menu_sorter)).setText("By " + currentState.sorterName + " " + (currentState.sorterAscending ? "ASC" : "DESC"));
+        // each click moves to the next sort mode: date up/down, name up/down, size up/down
+        final Button sorter = findViewById(R.id.menu_sorter);
+        sorter.setText("Sort by " + AppState.Sort.label(currentState.sortMode));
+        sorter.setOnClickListener(v -> {
+            currentState.sortMode = (currentState.sortMode + 1) % AppState.Sort.COUNT;
+            sorter.setText("Sort by " + AppState.Sort.label(currentState.sortMode));
+            if (currentState.filePath != null) listItem(currentState.filePath);
+        });
 
         findViewById(R.id.menu_create_new_directory)
                 .setOnClickListener(v -> {
@@ -698,39 +755,10 @@ public class MainActivity extends Activity {
                     setViewVisibility(R.id.menu_list, View.GONE);
                 });
 
-        // ensure drive list is not visible by default
-        // visibility state is required
-        final LinearLayout storageList = findViewById(R.id.drive_list);
-        storageList.setVisibility(View.GONE);
-
-        findViewById(R.id.menu_quick_switch)
+        findViewById(R.id.menu_create_new_item)
                 .setOnClickListener(v -> {
+                    dialogs.createItemDialog.show();
                     setViewVisibility(R.id.menu_list, View.GONE);
-
-                    // update storage list
-
-                    storageList.removeAllViews();
-                    var storages = FileOperation.getAllStorages(this);
-                    for (var storage : storages) {
-                        // skip unreadable folders
-                        if (!storage.canRead()) continue;
-
-                        var entry = new Button(this);
-                        entry.setLayoutParams(
-                                new LinearLayout.LayoutParams(
-                                        LinearLayout.LayoutParams.MATCH_PARENT,
-                                        LinearLayout.LayoutParams.WRAP_CONTENT
-                                )
-                        );
-                        entry.setText(storage.getPath());
-                        entry.setOnClickListener(v2 -> {
-                            listItem(storage);
-                            setViewVisibility(R.id.drive_list, View.GONE);
-                        });
-                        storageList.addView(entry);
-                    }
-
-                    storageList.setVisibility((storageList.isShown()) ? View.GONE : View.VISIBLE);
                 });
     }
 
@@ -773,7 +801,12 @@ public class MainActivity extends Activity {
 
     private void setupPasteMenu() {
         findViewById(R.id.paste_paste)
-                .setOnClickListener(v -> executor.execute(() -> {
+                .setOnClickListener(v -> {
+                    if (currentState.filePath == null || RECENTS_PATH.equals(currentState.filePath)) {
+                        ToastHelper.showShort(this, "Open a folder to paste into");
+                        return;
+                    }
+                    executor.execute(() -> {
                     final int currentOperation = hasOperations + 1;
                     hasOperations = currentOperation;
                     if (findViewById(ONGOING_OPERATION_ID) != null)
@@ -800,7 +833,8 @@ public class MainActivity extends Activity {
                         setViewVisibility(ONGOING_OPERATION_ID, View.GONE);
 
                     listItem(currentState.filePath);
-                }));
+                    });
+                });
         findViewById(R.id.paste_cancel).setOnClickListener(v -> currentState.changeTo(AppState.Mode.IDLE));
     }
 

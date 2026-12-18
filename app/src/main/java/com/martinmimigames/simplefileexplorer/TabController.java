@@ -105,6 +105,7 @@ final class TabController {
         if (tab.name != null) return tab.name;
         final String path = isCurrent ? activity.currentState.filePath : tab.path;
         if (path == null || path.isEmpty()) return "Home";
+        if (MainActivity.RECENTS_PATH.equals(path)) return "Recents";
 
         // Give storage roots stable, human-readable names instead of filesystem paths.
         final File[] storages = FileOperation.getAllStorages(activity);
@@ -127,7 +128,8 @@ final class TabController {
         activity.history = tab.history;
         activity.currentState.changeTo(AppState.Mode.IDLE);
         ((TextView) activity.findViewById(R.id.filter)).setText("");
-        final boolean usable = !tab.path.isEmpty() && new File(tab.path).isDirectory();
+        final boolean usable = !tab.path.isEmpty()
+                && (MainActivity.RECENTS_PATH.equals(tab.path) || new File(tab.path).isDirectory());
         activity.currentState.filePath = usable ? tab.path : null;
         if (usable && activity.checkPermission()) activity.listItem(new File(tab.path), false);
         else activity.showHome(false);

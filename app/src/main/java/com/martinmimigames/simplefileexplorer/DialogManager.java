@@ -19,6 +19,7 @@ final class DialogManager {
     Dialog deleteConfirmationDialog;
     DeleteConfirmationDialogContainer deleteConfirmationDialogContainer;
     Dialog createDirectoryDialog;
+    Dialog createItemDialog;
     Dialog renameDialog;
     Dialog detailsDialog;
 
@@ -29,6 +30,7 @@ final class DialogManager {
         setupRenameDialog();
         setupDeleteDialog();
         setupCreateDirectoryDialog();
+        setupCreateItemDialog();
     }
 
     private void setupOpenListDialogue() {
@@ -164,17 +166,54 @@ final class DialogManager {
         createDirectoryDialog.findViewById(R.id.new_directory_cancel).setOnClickListener(v -> createDirectoryDialog.dismiss());
         createDirectoryDialog.findViewById(R.id.new_directory_create).setOnClickListener(v -> {
             EditText namer = createDirectoryDialog.findViewById(R.id.new_directory_name);
-            var name = namer.getText().toString();
+            var name = namer.getText().toString().trim();
+            if (name.length() == 0 || name.contains("/")) {
+                ToastHelper.showShort(activity, "Invalid name");
+                return;
+            }
             namer.setText("");
             var folder = new File(activity.currentState.filePath, name);
             if (!folder.exists()) {
-                // no invalid name for folders
                 folder.mkdirs();
                 activity.listItem(activity.currentState.filePath);
             } else {
                 ToastHelper.showShort(activity, "Folder already exists");
             }
             createDirectoryDialog.dismiss();
+        });
+    }
+
+    /** creates an empty file; the name is used exactly as typed, extension included */
+    private void setupCreateItemDialog() {
+        createItemDialog = new Dialog(activity, activity.getCurrentDialogTheme());
+        createItemDialog.setTitle("Create new item");
+        createItemDialog.setContentView(R.layout.new_directory);
+        ((EditText) createItemDialog.findViewById(R.id.new_directory_name)).setHint("Enter full name, e.g. notes.txt");
+        createItemDialog.findViewById(R.id.new_directory_cancel).setOnClickListener(v -> createItemDialog.dismiss());
+        createItemDialog.findViewById(R.id.new_directory_create).setOnClickListener(v -> {
+            EditText namer = createItemDialog.findViewById(R.id.new_directory_name);
+            var name = namer.getText().toString().trim();
+            if (name.length() == 0 || name.contains("/")) {
+                ToastHelper.showShort(activity, "Invalid name");
+                return;
+            }
+            var item = new File(activity.currentState.filePath, name);
+            if (item.exists()) {
+                ToastHelper.showShort(activity, "Already exists");
+                return;
+            }
+            try {
+                if (!item.createNewFile()) {
+                    ToastHelper.showShort(activity, "Could not create item");
+                    return;
+                }
+            } catch (java.io.IOException e) {
+                ToastHelper.showShort(activity, "Could not create item");
+                return;
+            }
+            namer.setText("");
+            activity.listItem(activity.currentState.filePath);
+            createItemDialog.dismiss();
         });
     }
 

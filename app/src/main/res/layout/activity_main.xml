@@ -226,53 +226,91 @@
   </LinearLayout>
 
   <LinearLayout
-    a:id="@+id/drive_list"
-    a:layout_width="match_parent"
-    a:layout_height="wrap_content"
-    a:layout_below="@id/path_bar"
-    a:orientation="vertical"
-    a:padding="6dp"/>
-
-  <LinearLayout
     a:id="@+id/menu_list"
     a:layout_width="wrap_content"
     a:layout_height="wrap_content"
     a:layout_alignParentRight="true"
     a:layout_below="@id/header"
+    a:background="?attr/topbarbg"
+    a:minWidth="220dp"
     a:orientation="vertical"
+    a:padding="4dp"
     tools:ignore="RtlHardcoded">
-
-    <Button
-      a:id="@+id/menu_toggle_theme"
-      a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      tools:ignore="HardcodedText"/>
-
-    <Button
-      a:id="@+id/menu_toggle_hidden"
-      a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      a:text="Toggle hidden"
-      tools:ignore="HardcodedText"/>
-
-    <Button
-      a:id="@+id/menu_sorter"
-      a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      tools:ignore="HardcodedText"/>
 
     <Button
       a:id="@+id/menu_create_new_directory"
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
-      a:text="New folder"
+      a:text="New Folder"
       tools:ignore="HardcodedText"/>
 
     <Button
-      a:id="@+id/menu_quick_switch"
+      a:id="@+id/menu_create_new_item"
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
-      a:text="Switch drive menu"
+      a:text="New Item"
+      tools:ignore="HardcodedText"/>
+
+    <View
+      a:layout_width="match_parent"
+      a:layout_height="10dp"/>
+
+    <LinearLayout
+      a:id="@+id/menu_toggle_hidden"
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:background="?attr/buttonBackground"
+      a:clickable="true"
+      a:gravity="center_vertical"
+      a:layout_margin="2dp"
+      a:orientation="horizontal"
+      a:padding="10dp">
+
+      <TextView
+        a:layout_width="0dp"
+        a:layout_height="wrap_content"
+        a:layout_weight="1"
+        a:text="Show Hidden"
+        tools:ignore="HardcodedText"/>
+
+      <CheckBox
+        a:id="@+id/menu_check_hidden"
+        a:layout_width="wrap_content"
+        a:layout_height="wrap_content"
+        a:clickable="false"
+        a:focusable="false"/>
+    </LinearLayout>
+
+    <LinearLayout
+      a:id="@+id/menu_folders_first"
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:background="?attr/buttonBackground"
+      a:clickable="true"
+      a:gravity="center_vertical"
+      a:layout_margin="2dp"
+      a:orientation="horizontal"
+      a:padding="10dp">
+
+      <TextView
+        a:layout_width="0dp"
+        a:layout_height="wrap_content"
+        a:layout_weight="1"
+        a:text="Folders first"
+        tools:ignore="HardcodedText"/>
+
+      <CheckBox
+        a:id="@+id/menu_check_folders_first"
+        a:layout_width="wrap_content"
+        a:layout_height="wrap_content"
+        a:clickable="false"
+        a:focusable="false"/>
+    </LinearLayout>
+
+    <Button
+      a:id="@+id/menu_sorter"
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
       tools:ignore="HardcodedText"/>
 
   </LinearLayout>
@@ -443,6 +481,7 @@
     a:visibility="gone">
 
     <RelativeLayout
+      a:id="@+id/settings_header"
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
       a:layout_alignParentTop="true"
@@ -467,6 +506,13 @@
         a:textSize="20sp"
         tools:ignore="HardcodedText"/>
     </RelativeLayout>
+
+    <Button
+      a:id="@+id/menu_toggle_theme"
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:layout_below="@id/settings_header"
+      tools:ignore="HardcodedText"/>
   </RelativeLayout>
 
   <View

@@ -6,7 +6,7 @@ import android.widget.TextView;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
+import java.util.Locale;
 
 /** Owns directory enumeration, rendering, filtering, and folder counts. */
 final class DirectoryController {
@@ -36,20 +36,56 @@ final class DirectoryController {
             return;
         }
 
-        final Comparator<File> sorter = switch (activity.currentState.sorterName) {
-            case AppState.Sorters.DESCENDING_MODIFIED_TIME_SORTER_TAG -> AppState.Sorters.DESCENDING_MODIFIED_TIME;
-            case AppState.Sorters.DESCENDING_FILE_SIZE_TAG -> AppState.Sorters.DESCENDING_FILE_SIZE;
-            default -> AppState.Sorters.DESCENDING_CHARACTER;
-        };
-        if (activity.currentState.sorterAscending) {
-            Arrays.sort(items, (f1, f2) -> sorter.compare(f2, f1));
-        } else {
-            Arrays.sort(items, sorter);
-        }
+        final File[] sorted = sortItems(items);
 
         if (Thread.currentThread().isInterrupted()
                 || requestId != activity.directoryRequestId.get()) return;
-        renderDirectory(folder, requestId, items);
+        renderDirectory(folder, requestId, sorted);
+    }
+
+
+    /** one directory entry with its sort keys read once, so sorting does not stat files repeatedly */
+    private static final class Entry {
+        final File file;
+        final boolean dir;
+        final String name;
+        final long size;
+        final long time;
+
+        Entry(File file) {
+            this.file = file;
+            dir = file.isDirectory();
+            name = file.getName().toLowerCase(Locale.getDefault());
+            size = dir ? 0 : file.length();
+            time = file.lastModified();
+        }
+    }
+
+    private static int compareLong(long a, long b) {
+        return a < b ? -1 : (a == b ? 0 : 1);
+    }
+
+    private File[] sortItems(final File[] items) {
+        final Entry[] entries = new Entry[items.length];
+        for (int i = 0; i < items.length; i++) entries[i] = new Entry(items[i]);
+
+        final int mode = activity.currentState.sortMode;
+        final boolean foldersFirst = activity.currentState.foldersFirst;
+        Arrays.sort(entries, (a, b) -> {
+            if (foldersFirst && a.dir != b.dir) return a.dir ? -1 : 1;
+            int result;
+            switch (mode / 2) {
+                case 0: result = compareLong(a.time, b.time); break;
+                case 2: result = compareLong(a.size, b.size); break;
+                default: result = 0;
+            }
+            if (result == 0) result = a.name.compareTo(b.name);
+            return mode % 2 == 0 ? result : -result;
+        });
+
+        final File[] sorted = new File[entries.length];
+        for (int i = 0; i < entries.length; i++) sorted[i] = entries[i].file;
+        return sorted;
     }
 
     /** Attach the complete directory result in one UI-thread pass. */
@@ -76,16 +112,14 @@ final class DirectoryController {
 
             if (items == null) {
                 if (path.contains("Android/data") || path.contains("Android/obb")) {
-                    addDialog("For Android 11 or higher, Android/data and Android/obb may be inaccessible.\\n", 16);
+                    addDialog("For Android 11 or higher, Android/data and Android/obb may be inaccessible.", 16);
                 } else {
                     addDialog("Access Denied", 16);
                 }
                 return;
             }
 
-            ArrayList<File> entries = new ArrayList<>();
-            for (File item : items) if (item.isDirectory()) entries.add(item);
-            for (File item : items) if (item.isFile()) entries.add(item);
+            ArrayList<File> entries = new ArrayList<>(Arrays.asList(items));
             activity.activeRenderRequest = requestId;
             activity.directoryAdapter.setEntries(entries);
             activity.directoryAdapter.setFilter(

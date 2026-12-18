@@ -7,15 +7,14 @@ import android.os.Build;
 import android.view.View;
 
 import java.io.File;
-import java.util.Comparator;
 
 import mg.utils.helper.MainThread;
 
 final class AppState {
     private final MainActivity activity;
 
-    String sorterName;
-    boolean sorterAscending;
+    int sortMode = Sort.NAME_UP;
+    boolean foldersFirst = true;
 
     String filePath;
     File parent;
@@ -34,17 +33,24 @@ final class AppState {
 
         }
 
-        static final class Sorters {
-            private static final Comparator<Long> LONG_COMPARATOR = (i1, i2) -> Math.toIntExact(Math.max(Math.min(i1 - i2, 1), -1));
+        /** sort modes in the order the menu cycles through them; up = ascending (A-Z, small first, old first) */
+        static final class Sort {
+            static final int DATE_UP = 0;
+            static final int DATE_DOWN = 1;
+            static final int NAME_UP = 2;
+            static final int NAME_DOWN = 3;
+            static final int SIZE_UP = 4;
+            static final int SIZE_DOWN = 5;
+            static final int COUNT = 6;
 
-            static final Comparator<File> DESCENDING_CHARACTER = (f1, f2) -> f2.getName().compareToIgnoreCase(f1.getName());
-            static final String DESCENDING_CHARACTER_SORTER_TAG = "character";
-
-            static final Comparator<File> DESCENDING_MODIFIED_TIME = (f1, f2) -> LONG_COMPARATOR.compare(f2.lastModified(), f1.lastModified());
-            static final String DESCENDING_MODIFIED_TIME_SORTER_TAG = "modified";
-
-            static final Comparator<File> DESCENDING_FILE_SIZE = (f1, f2) -> LONG_COMPARATOR.compare(f2.length(), f1.length());
-            static final String DESCENDING_FILE_SIZE_TAG = "size";
+            static String label(int mode) {
+                final String arrow = (mode % 2 == 0) ? " \u2191" : " \u2193";
+                switch (mode / 2) {
+                    case 0: return "Date" + arrow;
+                    case 1: return "Name" + arrow;
+                    default: return "Size" + arrow;
+                }
+            }
         }
 
         static final class Mode {
