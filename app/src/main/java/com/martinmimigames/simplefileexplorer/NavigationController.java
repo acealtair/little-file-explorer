@@ -1,0 +1,95 @@
+package com.martinmimigames.simplefileexplorer;
+
+import android.view.View;
+import android.widget.TextView;
+
+import java.io.File;
+import java.util.ArrayList;
+
+/** Coordinates navigation, back history, and home/folder transitions. */
+final class NavigationController {
+    private final MainActivity activity;
+    private final ArrayList<String> history = new ArrayList<>();
+
+    NavigationController(MainActivity activity) {
+        this.activity = activity;
+    }
+
+    void pushHistory(String newPath) {
+        String current = activity.currentState.filePath == null ? "" : activity.currentState.filePath;
+        if (current.equals(newPath)) return;
+        synchronized (history) {
+            history.add(current);
+            if (history.size() > 100) history.remove(0);
+        }
+    }
+
+    boolean goBack() {
+        final String target;
+        synchronized (history) {
+            if (history.isEmpty()) return false;
+            target = history.remove(history.size() - 1);
+        }
+        if (target.isEmpty()) showHome(false);
+        else listItem(new File(target), false);
+        return true;
+    }
+
+    void listItem(String path) {
+        listItem(new File(path), true);
+    }
+
+    void listItem(File folder) {
+        listItem(folder, true);
+    }
+
+    void listItem(File folder, boolean record) {
+        if (MainActivity.RECENTS_PATH.equals(folder.getPath())) {
+            activity.recentsController.show(record);
+            return;
+        }
+        if (record) pushHistory(folder.getPath());
+        final boolean pathChanged = !folder.getPath().equals(activity.currentState.filePath);
+        final int requestId = activity.directoryRequestId.incrementAndGet();
+        activity.currentState.parent = folder.getParentFile();
+        activity.currentState.filePath = folder.getPath();
+
+        activity.runOnUiThread(() -> {
+            if (requestId != activity.directoryRequestId.get() || activity.isFinishing()) return;
+            if (pathChanged) ((TextView) activity.findViewById(R.id.filter)).setText("");
+            activity.findViewById(R.id.home_scroll).setVisibility(View.GONE);
+            activity.findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
+            activity.findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
+            activity.applyFolderChrome();
+            activity.findViewById(R.id.search_button).setVisibility(View.VISIBLE);
+            activity.directoryAdapter.setEntries(new ArrayList<>());
+            activity.directoryStatus.setText("");
+            activity.directoryStatus.setVisibility(View.GONE);
+            String shownName = folder.getName().isEmpty() ? folder.getPath() : folder.getName();
+            ((TextView) activity.findViewById(R.id.title)).setText(shownName);
+            activity.buildPathBar(folder.getPath());
+        });
+        activity.executor.execute(() -> activity.updateDirectoryView(folder, requestId));
+    }
+
+    void showHome(boolean record) {
+        if (record) pushHistory("");
+        activity.directoryRequestId.incrementAndGet();
+        activity.runOnUiThread(() -> {
+            activity.currentState.changeTo(AppState.Mode.IDLE);
+            activity.currentState.filePath = null;
+            activity.currentState.parent = null;
+            ((TextView) activity.findViewById(R.id.title)).setText("Files");
+            activity.findViewById(R.id.path_bar).setVisibility(View.GONE);
+            activity.setMenuSlot(true);
+            activity.findViewById(R.id.menu_button).setVisibility(View.VISIBLE);
+            activity.findViewById(R.id.search_button).setVisibility(View.INVISIBLE);
+            activity.closeSearch();
+            activity.directoryAdapter.setDimHidden(true);
+            activity.buildPathBar(null);
+            activity.homePage.build();
+            activity.findViewById(R.id.list_scroll).setVisibility(View.GONE);
+            activity.findViewById(R.id.home_scroll).setVisibility(View.VISIBLE);
+        });
+    }
+}
