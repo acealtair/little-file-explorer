@@ -65,7 +65,6 @@ public class MainActivity extends Activity {
     DirectoryAdapter directoryAdapter;
     int activeRenderRequest;
     int width;
-    private boolean isCutElseCopy;
     private PermissionManager permissionManager;
     final Preferences preferences;
     final FileIconProvider iconProvider;
@@ -79,6 +78,7 @@ public class MainActivity extends Activity {
     final BookmarkManager bookmarkManager;
     final PathBarController pathBarController;
     final MenuController menuController;
+    final PasteController pasteController;
 
     public MainActivity() {
         concurrentManager = new ConcurrentManager();
@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
         bookmarks = bookmarkManager.getPaths();
         pathBarController = new PathBarController(this);
         menuController = new MenuController(this);
+        pasteController = new PasteController(this);
 
         hasOperations = 0;
     }
@@ -711,11 +712,11 @@ public class MainActivity extends Activity {
 
     private void setupSelectMenu() {
         findViewById(R.id.select_cut).setOnClickListener(v -> {
-            isCutElseCopy = true;
+            pasteController.setCut(true);
             currentState.changeTo(AppState.Mode.PASTE);
         });
         findViewById(R.id.select_copy).setOnClickListener(v -> {
-            isCutElseCopy = false;
+            pasteController.setCut(false);
             currentState.changeTo(AppState.Mode.PASTE);
         });
 
@@ -740,42 +741,7 @@ public class MainActivity extends Activity {
     }
 
     private void setupPasteMenu() {
-        findViewById(R.id.paste_paste)
-                .setOnClickListener(v -> {
-                    if (currentState.filePath == null || RECENTS_PATH.equals(currentState.filePath)) {
-                        ToastHelper.showShort(this, "Open a folder to paste into");
-                        return;
-                    }
-                    executor.execute(() -> {
-                    final int currentOperation = hasOperations + 1;
-                    hasOperations = currentOperation;
-                    if (findViewById(ONGOING_OPERATION_ID) != null)
-                        setViewVisibility(ONGOING_OPERATION_ID, View.VISIBLE);
-
-                    var selectedFiles = getSelectedFiles();
-                    var dst = currentState.filePath;
-
-                    currentState.changeTo(AppState.Mode.IDLE);
-
-                    if (isCutElseCopy) {
-                        for (var file : selectedFiles) {
-                            FileOperation.move(file, new File(dst, file.getName()));
-                        }
-                    } else {
-                        for (var file : selectedFiles) {
-                            FileOperation.copy(file, new File(dst, file.getName()));
-                        }
-                    }
-
-                    if (hasOperations == currentOperation)
-                        hasOperations = 0;
-                    if (findViewById(ONGOING_OPERATION_ID) != null)
-                        setViewVisibility(ONGOING_OPERATION_ID, View.GONE);
-
-                    listItem(currentState.filePath);
-                    });
-                });
-        findViewById(R.id.paste_cancel).setOnClickListener(v -> currentState.changeTo(AppState.Mode.IDLE));
+        pasteController.setup();
     }
 
     void setViewVisibility(int id, int visibility) {
