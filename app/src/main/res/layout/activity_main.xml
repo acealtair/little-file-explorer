@@ -202,23 +202,27 @@
       a:textSize="14sp"
       a:visibility="gone"/>
 
-    <ListView
-      a:id="@+id/list"
+    <FrameLayout
       a:layout_width="match_parent"
       a:layout_height="0dp"
-      a:layout_weight="1"
-      a:divider="@null"
-      a:paddingLeft="6dp"
-      a:paddingRight="6dp"
-      a:paddingTop="6dp"
-      a:scrollbars="vertical"
-      a:scrollbarSize="4dp"
-      a:scrollbarThumbVertical="@drawable/scrollbar_thumb"
-      a:scrollbarTrackVertical="@android:color/transparent"
-      a:scrollbarStyle="outsideOverlay"
-      a:fadeScrollbars="false"
-      a:fastScrollEnabled="true"
-      a:fastScrollAlwaysVisible="true"/>
+      a:layout_weight="1">
+
+      <ListView
+        a:id="@+id/list"
+        a:layout_width="match_parent"
+        a:layout_height="match_parent"
+        a:divider="@null"
+        a:paddingLeft="6dp"
+        a:paddingRight="6dp"
+        a:paddingTop="6dp"
+        a:scrollbars="none"/>
+
+      <com.martinmimigames.simplefileexplorer.view.PersistentScrollbar
+        a:id="@+id/list_scrollbar"
+        a:layout_width="12dp"
+        a:layout_height="match_parent"
+        a:layout_gravity="right"/>
+    </FrameLayout>
   </LinearLayout>
 
   <LinearLayout
