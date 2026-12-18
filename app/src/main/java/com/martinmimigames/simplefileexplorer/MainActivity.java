@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     final AtomicInteger directoryRequestId = new AtomicInteger();
     final DirectoryController directoryController;
     final BookmarkManager bookmarkManager;
+    final PathBarController pathBarController;
 
     public MainActivity() {
         concurrentManager = new ConcurrentManager();
@@ -96,6 +97,7 @@ public class MainActivity extends Activity {
         tabController = new TabController(this);
         bookmarkManager = new BookmarkManager(this);
         bookmarks = bookmarkManager.getPaths();
+        pathBarController = new PathBarController(this);
 
         hasOperations = 0;
     }
@@ -524,80 +526,8 @@ public class MainActivity extends Activity {
         setIcon(R.id.icon_cancel, IconDrawable.CLOSE, c);
     }
 
-    /** named starting points for the path bar: every storage and every bookmarked folder */
-    private ArrayList<String[]> pathAnchors() {
-        final ArrayList<String[]> anchors = new ArrayList<>();
-        final File[] storages = FileOperation.getAllStorages(this);
-        for (int i = 0; i < storages.length; i++) {
-            final String name = i == 0 ? "Main Storage" : (i == 1 ? "SD Card" : storages[i].getName());
-            anchors.add(new String[]{trimSlash(storages[i].getAbsolutePath()), name});
-        }
-        for (final String bookmark : bookmarks) {
-            if (bookmark == null || bookmark.length() == 0) continue;
-            final String clean = trimSlash(bookmark);
-            String name = new File(clean).getName();
-            if (name.length() == 0) name = clean;
-            anchors.add(new String[]{clean, name});
-        }
-        return anchors;
-    }
-
-    private static String trimSlash(String path) {
-        while (path.length() > 1 && path.endsWith("/")) path = path.substring(0, path.length() - 1);
-        return path;
-    }
-
-    private void addPathSeparator(final LinearLayout bar) {
-        final TextView separator = new TextView(this);
-        separator.setText(" > ");
-        separator.setTextColor(0xFF9E9E9E);
-        bar.addView(separator);
-    }
-
-    /** Home > Main Storage > folder, where the named start is the deepest storage or bookmark holding the path */
     void buildPathBar(String path) {
-        final LinearLayout bar = findViewById(R.id.path_segments);
-        bar.removeAllViews();
-        final View home = makePathPart("Home");
-        home.setOnClickListener(v -> showHome());
-        bar.addView(home);
-
-        if (RECENTS_PATH.equals(path)) {
-            addPathSeparator(bar);
-            bar.addView(makePathPart("Recents"));
-        } else if (path != null) {
-            String anchorPath = "";
-            String anchorName = null;
-            for (final String[] anchor : pathAnchors()) {
-                if ((path.equals(anchor[0]) || path.startsWith(anchor[0] + "/"))
-                        && anchor[0].length() > anchorPath.length()) {
-                    anchorPath = anchor[0];
-                    anchorName = anchor[1];
-                }
-            }
-            final StringBuilder prefix = new StringBuilder();
-            String remaining = path;
-            if (anchorName != null) {
-                final String target = anchorPath;
-                addPathSeparator(bar);
-                final View anchorView = makePathPart(anchorName);
-                anchorView.setOnClickListener(v -> listItem(new File(target)));
-                bar.addView(anchorView);
-                prefix.append(anchorPath);
-                remaining = path.substring(anchorPath.length());
-            }
-            for (final String part : remaining.split("/")) {
-                if (part.isEmpty()) continue;
-                prefix.append('/').append(part);
-                final String target = prefix.toString();
-                addPathSeparator(bar);
-                final View segment = makePathPart(part);
-                segment.setOnClickListener(v -> listItem(new File(target)));
-                bar.addView(segment);
-            }
-        }
-        final View scroll = findViewById(R.id.path_scroll);
-        scroll.post(() -> ((HorizontalScrollView) scroll).fullScroll(View.FOCUS_RIGHT));
+        pathBarController.build(path);
     }
 
     /** header state for a real folder: menu button back in place, path editing available, hidden icons dimmed */
