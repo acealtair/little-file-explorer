@@ -9,7 +9,7 @@ import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.ViewGroup;
+import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -22,103 +22,89 @@ import java.util.Locale;
 
 @SuppressLint("ViewConstructor")
 public class ItemView extends LinearLayout {
-    public final File file;
+    public File file;
     private final Paint dividerPaint = new Paint();
-    private TextView infoView;
-    private ImageView iconView;
+    private final ImageView iconView;
+    private final TextView nameView;
+    private final TextView infoView;
     private String modifiedDate;
 
-    public ItemView(Context context, ViewGroup viewGroup, final ImageView imageView, final File file, int itemWidth, OnClickListener onClickListener, OnLongClickListener onLongClickListener, boolean bookmarked) {
+    public ItemView(Context context, OnClickListener click, OnLongClickListener longClick) {
         super(context);
-
-        this.file = file;
-        this.iconView = imageView;
         dividerPaint.setColor(0x33888888);
-        this.setClickable(true);
-        this.setOnClickListener(onClickListener);
-        this.setOnLongClickListener(onLongClickListener);
-
-        final float density = context.getResources().getDisplayMetrics().density;
-        this.setOrientation(HORIZONTAL);
-        this.setGravity(Gravity.CENTER_VERTICAL);
-        this.setPadding((int) (12 * density), (int) (8 * density), (int) (12 * density), (int) (8 * density));
-
-        final TextView nameView = new TextView(context);
-        nameView.setText(file.getName());
+        setClickable(true);
+        setOnClickListener(click);
+        setOnLongClickListener(longClick);
+        float density = context.getResources().getDisplayMetrics().density;
+        setOrientation(HORIZONTAL);
+        setGravity(Gravity.CENTER_VERTICAL);
+        setPadding((int)(12*density),(int)(8*density),(int)(12*density),(int)(8*density));
+        iconView = new ImageView(context);
+        iconView.setScaleType(ImageView.ScaleType.CENTER);
+        nameView = new TextView(context);
         nameView.setBackgroundColor(Color.TRANSPARENT);
-        nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP,16);
         nameView.setSingleLine(true);
         nameView.setEllipsize(TextUtils.TruncateAt.END);
-        if (bookmarked) {
-            // tiny bookmark ribbon right after the name
-            final IconDrawable mark = new IconDrawable(IconDrawable.BOOKMARK_FILLED, 0xFF00A4C9);
-            final int size = (int) (16 * density);
-            mark.setBounds(0, 0, size, size);
-            nameView.setCompoundDrawables(null, null, mark, null);
-            nameView.setCompoundDrawablePadding((int) (6 * density));
-        }
-
         infoView = new TextView(context);
-        modifiedDate = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(new Date(file.lastModified()));
-        infoView.setText(describe(file));
         infoView.setBackgroundColor(Color.TRANSPARENT);
-        infoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        infoView.setTextSize(TypedValue.COMPLEX_UNIT_SP,12);
         infoView.setTextColor(0xFF9E9E9E);
         infoView.setSingleLine(true);
-
-        final LinearLayout texts = new LinearLayout(context);
+        LinearLayout texts = new LinearLayout(context);
         texts.setOrientation(VERTICAL);
         texts.addView(nameView);
         texts.addView(infoView);
-
-        final LayoutParams textParams = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
-        textParams.leftMargin = (int) (12 * density);
-
-        this.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        this.addView(imageView);
-        this.addView(texts, textParams);
-        viewGroup.addView(this);
+        LayoutParams textParams = new LayoutParams(0,LayoutParams.WRAP_CONTENT,1f);
+        textParams.leftMargin=(int)(12*density);
+        addView(iconView);
+        addView(texts,textParams);
+        setLayoutParams(new android.widget.AbsListView.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT));
     }
 
-    /** Update a directory row after its immediate child count is read off-thread. */
-    public void setFolderCount(final int count, final Drawable folderIcon) {
-        if (file.isDirectory() && infoView != null) {
-            infoView.setText(count + (count == 1 ? " item, " : " items, ") + modifiedDate);
-            if (folderIcon != null && iconView != null) iconView.setImageDrawable(folderIcon);
-        }
-    }
-
-    /** shows or hides the tiny bookmark ribbon after the name */
-    public void setBookmarked(final boolean bookmarked) {
-        final TextView nameView = (TextView) ((LinearLayout) getChildAt(1)).getChildAt(0);
+    public void bind(File nextFile, Drawable icon, boolean bookmarked, Integer folderCount) {
+        file = nextFile;
+        iconView.setImageDrawable(icon);
+        nameView.setText(nextFile.getName());
         if (bookmarked) {
-            final float density = getResources().getDisplayMetrics().density;
-            final IconDrawable mark = new IconDrawable(IconDrawable.BOOKMARK_FILLED, 0xFF00A4C9);
-            final int size = (int) (16 * density);
-            mark.setBounds(0, 0, size, size);
-            nameView.setCompoundDrawables(null, null, mark, null);
-            nameView.setCompoundDrawablePadding((int) (6 * density));
+            float density=getResources().getDisplayMetrics().density;
+            IconDrawable mark=new IconDrawable(IconDrawable.BOOKMARK_FILLED,0xFF00A4C9);
+            int size=(int)(16*density);
+            mark.setBounds(0,0,size,size);
+            nameView.setCompoundDrawables(null,null,mark,null);
+            nameView.setCompoundDrawablePadding((int)(6*density));
+        } else nameView.setCompoundDrawables(null,null,null,null);
+        modifiedDate=new SimpleDateFormat("dd/MM/yyyy",Locale.getDefault()).format(new Date(nextFile.lastModified()));
+        if(nextFile.isDirectory()) {
+            infoView.setText(folderCount == null ? "Folder   "+modifiedDate :
+                    folderCount+(folderCount==1 ? " item, " : " items, ")+modifiedDate);
         } else {
-            nameView.setCompoundDrawables(null, null, null, null);
+            infoView.setText(FileOperation.getReadableMemorySize(nextFile.length())+"   "+modifiedDate);
+        }
+        setBackgroundColor(Color.TRANSPARENT);
+    }
+
+    public void setFolderCount(int count, Drawable icon) {
+        if(file!=null && file.isDirectory()) {
+            infoView.setText(count+(count==1 ? " item, " : " items, ")+modifiedDate);
+            if(icon!=null) iconView.setImageDrawable(icon);
         }
     }
 
-    /** thin divider line along the bottom of every row */
-    @Override
-    protected void dispatchDraw(Canvas canvas) {
+    public void setBookmarked(boolean bookmarked) {
+        if(file==null)return;
+        float density=getResources().getDisplayMetrics().density;
+        if(bookmarked) {
+            IconDrawable mark=new IconDrawable(IconDrawable.BOOKMARK_FILLED,0xFF00A4C9);
+            int size=(int)(16*density);
+            mark.setBounds(0,0,size,size);
+            nameView.setCompoundDrawables(null,null,mark,null);
+            nameView.setCompoundDrawablePadding((int)(6*density));
+        } else nameView.setCompoundDrawables(null,null,null,null);
+    }
+
+    @Override protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
-        final float y = getHeight() - 1;
-        canvas.drawLine(getPaddingLeft(), y, getWidth(), y, dividerPaint);
-    }
-
-    /** second line of an entry: item count or size, then the modified date */
-    private static String describe(final File file) {
-        final String date = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(new Date(file.lastModified()));
-        if (file.isDirectory()) {
-            // Do not enumerate a child directory just to draw its parent row.
-            // That turns one directory listing into hundreds of extra disk scans.
-            return "Folder   " + date;
-        }
-        return FileOperation.getReadableMemorySize(file.length()) + "   " + date;
+        canvas.drawLine(getPaddingLeft(),getHeight()-1,getWidth(),getHeight()-1,dividerPaint);
     }
 }
