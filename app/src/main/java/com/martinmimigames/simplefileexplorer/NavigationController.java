@@ -25,7 +25,7 @@ final class NavigationController {
 
     boolean goBack() {
         final String target;
-        synchronized (history) {
+        synchronized (activity.history) {
             if (activity.history.isEmpty()) return false;
             target = activity.history.remove(activity.history.size() - 1);
         }
