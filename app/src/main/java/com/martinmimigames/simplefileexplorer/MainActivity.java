@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
     final Preferences preferences;
     final FileIconProvider iconProvider;
     final DialogManager dialogs;
-    private final SelectionManager selectionManager;
+    final SelectionManager selectionManager;
     private final HomePageController homePage;
     private final TabController tabController;
     private ConcurrentManager concurrentManager;
@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
     final DirectoryController directoryController;
     final BookmarkManager bookmarkManager;
     final PathBarController pathBarController;
+    final MenuController menuController;
 
     public MainActivity() {
         concurrentManager = new ConcurrentManager();
@@ -98,6 +99,7 @@ public class MainActivity extends Activity {
         bookmarkManager = new BookmarkManager(this);
         bookmarks = bookmarkManager.getPaths();
         pathBarController = new PathBarController(this);
+        menuController = new MenuController(this);
 
         hasOperations = 0;
     }
@@ -588,133 +590,12 @@ public class MainActivity extends Activity {
         return tv;
     }
 
-    private interface BoolAction {
-        void run(boolean value);
+    void showListMenu() {
+        menuController.showListMenu();
     }
 
-    private void refreshList() {
-        if (currentState.filePath != null) listItem(currentState.filePath);
-    }
-
-    private TextView menuRow(final String text, final Runnable action) {
-        final TextView item = new TextView(this);
-        item.setText(text);
-        item.setTextSize(17);
-        item.setPadding(dp(20), dp(14), dp(20), dp(14));
-        item.setOnClickListener(v -> action.run());
-        return item;
-    }
-
-    private View toggleRow(final String text, final boolean checked, final BoolAction action) {
-        final LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(20), dp(6), dp(14), dp(6));
-        final TextView label = new TextView(this);
-        label.setText(text);
-        label.setTextSize(17);
-        row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        final CheckBox box = new CheckBox(this);
-        box.setChecked(checked);
-        box.setClickable(false);
-        box.setFocusable(false);
-        row.addView(box);
-        row.setClickable(true);
-        row.setOnClickListener(v -> {
-            box.toggle();
-            action.run(box.isChecked());
-        });
-        return row;
-    }
-
-    /** the list menu: a small dialog in the same style as the selection's More menu */
-    private void showListMenu() {
-        final Dialog dialog = new Dialog(this, getCurrentDialogTheme());
-        dialog.setTitle("Menu");
-        final LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        final LinearLayout.LayoutParams full = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-
-        box.addView(menuRow("New Folder", () -> {
-            dialog.dismiss();
-            dialogs.createDirectoryDialog.show();
-        }), full);
-        box.addView(menuRow("New Item", () -> {
-            dialog.dismiss();
-            dialogs.createItemDialog.show();
-        }), full);
-        box.addView(new View(this), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(8)));
-        box.addView(toggleRow("Show Hidden", allowHiddenFileDisplay, value -> {
-            allowHiddenFileDisplay = value;
-            refreshList();
-        }), full);
-        box.addView(toggleRow("Folders first", currentState.foldersFirst, value -> {
-            currentState.foldersFirst = value;
-            refreshList();
-        }), full);
-        // each tap moves to the next sort mode: date up/down, name up/down, size up/down
-        final TextView sorter = menuRow("Sort by " + AppState.Sort.label(currentState.sortMode), null);
-        sorter.setOnClickListener(v -> {
-            currentState.sortMode = (currentState.sortMode + 1) % AppState.Sort.COUNT;
-            sorter.setText("Sort by " + AppState.Sort.label(currentState.sortMode));
-            refreshList();
-        });
-        box.addView(sorter, full);
-
-        dialog.setContentView(box);
-        dialog.show();
-    }
-
-    private void showMoreDialog() {
-        final ArrayList<String> labels = new ArrayList<>();
-        final ArrayList<Runnable> actions = new ArrayList<>();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.DONUT) {
-            labels.add("Share");
-            actions.add(() -> {
-                fopen.share(getSelectedFiles());
-                currentState.changeTo(AppState.Mode.IDLE);
-            });
-        }
-        // bookmark all or remove all, but only when the selection agrees (all marked or none marked)
-        int marked = 0;
-        for (final File file : currentSelectedFiles) if (bookmarks.contains(file.getPath())) marked++;
-        final int selectedCount = currentSelectedFiles.size();
-        if (selectedCount > 0 && (marked == 0 || marked == selectedCount)) {
-            final boolean remove = marked > 0;
-            labels.add(selectedCount == 1 ? (remove ? "Remove bookmark" : "Bookmark")
-                    : (remove ? "Remove bookmarks" : "Bookmark all"));
-            final ArrayList<File> chosen = new ArrayList<>(currentSelectedFiles);
-            actions.add(() -> {
-                setBookmarked(chosen, !remove);
-                currentState.changeTo(AppState.Mode.IDLE);
-            });
-        }
-        if (selectedCount == 1) {
-            labels.add("Copy path");
-            actions.add(this::copyFilePath);
-        }
-        labels.add("Invert selection");
-        actions.add(selectionManager::invertSelection);
-
-        final Dialog dialog = new Dialog(this, getCurrentDialogTheme());
-        dialog.setTitle("More");
-        final LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        for (int i = 0; i < labels.size(); i++) {
-            final Runnable action = actions.get(i);
-            final TextView item = new TextView(this);
-            item.setText(labels.get(i));
-            item.setTextSize(17);
-            item.setPadding(dp(20), dp(14), dp(20), dp(14));
-            item.setOnClickListener(v -> {
-                dialog.dismiss();
-                action.run();
-            });
-            box.addView(item, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        }
-        dialog.setContentView(box);
-        dialog.show();
+    void showMoreDialog() {
+        menuController.showMoreDialog();
     }
 
     private void setupTopBar() {
@@ -904,7 +785,7 @@ public class MainActivity extends Activity {
     /**
      * Copies the selected file's file path and place in clipboard.
      */
-    private void copyFilePath() {
+    void copyFilePath() {
         ClipBoard.copyText(this, currentSelectedFiles.get(0).getAbsolutePath());
         ToastHelper.showShort(this, "copied");
         currentState.changeTo(AppState.Mode.IDLE);
