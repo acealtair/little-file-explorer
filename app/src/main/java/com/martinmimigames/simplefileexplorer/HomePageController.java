@@ -29,16 +29,16 @@ final class HomePageController {
         final boolean bookmark;
 
         HomeTile(String label, String info, int icon, File target) {
-            activity(label, info, icon, target, true, false);
+            this(label, info, icon, target, true, false);
         }
 
         HomeTile(String label, String info, int icon, File target, boolean enabled, boolean bookmark) {
-            activity.label = label;
-            activity.info = info;
-            activity.icon = icon;
-            activity.target = target;
-            activity.enabled = enabled;
-            activity.bookmark = bookmark;
+            this.label = label;
+            this.info = info;
+            this.icon = icon;
+            this.target = target;
+            this.enabled = enabled;
+            this.bookmark = bookmark;
         }
     }
 
@@ -56,8 +56,8 @@ final class HomePageController {
     }
 
 
-    private void build() {
-        final LinearLayout content = findViewById(R.id.home_content);
+    void build() {
+        final LinearLayout content = activity.findViewById(R.id.home_content);
         content.removeAllViews();
 
         // main storage, SD card (or a greyed out placeholder), recents (not built yet)
@@ -65,21 +65,21 @@ final class HomePageController {
         final File[] storages = FileOperation.getAllStorages(activity);
         if (storages.length > 0)
             storageTiles.add(new HomeTile("Main Storage", storageInfo(storages[0]), R.drawable.folder_full, storages[0]));
-        if (storages.length > 1 && folderAccessible(storages[1]))
+        if (storages.length > 1 && activity.folderAccessible(storages[1]))
             storageTiles.add(new HomeTile("SD Card", storageInfo(storages[1]), R.drawable.folder_full, storages[1]));
         else
             storageTiles.add(new HomeTile("SD Card", "UNAVAILABLE", R.drawable.folder_empty, null, false, false));
         storageTiles.add(new HomeTile("Recents", "Coming soon", R.drawable.folder_empty, null, false, false));
         for (int i = 2; i < storages.length; i++)
-            if (folderAccessible(storages[i]))
+            if (activity.folderAccessible(storages[i]))
                 storageTiles.add(new HomeTile(storages[i].getName(), storageInfo(storages[i]), R.drawable.folder_full, storages[i]));
         addTileRows(content, storageTiles);
 
-        // bookmarks the user added
+        // activity.bookmarks the user added
         final ArrayList<HomeTile> marks = new ArrayList<>();
-        for (final String path : bookmarks) {
+        for (final String path : activity.bookmarks) {
             final File file = new File(path);
-            if (file.exists()) marks.add(new HomeTile(file.getName(), "", iconProvider.iconFor(file), file, true, true));
+            if (file.exists()) marks.add(new HomeTile(file.getName(), "", activity.iconProvider.iconFor(file), file, true, true));
         }
         addTileRows(content, marks);
 
@@ -96,7 +96,7 @@ final class HomePageController {
                 content.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
             }
             final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-            params.setMargins(dp(4), dp(4), dp(4), dp(4));
+            params.setMargins(activity.dp(4), activity.dp(4), activity.dp(4), activity.dp(4));
             row.addView(makeTile(tiles.get(i)), params);
         }
         if (row != null && tiles.size() % perRow != 0) {
@@ -110,12 +110,12 @@ final class HomePageController {
         final LinearLayout view = new LinearLayout(activity);
         view.setOrientation(LinearLayout.VERTICAL);
         view.setGravity(Gravity.CENTER);
-        view.setMinimumHeight(dp(120));
-        view.setPadding(dp(6), dp(14), dp(6), dp(14));
+        view.setMinimumHeight(activity.dp(120));
+        view.setPadding(activity.dp(6), activity.dp(14), activity.dp(6), activity.dp(14));
         view.setBackgroundResource(R.drawable.tile_bg);
         view.setClickable(tile.enabled);
 
-        final ImageView icon = iconProvider.pixelImage(tile.icon, 48);
+        final ImageView icon = activity.iconProvider.pixelImage(tile.icon, 48);
         view.addView(icon, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         final TextView label = new TextView(activity);
@@ -139,15 +139,15 @@ final class HomePageController {
 
         if (tile.enabled) {
             view.setOnClickListener(v -> {
-                if (!checkPermission()) return;
+                if (!activity.checkPermission()) return;
                 if (tile.target.isDirectory()) {
-                    listItem(tile.target);
+                    activity.listItem(tile.target);
                 } else {
-                    currentState.changeTo(AppState.Mode.OPEN_FILE);
-                    currentSelectedFiles.clear();
-                    currentSelectedFiles.add(tile.target);
-                    dialogs.openListDialog.setTitle(tile.target.getName());
-                    dialogs.openListDialog.show();
+                    activity.currentState.changeTo(AppState.Mode.OPEN_FILE);
+                    activity.currentSelectedFiles.clear();
+                    activity.currentSelectedFiles.add(tile.target);
+                    activity.dialogs.openListDialog.setTitle(tile.target.getName());
+                    activity.dialogs.openListDialog.show();
                 }
             });
         }
@@ -161,13 +161,13 @@ final class HomePageController {
     }
 
     private void showRemoveBookmarkDialog(final File file) {
-        final Dialog dialog = new Dialog(activity, getCurrentDialogTheme());
+        final Dialog dialog = new Dialog(activity, activity.getCurrentDialogTheme());
         dialog.setTitle(file.getName());
         final Button remove = new Button(activity);
         remove.setText("Remove bookmark");
         remove.setOnClickListener(v -> {
             dialog.dismiss();
-            toggleBookmark(file);
+            activity.toggleBookmark(file);
             build();
         });
         dialog.setContentView(remove);
