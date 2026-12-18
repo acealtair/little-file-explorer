@@ -50,8 +50,7 @@ import static android.Manifest.permission.WRITE_EXTERNAL_STORAGE;
 public class MainActivity extends Activity {
     static final int ONGOING_OPERATION_ID = Integer.MAX_VALUE;
     private static final int HIGHLIGHT_COLOR = 0xFF00A4C9;
-    private final ShortTabOnButton shortTabOnButton;
-    private final LongPressOnButton longPressOnButton;
+    private final FileItemClickController itemClickController;
     final ArrayList<File> currentSelectedFiles;
     final ExecutorService executor;
     final FileOpener fopen;
@@ -83,8 +82,7 @@ public class MainActivity extends Activity {
 
     public MainActivity() {
         concurrentManager = new ConcurrentManager();
-        shortTabOnButton = new ShortTabOnButton();
-        longPressOnButton = new LongPressOnButton();
+        itemClickController = new FileItemClickController(this);
         currentSelectedFiles = new ArrayList<>(3);
         executor = Executors.newCachedThreadPool();
         fopen = new FileOpener(this);
@@ -168,7 +166,7 @@ public class MainActivity extends Activity {
         directoryStatus = findViewById(R.id.directory_status);
         operationStatus = findViewById(R.id.operation_status);
         operationStatus.setId(ONGOING_OPERATION_ID);
-        directoryAdapter = new DirectoryAdapter(this, shortTabOnButton, longPressOnButton,
+        directoryAdapter = new DirectoryAdapter(this, itemClickController, itemClickController,
                 (file, count) -> iconProvider.pixelImage(file.isDirectory() ?
                         (count != null && count > 0 ? R.drawable.folder_full : R.drawable.folder_empty) : iconProvider.iconFor(file), 40).getDrawable());
         directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
@@ -705,40 +703,5 @@ public class MainActivity extends Activity {
         return currentSelectedFiles.toArray(new File[0]);
     }
 
-    private class ShortTabOnButton implements View.OnClickListener {
-        @Override
-        public void onClick(final View view) {
-            final File file = ((ItemView) view).file;
-            if (!checkPermission())
-                return;
 
-            if (currentState.mode == AppState.Mode.SELECT) {
-                selectionManager.selectFiles(file);
-            } else /*if (currentState.mode == AppState.Mode.IDLE)*/ {
-                if (file.isDirectory()) {
-                    listItem(file);
-                } else /*if (file.isFile())*/ {
-                    currentState.changeTo(AppState.Mode.OPEN_FILE);
-                    currentSelectedFiles.clear();
-                    currentSelectedFiles.add(file);
-
-                    dialogs.openListDialog.setTitle(file.getName());
-                    dialogs.openListDialog.show();
-                }
-            }
-        }
-    }
-
-    private class LongPressOnButton implements View.OnLongClickListener {
-        @Override
-        public boolean onLongClick(final View view) {
-            if (fopen.isRequestDocument) return true;
-            if (currentState.mode == AppState.Mode.IDLE || currentState.mode == AppState.Mode.SELECT) {
-                currentState.changeTo(AppState.Mode.SELECT);
-                final File file = ((ItemView) view).file;
-                selectionManager.selectFiles(file);
-            }
-            return true;
-        }
-    }
 }
