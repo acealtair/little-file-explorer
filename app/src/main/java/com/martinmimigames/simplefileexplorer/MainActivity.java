@@ -1611,9 +1611,11 @@ public class MainActivity extends Activity {
      *
      * @param forEachItemFunctionalInterface function to be run against each item in mainListView
      */
-    private void forEachFile(java.util.function.Consumer<File> action) {
-        for (File file : directoryAdapter.getEntries()) action.accept(file);
+    private void forEachFile(FileAction action) {
+        for (File file : directoryAdapter.getEntries()) action.apply(file);
     }
+
+    private interface FileAction { void apply(File file); }
 
     private class AppState {
 
