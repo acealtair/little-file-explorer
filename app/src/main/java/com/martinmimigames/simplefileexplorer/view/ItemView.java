@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -24,12 +25,14 @@ public class ItemView extends LinearLayout {
     public final File file;
     private final Paint dividerPaint = new Paint();
     private TextView infoView;
+    private ImageView iconView;
     private String modifiedDate;
 
     public ItemView(Context context, ViewGroup viewGroup, final ImageView imageView, final File file, int itemWidth, OnClickListener onClickListener, OnLongClickListener onLongClickListener, boolean bookmarked) {
         super(context);
 
         this.file = file;
+        this.iconView = imageView;
         dividerPaint.setColor(0x33888888);
         this.setClickable(true);
         this.setOnClickListener(onClickListener);
@@ -78,9 +81,10 @@ public class ItemView extends LinearLayout {
     }
 
     /** Update a directory row after its immediate child count is read off-thread. */
-    public void setFolderCount(final int count) {
+    public void setFolderCount(final int count, final Drawable folderIcon) {
         if (file.isDirectory() && infoView != null) {
             infoView.setText(count + (count == 1 ? " item, " : " items, ") + modifiedDate);
+            if (folderIcon != null && iconView != null) iconView.setImageDrawable(folderIcon);
         }
     }
 
