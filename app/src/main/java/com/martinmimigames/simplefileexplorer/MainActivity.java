@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
     final FileIconProvider iconProvider;
     final DialogManager dialogs;
     final SelectionManager selectionManager;
-    private final HomePageController homePage;
+    final HomePageController homePage;
     final TabController tabController;
     private ConcurrentManager concurrentManager;
     final AtomicInteger directoryRequestId = new AtomicInteger();
@@ -358,7 +358,7 @@ public class MainActivity extends Activity {
         return super.dispatchTouchEvent(ev);
     }
 
-    private void showHome() {
+    void showHome() {
         showHome(true);
     }
 
