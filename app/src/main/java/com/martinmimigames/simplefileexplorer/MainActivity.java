@@ -1195,7 +1195,7 @@ public class MainActivity extends Activity {
             actions.add(this::copyFilePath);
         }
         labels.add("Invert selection");
-        actions.add(() -> forEachFile(file -> selectFiles(file, null)));
+        actions.add(this::invertSelection);
 
         final Dialog dialog = new Dialog(this, getCurrentDialogTheme());
         dialog.setTitle("More");
@@ -1413,9 +1413,7 @@ public class MainActivity extends Activity {
         });
         findViewById(R.id.select_cancel).setOnClickListener(v -> currentState.changeTo(AppState.Mode.IDLE));
 
-        findViewById(R.id.select_all).setOnClickListener(v -> forEachFile(file -> {
-            if (!currentSelectedFiles.contains(file)) selectFiles(file, null);
-        }));
+        findViewById(R.id.select_all).setOnClickListener(v -> selectAllFiles());
 
         findViewById(R.id.select_range).setOnClickListener(v -> selectBetweenLastTwo());
 
@@ -1622,6 +1620,33 @@ public class MainActivity extends Activity {
      *
      * @param forEachItemFunctionalInterface function to be run against each item in mainListView
      */
+    private void selectAllFiles() {
+        java.util.HashSet<File> selected = new java.util.HashSet<>(currentSelectedFiles);
+        for (File file : directoryAdapter.getEntries())
+            if (selected.add(file)) currentSelectedFiles.add(file);
+        if (!currentSelectedFiles.isEmpty()) {
+            currentState.changeTo(AppState.Mode.SELECT);
+            directoryAdapter.setSelected(currentSelectedFiles);
+            updateSelectionUi();
+        }
+    }
+
+    private void invertSelection() {
+        java.util.HashSet<File> selected = new java.util.HashSet<>(currentSelectedFiles);
+        ArrayList<File> inverted = new ArrayList<>();
+        for (File file : directoryAdapter.getEntries())
+            if (!selected.contains(file)) inverted.add(file);
+        currentSelectedFiles.clear();
+        currentSelectedFiles.addAll(inverted);
+        if (currentSelectedFiles.isEmpty()) {
+            currentState.changeTo(AppState.Mode.IDLE);
+        } else {
+            currentState.changeTo(AppState.Mode.SELECT);
+            directoryAdapter.setSelected(currentSelectedFiles);
+            updateSelectionUi();
+        }
+    }
+
     private void forEachFile(FileAction action) {
         for (File file : directoryAdapter.getEntries()) action.apply(file);
     }
