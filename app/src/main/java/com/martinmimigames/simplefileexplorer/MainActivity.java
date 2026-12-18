@@ -493,7 +493,9 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (requestId != directoryRequestId.get() || isFinishing()) return;
                 for (int i = 0; i < completedRows.size(); i++) {
-                    completedRows.get(i).setFolderCount(counts.get(i));
+                    int count = counts.get(i);
+                    completedRows.get(i).setFolderCount(count,
+                            pixelImage(count == 0 ? R.drawable.folder_empty : R.drawable.folder_full, 40).getDrawable());
                 }
             });
         });
