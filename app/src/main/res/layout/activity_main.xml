@@ -173,22 +173,26 @@
       a:padding="6dp"/>
   </ScrollView>
 
-  <ScrollView
+  <FrameLayout
     a:id="@+id/list_scroll"
     a:layout_width="match_parent"
     a:layout_height="match_parent"
     a:layout_below="@id/path_bar">
 
-    <LinearLayout
+    <ListView
       a:id="@+id/list"
       a:layout_width="match_parent"
-      a:layout_height="wrap_content"
-      a:orientation="vertical"
+      a:layout_height="match_parent"
+      a:clipToPadding="false"
+      a:divider="@android:color/transparent"
+      a:dividerHeight="0dp"
+      a:fastScrollEnabled="true"
       a:paddingBottom="70dp"
       a:paddingLeft="6dp"
       a:paddingRight="6dp"
-      a:paddingTop="6dp"/>
-  </ScrollView>
+      a:paddingTop="6dp"
+      a:scrollbarStyle="insideOverlay"/>
+  </FrameLayout>
 
   <LinearLayout
     a:id="@+id/drive_list"
