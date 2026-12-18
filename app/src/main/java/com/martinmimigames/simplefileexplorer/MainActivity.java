@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
     final PathBarController pathBarController;
     final MenuController menuController;
     final PasteController pasteController;
+    final RecentsController recentsController;
 
     public MainActivity() {
         concurrentManager = new ConcurrentManager();
@@ -101,6 +102,7 @@ public class MainActivity extends Activity {
         pathBarController = new PathBarController(this);
         menuController = new MenuController(this);
         pasteController = new PasteController(this);
+        recentsController = new RecentsController(this);
 
         hasOperations = 0;
     }
@@ -338,44 +340,7 @@ public class MainActivity extends Activity {
     int recentsDays = DEFAULT_RECENTS_DAYS;
 
     private void showRecents(final boolean record) {
-        if (record) pushHistory(RECENTS_PATH);
-        final int requestId = directoryRequestId.incrementAndGet();
-        currentState.filePath = RECENTS_PATH;
-        currentState.parent = null;
-
-        runOnUiThread(() -> {
-            if (requestId != directoryRequestId.get() || isFinishing()) return;
-            ((TextView) findViewById(R.id.filter)).setText("");
-            findViewById(R.id.home_scroll).setVisibility(View.GONE);
-            findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
-            findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
-            findViewById(R.id.path_edit_button).setVisibility(View.INVISIBLE);
-            findViewById(R.id.menu_button).setVisibility(View.INVISIBLE);
-            setMenuSlot(false);
-            directoryAdapter.setDimHidden(false);
-            findViewById(R.id.search_button).setVisibility(View.VISIBLE);
-            directoryAdapter.setEntries(new ArrayList<>());
-            directoryStatus.setText("");
-            directoryStatus.setVisibility(View.GONE);
-            ((TextView) findViewById(R.id.title)).setText("Recents");
-            buildPathBar(RECENTS_PATH);
-        });
-
-        executor.execute(() -> {
-            // Recents always includes hidden files
-            final ArrayList<File> found = RecentsScanner.scan(this, recentsDays, true);
-            runOnUiThread(() -> {
-                if (requestId != directoryRequestId.get() || isFinishing()) return;
-                activeRenderRequest = requestId;
-                directoryAdapter.setEntries(found);
-                directoryAdapter.setFilter(((TextView) findViewById(R.id.filter)).getText().toString());
-                if (found.isEmpty()) {
-                    directoryStatus.setText("No new files in the last " + recentsDays + (recentsDays == 1 ? " day" : " days"));
-                    directoryStatus.setTextSize(16);
-                    directoryStatus.setVisibility(View.VISIBLE);
-                }
-            });
-        });
+        recentsController.show(record);
     }
 
     // ------------------------------------------------------------ bookmarks
