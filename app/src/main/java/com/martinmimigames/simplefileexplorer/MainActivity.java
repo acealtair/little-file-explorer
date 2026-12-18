@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
         operationStatus.setId(ONGOING_OPERATION_ID);
         directoryAdapter = new DirectoryAdapter(this, shortTabOnButton, longPressOnButton,
                 (file, count) -> iconProvider.pixelImage(file.isDirectory() ?
-                        (count != null && count == 0 ? R.drawable.folder_empty : R.drawable.folder_full) : iconProvider.iconFor(file), 40).getDrawable());
+                        (count != null && count > 0 ? R.drawable.folder_full : R.drawable.folder_empty) : iconProvider.iconFor(file), 40).getDrawable());
         directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
         mainListView.setAdapter(directoryAdapter);
         ((com.martinmimigames.simplefileexplorer.view.PersistentScrollbar) findViewById(R.id.list_scrollbar)).attachTo(mainListView);
@@ -914,11 +914,11 @@ public class MainActivity extends Activity {
     private void setupSingleSelectMenu() {
         findViewById(R.id.single_select_rename).setOnClickListener(v -> {
             final EditText box = dialogs.renameDialog.findViewById(R.id.new_name);
-            final boolean bulk = currentSelectedFiles.size() > 1;
-            dialogs.bulkRename = bulk;
-            dialogs.renameDialog.setTitle(bulk ? "Rename " + currentSelectedFiles.size() + " items" : "Rename File/Folder");
-            box.setHint(bulk ? "example.txt -> example_1.txt, example_2.txt ..." : "");
-            box.setText(bulk ? "" : currentSelectedFiles.get(0).getName());
+            // one dialog for one file or many; it always starts empty
+            dialogs.renameDialog.setTitle("Rename");
+            box.setHint("example.txt -> example_1.txt, example_2.txt ...");
+            box.setText("");
+            dialogs.renameDialog.findViewById(R.id.rename_error).setVisibility(View.GONE);
             dialogs.renameDialog.show();
         });
     }

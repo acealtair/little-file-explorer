@@ -88,9 +88,9 @@ final class HomePageController {
         fillRecentsTile(recentsTile);
 
         // Bookmarks are a separate section, using the exact same three-column tile layout.
-        if (!activity.bookmarks.isEmpty()) {
+        if (!activity.bookmarks.isEmpty() || SHOW_EMPTY_BOOKMARKS) {
             final TextView heading = new TextView(activity);
-            heading.setText("Bookmarks");
+            heading.setText("Bookmarks (" + activity.bookmarks.size() + ")");
             heading.setTextSize(18);
             heading.setTextColor(0xFFFFFFFF);
             heading.setPadding(activity.dp(8), activity.dp(18), activity.dp(8), activity.dp(6));
@@ -141,7 +141,7 @@ final class HomePageController {
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 content.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
             }
-            final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+            final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, activity.dp(124), 1f);
             params.setMargins(activity.dp(4), activity.dp(4), activity.dp(4), activity.dp(4));
             row.addView(makeTile(tiles.get(i)), params);
         }
@@ -163,9 +163,18 @@ final class HomePageController {
                 if (n > 0)
                     tile.iconView.setImageDrawable(
                             activity.iconProvider.pixelImage(activity.iconProvider.iconFor(found.get(0)), 48).getDrawable());
+                setIconAlpha(tile.iconView, n == 0 ? 128 : 255);
             });
         });
     }
+
+    @SuppressWarnings("deprecation")
+    private static void setIconAlpha(final ImageView view, final int alpha) {
+        view.setAlpha(alpha);
+    }
+
+    /** temporary: keep the Bookmarks heading (with its count) even with none saved, while bookmarks are debugged */
+    private static final boolean SHOW_EMPTY_BOOKMARKS = true;
 
     private View makeTile(final HomeTile tile) {
         final LinearLayout view = new LinearLayout(activity);
@@ -178,6 +187,8 @@ final class HomePageController {
 
         final ImageView icon = activity.iconProvider.pixelImage(tile.icon, 48);
         tile.iconView = icon;
+        // unavailable things (no SD card) look half faded, like hidden files in the list
+        if (!tile.enabled) setIconAlpha(icon, 128);
         view.addView(icon, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         final TextView label = new TextView(activity);

@@ -65,8 +65,9 @@ final class FileIconProvider {
     /** picks an icon from the folder state or the file extension */
     int iconFor(final File file) {
         if (file.isDirectory()) {
-            // Folder contents are intentionally not inspected while listing a parent.
-            return R.drawable.folder_full;
+            // Folder contents are intentionally not inspected while listing a parent,
+            // so a folder starts as the empty icon.
+            return R.drawable.folder_empty;
         }
         final String name = file.getName().toLowerCase(Locale.ROOT);
         final int dot = name.lastIndexOf('.');

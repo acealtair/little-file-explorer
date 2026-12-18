@@ -21,8 +21,12 @@ final class DialogManager {
     Dialog createDirectoryDialog;
     Dialog createItemDialog;
     Dialog renameDialog;
-    /** true while the rename dialog is renaming a whole selection to a numbered pattern */
-    boolean bulkRename;
+    void showRenameError(final String message) {
+        final android.widget.TextView error = renameDialog.findViewById(R.id.rename_error);
+        error.setText(message);
+        error.setVisibility(android.view.View.VISIBLE);
+    }
+
     Dialog detailsDialog;
 
     DialogManager(MainActivity activity) { this.activity = activity; }
@@ -105,11 +109,20 @@ final class DialogManager {
         renameDialog.findViewById(R.id.rename_rename)
                 .setOnClickListener(
                         v -> {
-                            String name = ((EditText) renameDialog.findViewById(R.id.new_name)).getText().toString();
-                            if (bulkRename) {
+                            final String name = ((EditText) renameDialog.findViewById(R.id.new_name)).getText().toString().trim();
+                            if (name.length() == 0) {
+                                showRenameError("Name can't be empty");
+                                return;
+                            }
+                            if (name.contains("/")) {
+                                showRenameError("Name can't contain /");
+                                return;
+                            }
+                            if (activity.currentSelectedFiles.size() > 1) {
+                                // many files: example.txt becomes example_1.txt, example_2.txt ...
                                 final String error = BulkRename.run(activity.orderedSelection(), name);
                                 if (error != null) {
-                                    ToastHelper.showShort(activity, error);
+                                    showRenameError(error);
                                     return;
                                 }
                                 renameDialog.dismiss();
@@ -119,8 +132,12 @@ final class DialogManager {
                             }
                             File src = activity.currentSelectedFiles.get(0);
                             File dst = new File(src.getParent(), name);
-                            if (!FileOperation.move(src, dst)) {
-                                ToastHelper.showShort(activity, "invalid name");
+                            if (dst.exists() && !dst.equals(src)) {
+                                showRenameError(name + " already exists");
+                                return;
+                            }
+                            if (!dst.equals(src) && !FileOperation.move(src, dst)) {
+                                showRenameError("Could not rename");
                                 return;
                             }
                             renameDialog.dismiss();
