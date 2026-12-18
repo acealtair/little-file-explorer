@@ -62,6 +62,13 @@ public class ItemView extends LinearLayout {
         setLayoutParams(new android.widget.AbsListView.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT));
     }
 
+    public ItemView(Context context, ViewGroup parent, ImageView image, File file, int itemWidth,
+                    OnClickListener click, OnLongClickListener longClick, boolean bookmarked) {
+        this(context, click, longClick);
+        bind(file, image.getDrawable(), bookmarked, null);
+        if (parent != null) parent.addView(this);
+    }
+
     public void bind(File nextFile, Drawable icon, boolean bookmarked, Integer folderCount) {
         file = nextFile;
         iconView.setImageDrawable(icon);
