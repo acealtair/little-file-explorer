@@ -212,7 +212,9 @@
       a:paddingRight="6dp"
       a:paddingTop="6dp"
       a:scrollbars="vertical"
-      a:scrollbarSize="8dp"
+      a:scrollbarSize="4dp"
+      a:scrollbarThumbVertical="@drawable/scrollbar_thumb"
+      a:scrollbarTrackVertical="@android:color/transparent"
       a:scrollbarStyle="outsideOverlay"
       a:fastScrollEnabled="true"/>
   </LinearLayout>
