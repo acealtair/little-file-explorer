@@ -293,6 +293,7 @@ public class MainActivity extends Activity {
             findViewById(R.id.search_button).setVisibility(View.VISIBLE);
             directoryAdapter.setEntries(new ArrayList<>());
             directoryStatus.setText("");
+            directoryStatus.setVisibility(View.GONE);
             pendingStorageSummary = null;
 
             final String path = folder.getPath();
@@ -331,6 +332,7 @@ public class MainActivity extends Activity {
         if (pendingStorageSummary != null && !pendingStorageSummary.isEmpty()) {
             String current = directoryStatus.getText().toString();
             directoryStatus.setText(current.isEmpty() ? pendingStorageSummary : current + "\n" + pendingStorageSummary);
+            directoryStatus.setVisibility(View.VISIBLE);
             pendingStorageSummary = null;
         }
     }
@@ -396,6 +398,7 @@ public class MainActivity extends Activity {
             findViewById(R.id.search_button).setVisibility(View.VISIBLE);
             directoryAdapter.setEntries(new ArrayList<>());
             directoryStatus.setText("");
+            directoryStatus.setVisibility(View.GONE);
             final String shownName = folder.getName().isEmpty() ? folder.getPath() : folder.getName();
             ((TextView) findViewById(R.id.title)).setText(shownName);
             buildPathBar(folder.getPath());
