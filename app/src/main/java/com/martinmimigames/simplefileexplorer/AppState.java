@@ -57,23 +57,23 @@ final class AppState {
 
         void enterIdle() {
             activity.setViewVisibility(R.id.paste_operation, View.GONE);
-            setViewVisibility(R.id.select_operation, View.GONE);
-            setViewVisibility(R.id.select_bar, View.GONE);
+            activity.setViewVisibility(R.id.select_operation, View.GONE);
+            activity.setViewVisibility(R.id.select_bar, View.GONE);
             activity.currentSelectedFiles.clear();
             activity.directoryAdapter.clearSelection();
         }
 
         void enterSelect() {
-            setViewVisibility(R.id.paste_operation, View.GONE);
-            setViewVisibility(R.id.select_operation, View.VISIBLE);
-            setViewVisibility(R.id.select_bar, View.VISIBLE);
-            setViewVisibility(R.id.menu_list, View.GONE);
+            activity.setViewVisibility(R.id.paste_operation, View.GONE);
+            activity.setViewVisibility(R.id.select_operation, View.VISIBLE);
+            activity.setViewVisibility(R.id.select_bar, View.VISIBLE);
+            activity.setViewVisibility(R.id.menu_list, View.GONE);
         }
 
         void enterPaste() {
-            setViewVisibility(R.id.select_operation, View.GONE);
-            setViewVisibility(R.id.select_bar, View.GONE);
-            setViewVisibility(R.id.paste_operation, View.VISIBLE);
+            activity.setViewVisibility(R.id.select_operation, View.GONE);
+            activity.setViewVisibility(R.id.select_bar, View.GONE);
+            activity.setViewVisibility(R.id.paste_operation, View.VISIBLE);
         }
 
         void enterOpenFile() {

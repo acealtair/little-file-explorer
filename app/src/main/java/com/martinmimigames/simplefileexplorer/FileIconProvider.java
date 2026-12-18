@@ -22,17 +22,15 @@ final class FileIconProvider {
         return (int) (value * activity.getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    private ImageView getImageView(int imageId) {
+    ImageView getImageView(int imageId) {
         return pixelImage(imageId, 40);
     }
-
-    private final android.util.SparseArray<Bitmap> iconCache = new android.util.SparseArray<>();
 
     /**
      * Pixel art icon enlarged by a whole number so every pixel stays a sharp square.
      */
-    private ImageView pixelImage(final int res, final int dpSize) {
-        final ImageView view = new ImageView(this);
+    ImageView pixelImage(final int res, final int dpSize) {
+        final ImageView view = new ImageView(activity);
         final Bitmap scaled;
         // All file icons are 12x12 atlas cells. Check the scaled cache before
         // decoding the source PNG: the previous code decoded it for every row.
@@ -41,7 +39,7 @@ final class FileIconProvider {
         synchronized (iconCache) {
             Bitmap cached = iconCache.get(key);
             if (cached == null) {
-                final Bitmap source = BitmapFactory.decodeResource(getResources(), res, noScaling());
+                final Bitmap source = BitmapFactory.decodeResource(activity.getResources(), res, noScaling());
                 if (source == null) return view;
                 cached = Bitmap.createScaledBitmap(source, source.getWidth() * factor,
                         source.getHeight() * factor, false);
@@ -51,7 +49,7 @@ final class FileIconProvider {
             }
             scaled = cached;
         }
-        final BitmapDrawable drawable = new BitmapDrawable(getResources(), scaled);
+        final BitmapDrawable drawable = new BitmapDrawable(activity.getResources(), scaled);
         drawable.setFilterBitmap(false);
         view.setImageDrawable(drawable);
         view.setScaleType(ImageView.ScaleType.CENTER);
@@ -65,7 +63,7 @@ final class FileIconProvider {
     }
 
     /** picks an icon from the folder state or the file extension */
-    private int iconFor(final File file) {
+    int iconFor(final File file) {
         if (file.isDirectory()) {
             // Folder contents are intentionally not inspected while listing a parent.
             return R.drawable.folder_full;
