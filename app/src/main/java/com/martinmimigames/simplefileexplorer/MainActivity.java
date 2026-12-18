@@ -65,7 +65,6 @@ public class MainActivity extends Activity {
     TextView operationStatus;
     DirectoryAdapter directoryAdapter;
     int activeRenderRequest;
-    String pendingStorageSummary;
     int width;
     private boolean isCutElseCopy;
     private PermissionManager permissionManager;
@@ -342,6 +341,8 @@ public class MainActivity extends Activity {
         putBookmarks(editor);
         editor.commit();
         directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
+        final View home = findViewById(R.id.home_scroll);
+        if (home != null && home.getVisibility() == View.VISIBLE) homePage.build();
     }
 
     @Override
@@ -474,20 +475,41 @@ public class MainActivity extends Activity {
         final View home = makePathPart("Home");
         home.setOnClickListener(v -> showHome());
         bar.addView(home);
+
         if (path != null) {
-            final String[] parts = path.split("/");
-            final StringBuilder prefix = new StringBuilder();
-            for (final String part : parts) {
+            String rootPath = "";
+            String remainingPath = path;
+            final File[] storages = FileOperation.getAllStorages(this);
+            if (storages.length > 0) {
+                String primary = storages[0].getAbsolutePath();
+                while (primary.length() > 1 && primary.endsWith("/"))
+                    primary = primary.substring(0, primary.length() - 1);
+                if (path.equals(primary) || path.startsWith(primary + "/")) {
+                    rootPath = primary;
+                    remainingPath = path.substring(primary.length());
+                    final String target = primary;
+                    final TextView separator = new TextView(this);
+                    separator.setText(" > ");
+                    separator.setTextColor(0xFF9E9E9E);
+                    bar.addView(separator);
+                    final View sdcard = makePathPart("sdcard");
+                    sdcard.setOnClickListener(v -> listItem(new File(target)));
+                    bar.addView(sdcard);
+                }
+            }
+
+            StringBuilder prefix = new StringBuilder(rootPath);
+            for (final String part : remainingPath.split("/")) {
                 if (part.isEmpty()) continue;
                 prefix.append('/').append(part);
                 final String target = prefix.toString();
-                final TextView sep = new TextView(this);
-                sep.setText(" > ");
-                sep.setTextColor(0xFF9E9E9E);
-                bar.addView(sep);
-                final View seg = makePathPart(part);
-                seg.setOnClickListener(v -> listItem(new File(target)));
-                bar.addView(seg);
+                final TextView separator = new TextView(this);
+                separator.setText(" > ");
+                separator.setTextColor(0xFF9E9E9E);
+                bar.addView(separator);
+                final View segment = makePathPart(part);
+                segment.setOnClickListener(v -> listItem(new File(target)));
+                bar.addView(segment);
             }
         }
         final View scroll = findViewById(R.id.path_scroll);

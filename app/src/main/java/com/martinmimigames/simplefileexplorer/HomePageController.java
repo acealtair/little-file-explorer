@@ -81,7 +81,15 @@ final class HomePageController {
             final File file = new File(path);
             if (file.exists()) marks.add(new HomeTile(file.getName(), "", activity.iconProvider.iconFor(file), file, true, true));
         }
-        addTileRows(content, marks);
+        if (!marks.isEmpty()) {
+            final TextView heading = new TextView(activity);
+            heading.setText("Bookmarks");
+            heading.setTextSize(18);
+            heading.setPadding(activity.dp(8), activity.dp(18), activity.dp(8), activity.dp(4));
+            content.addView(heading, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            addTileRows(content, marks);
+        }
 
     }
 

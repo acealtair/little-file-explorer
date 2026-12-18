@@ -66,17 +66,21 @@ public class ItemView extends LinearLayout {
     public ItemView(Context context, ViewGroup parent, ImageView image, File file, int itemWidth,
                     OnClickListener click, OnLongClickListener longClick, boolean bookmarked) {
         this(context, click, longClick);
-        bind(file, image.getDrawable(), bookmarked, null);
+        bind(file, image.getDrawable(), bookmarked, null, false);
         if (parent != null) parent.addView(this);
     }
 
     public void bind(File nextFile, Drawable icon, boolean bookmarked, Integer folderCount) {
+        bind(nextFile, icon, bookmarked, folderCount, false);
+    }
+
+    public void bind(File nextFile, Drawable icon, boolean bookmarked, Integer folderCount, boolean selected) {
         file = nextFile;
         iconView.setImageDrawable(icon);
         nameView.setText(nextFile.getName());
         if (bookmarked) {
             float density=getResources().getDisplayMetrics().density;
-            IconDrawable mark=new IconDrawable(IconDrawable.BOOKMARK_FILLED,0xFF00A4C9);
+            IconDrawable mark=new IconDrawable(IconDrawable.BOOKMARK_FILLED,selected ? 0xFF303030 : 0xFF00A4C9);
             int size=(int)(16*density);
             mark.setBounds(0,0,size,size);
             nameView.setCompoundDrawables(null,null,mark,null);

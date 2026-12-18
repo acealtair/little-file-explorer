@@ -1,7 +1,5 @@
 package com.martinmimigames.simplefileexplorer;
 
-import android.os.Build;
-import android.os.StatFs;
 import android.view.View;
 import android.widget.TextView;
 
@@ -20,7 +18,7 @@ final class DirectoryController {
 
     void updateDirectoryView(final File folder, final int requestId) {
         if (!folderAccessible(folder)) {
-            renderDirectory(folder, requestId, null, null);
+            renderDirectory(folder, requestId, null);
             return;
         }
 
@@ -51,12 +49,11 @@ final class DirectoryController {
 
         if (Thread.currentThread().isInterrupted()
                 || requestId != activity.directoryRequestId.get()) return;
-        renderDirectory(folder, requestId, items, storageSummary(folder));
+        renderDirectory(folder, requestId, items);
     }
 
     /** Attach the complete directory result in one UI-thread pass. */
-    private void renderDirectory(final File folder, final int requestId,
-                                 final File[] items, final String storageSummary) {
+    private void renderDirectory(final File folder, final int requestId, final File[] items) {
         activity.runOnUiThread(() -> {
             if (requestId != activity.directoryRequestId.get() || activity.isFinishing()) return;
 
@@ -67,7 +64,6 @@ final class DirectoryController {
             activity.directoryAdapter.setEntries(new ArrayList<>());
             activity.directoryStatus.setText("");
             activity.directoryStatus.setVisibility(View.GONE);
-            activity.pendingStorageSummary = null;
 
             final String path = folder.getPath();
             final String shownName = folder.getName().isEmpty() ? path : folder.getName();
@@ -91,7 +87,6 @@ final class DirectoryController {
             for (File item : items) if (item.isDirectory()) entries.add(item);
             for (File item : items) if (item.isFile()) entries.add(item);
             activity.activeRenderRequest = requestId;
-            activity.pendingStorageSummary = storageSummary;
             activity.directoryAdapter.setEntries(entries);
             activity.directoryAdapter.setFilter(
                     ((TextView) activity.findViewById(R.id.filter)).getText().toString());
@@ -99,36 +94,7 @@ final class DirectoryController {
             ArrayList<File> folders = new ArrayList<>();
             for (File item : entries) if (item.isDirectory()) folders.add(item);
             loadFolderCounts(folders, requestId);
-            appendStorageSummary();
         });
-    }
-
-    private void appendStorageSummary() {
-        if (activity.pendingStorageSummary != null && !activity.pendingStorageSummary.isEmpty()) {
-            String current = activity.directoryStatus.getText().toString();
-            activity.directoryStatus.setText(current.isEmpty()
-                    ? activity.pendingStorageSummary
-                    : current + "\\n" + activity.pendingStorageSummary);
-            activity.directoryStatus.setVisibility(View.VISIBLE);
-            activity.pendingStorageSummary = null;
-        }
-    }
-
-    private String storageSummary(final File folder) {
-        if (Build.VERSION.SDK_INT < 9) return null;
-        try {
-            final StatFs stat = new StatFs(folder.getPath());
-            final long available = Build.VERSION.SDK_INT >= 18
-                    ? stat.getBlockSizeLong() * stat.getAvailableBlocksLong()
-                    : (long) stat.getBlockSize() * stat.getAvailableBlocks();
-            String info = "Available size: " + FileOperation.getReadableMemorySize(available);
-            if (Build.VERSION.SDK_INT >= 18) {
-                info += "\\nCapacity size: " + FileOperation.getReadableMemorySize(stat.getTotalBytes());
-            }
-            return info;
-        } catch (Exception ignored) {
-            return null;
-        }
     }
 
     private void addIdDialog(final String dialog, final int textSize, final int id) {

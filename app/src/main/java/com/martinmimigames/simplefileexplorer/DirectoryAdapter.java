@@ -49,8 +49,9 @@ public final class DirectoryAdapter extends BaseAdapter {
         File file=getFile(position);
         ItemView row=convertView instanceof ItemView ? (ItemView)convertView : new ItemView(context,click,longClick);
         Integer count=file.isDirectory()?childCounts.get(file.getPath()):null;
-        row.bind(file,icons.iconFor(file,count),bookmarks.contains(file.getPath()),count);
-        row.setBackgroundColor(selected.contains(file.getPath())?0xFF00A4C9:Color.TRANSPARENT);
+        boolean isSelected = selected.contains(file.getPath());
+        row.bind(file,icons.iconFor(file,count),bookmarks.contains(file.getPath()),count,isSelected);
+        row.setBackgroundColor(isSelected?0xFF00A4C9:Color.TRANSPARENT);
         return row;
     }
 }
