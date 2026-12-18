@@ -27,12 +27,12 @@ final class DirectoryController {
             File[] listed = folder.listFiles(file ->
                     activity.allowHiddenFileDisplay || !file.isHidden());
             if (listed == null) {
-                renderDirectory(folder, requestId, null, null);
+                renderDirectory(folder, requestId, null);
                 return;
             }
             items = listed;
         } catch (SecurityException e) {
-            renderDirectory(folder, requestId, null, null);
+            renderDirectory(folder, requestId, null);
             return;
         }
 
