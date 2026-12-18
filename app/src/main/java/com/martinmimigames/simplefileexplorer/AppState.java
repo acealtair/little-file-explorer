@@ -14,8 +14,8 @@ import mg.utils.helper.MainThread;
 final class AppState {
     private final MainActivity activity;
 
-    private String sorterName;
-    private boolean sorterAscending;
+    String sorterName;
+    boolean sorterAscending;
 
     String filePath;
     File parent;
