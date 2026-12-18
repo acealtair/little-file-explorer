@@ -19,7 +19,7 @@ import java.util.Comparator;
  * systems fall back to walking the storage and using the last modified time.
  */
 final class RecentsScanner {
-    private static final int MAX_RESULTS = 1000;
+    static final int MAX_RESULTS = 1000;
     private static final int MAX_VISITED = 200000;
     private static final int MAX_DEPTH = 12;
 
