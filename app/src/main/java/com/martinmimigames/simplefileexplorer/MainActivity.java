@@ -58,14 +58,14 @@ public class MainActivity extends Activity {
     final FileOpener fopen;
     final AppState currentState;
 
-    private boolean allowHiddenFileDisplay;
+    boolean allowHiddenFileDisplay;
     int hasOperations;
     private ListView mainListView;
-    private TextView directoryStatus;
-    private TextView operationStatus;
+    TextView directoryStatus;
+    TextView operationStatus;
     DirectoryAdapter directoryAdapter;
-    private int activeRenderRequest;
-    private String pendingStorageSummary;
+    int activeRenderRequest;
+    String pendingStorageSummary;
     private int width;
     private boolean isCutElseCopy;
     private PermissionManager permissionManager;
@@ -75,7 +75,8 @@ public class MainActivity extends Activity {
     private final SelectionManager selectionManager;
     private final HomePageController homePage;
     private ConcurrentManager concurrentManager;
-    private final AtomicInteger directoryRequestId = new AtomicInteger();
+    final AtomicInteger directoryRequestId = new AtomicInteger();
+    final DirectoryController directoryController;
 
     public MainActivity() {
         concurrentManager = new ConcurrentManager();
@@ -91,6 +92,7 @@ public class MainActivity extends Activity {
         dialogs = new DialogManager(this);
         selectionManager = new SelectionManager(this);
         homePage = new HomePageController(this);
+        directoryController = new DirectoryController(this);
 
         hasOperations = 0;
     }
@@ -244,114 +246,7 @@ public class MainActivity extends Activity {
      * replacing a newer directory after the user navigates quickly.
      */
     private void updateDirectoryView(final File folder, final int requestId) {
-        final String folderPath = folder.getPath();
-        final String shownName = folder.getName().isEmpty() ? folderPath : folder.getName();
-
-        if (!folderAccessible(folder)) {
-            renderDirectory(folder, requestId, null, null);
-            return;
-        }
-
-        final File[] items;
-        try {
-            File[] listed = folder.listFiles(file -> allowHiddenFileDisplay || !file.isHidden());
-            if (listed == null) {
-                renderDirectory(folder, requestId, null, null);
-                return;
-            }
-            items = listed;
-        } catch (SecurityException e) {
-            renderDirectory(folder, requestId, null, null);
-            return;
-        }
-
-        final Comparator<File> sorter = switch (currentState.sorterName) {
-            case AppState.Sorters.DESCENDING_MODIFIED_TIME_SORTER_TAG -> AppState.Sorters.DESCENDING_MODIFIED_TIME;
-            case AppState.Sorters.DESCENDING_FILE_SIZE_TAG -> AppState.Sorters.DESCENDING_FILE_SIZE;
-            default -> AppState.Sorters.DESCENDING_CHARACTER;
-        };
-        if (currentState.sorterAscending) {
-            Arrays.sort(items, (f1, f2) -> sorter.compare(f2, f1));
-        } else {
-            Arrays.sort(items, sorter);
-        }
-
-        if (Thread.currentThread().isInterrupted() || requestId != directoryRequestId.get()) return;
-        renderDirectory(folder, requestId, items, storageSummary(folder));
-    }
-
-    /** Builds the visible rows in one UI-thread pass rather than queueing one
-     * main-thread task per filesystem entry. */
-    private void renderDirectory(final File folder, final int requestId,
-                                 final File[] items, final String storageSummary) {
-        runOnUiThread(() -> {
-            if (requestId != directoryRequestId.get() || isFinishing()) return;
-
-            findViewById(R.id.home_scroll).setVisibility(View.GONE);
-            findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
-            findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
-            findViewById(R.id.search_button).setVisibility(View.VISIBLE);
-            directoryAdapter.setEntries(new ArrayList<>());
-            directoryStatus.setText("");
-            directoryStatus.setVisibility(View.GONE);
-            pendingStorageSummary = null;
-
-            final String path = folder.getPath();
-            final String shownName = folder.getName().isEmpty() ? path : folder.getName();
-            ((TextView) findViewById(R.id.title)).setText(shownName);
-            buildPathBar(path);
-
-            addIdDialog("cutting/copying/deleting files...", 16, ONGOING_OPERATION_ID);
-            if (hasOperations == 0) setViewVisibility(ONGOING_OPERATION_ID, View.GONE);
-
-            if (items == null) {
-                if (path.contains("Android/data") || path.contains("Android/obb")) {
-                    addDialog("For Android 11 or higher, Android/data and Android/obb may be inaccessible.\n", 16);
-                } else {
-                    addDialog("Access Denied", 16);
-                }
-                return;
-            }
-
-            ArrayList<File> entries = new ArrayList<>();
-            for (File item : items) if (item.isDirectory()) entries.add(item);
-            for (File item : items) if (item.isFile()) entries.add(item);
-            activeRenderRequest = requestId;
-            pendingStorageSummary = storageSummary;
-            directoryAdapter.setEntries(entries);
-            directoryAdapter.setFilter(((TextView) findViewById(R.id.filter)).getText().toString());
-            if (entries.isEmpty()) addDialog("Empty folder!", 16);
-            ArrayList<File> folders = new ArrayList<>();
-            for (File item : entries) if (item.isDirectory()) folders.add(item);
-            loadFolderCounts(folders, requestId);
-            appendStorageSummary();
-        });
-    }
-
-    private void appendStorageSummary() {
-        if (pendingStorageSummary != null && !pendingStorageSummary.isEmpty()) {
-            String current = directoryStatus.getText().toString();
-            directoryStatus.setText(current.isEmpty() ? pendingStorageSummary : current + "\n" + pendingStorageSummary);
-            directoryStatus.setVisibility(View.VISIBLE);
-            pendingStorageSummary = null;
-        }
-    }
-
-    private String storageSummary(final File folder) {
-        if (Build.VERSION.SDK_INT < 9) return null;
-        try {
-            final StatFs stat = new StatFs(folder.getPath());
-            final long available = Build.VERSION.SDK_INT >= 18
-                    ? stat.getBlockSizeLong() * stat.getAvailableBlocksLong()
-                    : (long) stat.getBlockSize() * stat.getAvailableBlocks();
-            String info = "Available size: " + FileOperation.getReadableMemorySize(available);
-            if (Build.VERSION.SDK_INT >= 18) {
-                info += "\nCapacity size: " + FileOperation.getReadableMemorySize(stat.getTotalBytes());
-            }
-            return info;
-        } catch (Exception ignored) {
-            return null;
-        }
+        directoryController.updateDirectoryView(folder, requestId);
     }
 
     void listItem(final File folder) {
@@ -407,54 +302,13 @@ public class MainActivity extends Activity {
         executor.execute(() -> updateDirectoryView(folder, requestId));
     }
 
-    private void addIdDialog(final String dialog, final int textSize, final int id) {
-        if (id == ONGOING_OPERATION_ID) {
-            operationStatus.setText(dialog);
-            operationStatus.setTextSize(textSize);
-            operationStatus.setVisibility(View.VISIBLE);
-        } else {
-            addDialog(dialog, textSize);
-        }
-    }
-
-    private void addDialog(final String dialog, final int textSize) {
-        directoryStatus.setText(dialog);
-        directoryStatus.setTextSize(textSize);
-        directoryStatus.setVisibility(View.VISIBLE);
-    }
-
-    //return true if can read
+    // Directory access and filtering are owned by DirectoryController.
     boolean folderAccessible(final File folder) {
-        try {
-            return folder.canRead();
-        } catch (SecurityException e) {
-            return false;
-        }
+        return directoryController.folderAccessible(folder);
     }
 
-    private void loadFolderCounts(final ArrayList<File> folders, final int requestId) {
-        if (folders.isEmpty()) return;
-        executor.execute(() -> {
-            final java.util.HashMap<String, Integer> counts = new java.util.HashMap<>();
-            for (File folder : folders) {
-                if (requestId != directoryRequestId.get() || Thread.currentThread().isInterrupted()) return;
-                try {
-                    File[] children = folder.listFiles();
-                    if (children != null) counts.put(folder.getPath(), children.length);
-                } catch (SecurityException ignored) { }
-            }
-            runOnUiThread(() -> {
-                if (requestId == directoryRequestId.get() && !isFinishing())
-                    directoryAdapter.setChildCounts(counts);
-            });
-        });
-    }
-
-    /**
-     * filter through each item using filter text entered in filter bar
-     */
     private void filter() {
-        directoryAdapter.setFilter(((TextView) findViewById(R.id.filter)).getText().toString());
+        directoryController.filter();
     }
 
     // ------------------------------------------------------------ bookmarks
@@ -882,7 +736,7 @@ public class MainActivity extends Activity {
         setIcon(R.id.path_edit_button, IconDrawable.RENAME, c);
     }
 
-    private void buildPathBar(String path) {
+    void buildPathBar(String path) {
         final LinearLayout bar = findViewById(R.id.path_segments);
         bar.removeAllViews();
         final View home = makePathPart("Home");
