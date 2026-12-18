@@ -87,47 +87,27 @@ final class HomePageController {
         addTileRows(content, storageTiles);
         fillRecentsTile(recentsTile);
 
-        // Bookmarks are a separate section, using the exact same three-column tile layout.
-        if (!activity.bookmarks.isEmpty() || SHOW_EMPTY_BOOKMARKS) {
+        // Show the section only when at least one bookmark can be displayed.
+        final ArrayList<HomeTile> bookmarkTiles = new ArrayList<>();
+        for (final String path : new ArrayList<>(activity.bookmarks)) {
+            if (path == null || path.length() == 0) continue;
+            final File file = new File(path);
+            String name = file.getName();
+            if (name.length() == 0) name = path;
+            final String date = file.exists()
+                    ? new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(new Date(file.lastModified()))
+                    : "Missing";
+            bookmarkTiles.add(new HomeTile(name, date, activity.iconProvider.iconFor(file), file, true, true));
+        }
+        if (!bookmarkTiles.isEmpty()) {
             final TextView heading = new TextView(activity);
-            heading.setText("Bookmarks (" + activity.bookmarks.size() + ")");
+            heading.setText("Bookmarks");
             heading.setTextSize(18);
             heading.setTextColor(0xFFFFFFFF);
             heading.setPadding(activity.dp(8), activity.dp(18), activity.dp(8), activity.dp(6));
             content.addView(heading, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-            final ArrayList<HomeTile> bookmarkTiles = new ArrayList<>();
-            String problem = null;
-            for (final String path : new ArrayList<>(activity.bookmarks)) {
-                if (path == null || path.length() == 0) continue;
-                try {
-                    final File file = new File(path);
-                    String name = file.getName();
-                    if (name.length() == 0) name = path;
-                    final String date = file.exists()
-                            ? new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(new Date(file.lastModified()))
-                            : "Missing";
-                    bookmarkTiles.add(new HomeTile(name, date, activity.iconProvider.iconFor(file), file, true, true));
-                } catch (Throwable error) {
-                    problem = String.valueOf(error);
-                }
-            }
-            try {
-                addTileRows(content, bookmarkTiles);
-            } catch (Throwable error) {
-                problem = String.valueOf(error);
-            }
-            if (problem != null || bookmarkTiles.isEmpty()) {
-                // never leave a heading with nothing under it: say what went wrong
-                final TextView note = new TextView(activity);
-                note.setText("Bookmarks could not be shown: "
-                        + (problem != null ? problem : activity.bookmarks.size() + " saved, none readable"));
-                note.setTextSize(12);
-                note.setTextColor(0xFFFF8A80);
-                note.setPadding(activity.dp(8), activity.dp(4), activity.dp(8), activity.dp(4));
-                content.addView(note);
-            }
+            addTileRows(content, bookmarkTiles);
         }
     }
 
@@ -172,9 +152,6 @@ final class HomePageController {
     private static void setIconAlpha(final ImageView view, final int alpha) {
         view.setAlpha(alpha);
     }
-
-    /** temporary: keep the Bookmarks heading (with its count) even with none saved, while bookmarks are debugged */
-    private static final boolean SHOW_EMPTY_BOOKMARKS = true;
 
     private View makeTile(final HomeTile tile) {
         final LinearLayout view = new LinearLayout(activity);

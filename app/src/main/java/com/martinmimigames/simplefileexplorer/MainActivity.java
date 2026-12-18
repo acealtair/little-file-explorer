@@ -914,9 +914,12 @@ public class MainActivity extends Activity {
     private void setupSingleSelectMenu() {
         findViewById(R.id.single_select_rename).setOnClickListener(v -> {
             final EditText box = dialogs.renameDialog.findViewById(R.id.new_name);
-            // one dialog for one file or many; it always starts empty
             dialogs.renameDialog.setTitle("Rename");
-            box.setHint("example.txt -> example_1.txt, example_2.txt ...");
+            if (currentSelectedFiles.size() == 1) {
+                box.setHint(currentSelectedFiles.get(0).getName());
+            } else {
+                box.setHint("example.txt -> example_1.txt, example_2.txt ...");
+            }
             box.setText("");
             dialogs.renameDialog.findViewById(R.id.rename_error).setVisibility(View.GONE);
             dialogs.renameDialog.show();
