@@ -159,6 +159,7 @@ public class MainActivity extends Activity {
                         (count != null && count == 0 ? R.drawable.folder_empty : R.drawable.folder_full) : iconFor(file), 40).getDrawable());
         directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
         mainListView.setAdapter(directoryAdapter);
+        ((com.martinmimigames.simplefileexplorer.view.PersistentScrollbar) findViewById(R.id.list_scrollbar)).attachTo(mainListView);
         mainListView.setDivider(null);
         mainListView.setCacheColorHint(Color.TRANSPARENT);
         mainListView.setItemsCanFocus(false);
