@@ -514,12 +514,19 @@ public class MainActivity extends Activity {
                 return R.drawable.apk;
             case "pdf":
                 return R.drawable.pdf;
-            case "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "jar", "lz", "zst":
+            case "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "jar", "lz", "zst", "cab", "iso", "dmg":
                 return R.drawable.archive;
-            case "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "ppt", "pptx", "odp", "csv":
+            case "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "ppt", "pptx", "odp",
+                    "csv", "html", "htm", "epub", "mobi", "azw", "azw3":
                 return R.drawable.document;
-            case "txt", "log", "md", "json", "xml", "ini", "cfg", "conf", "properties", "yml", "yaml", "toml",
-                    "java", "kt", "c", "h", "cpp", "hpp", "py", "js", "ts", "html", "htm", "css", "sh", "bat", "gradle", "lua":
+            case "oga", "ogg", "opus", "mp3", "m4a", "aac", "flac", "wav", "wma", "aiff", "aif", "mid", "midi":
+                return R.drawable.audio;
+            case "txt", "log", "md", "markdown", "json", "jsonl", "xml", "ini", "cfg", "conf",
+                    "properties", "yml", "yaml", "toml", "sql", "csvs",
+                    "java", "kt", "kts", "c", "h", "cc", "cpp", "hh", "hpp", "rs", "go",
+                    "py", "pyw", "js", "jsx", "ts", "tsx", "css", "scss", "less",
+                    "sh", "bash", "zsh", "bat", "cmd", "ps1", "gradle", "lua", "rb", "php",
+                    "swift", "dart", "make", "mk", "cmake", "diff", "patch":
                 return R.drawable.text;
             default:
                 break;

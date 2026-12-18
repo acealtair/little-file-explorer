@@ -9,10 +9,7 @@ import android.view.View;
 import android.widget.AbsListView;
 import android.widget.ListView;
 
-/**
- * A small, always-visible scrollbar independent of Android's themed fast-scroll UI.
- * Uses only View, Canvas, MotionEvent and ListView APIs available since Android 1.0.
- */
+/** A simple persistent scrollbar with a draggable thumb. */
 public final class PersistentScrollbar extends View
         implements AbsListView.OnScrollListener {
 
@@ -20,8 +17,11 @@ public final class PersistentScrollbar extends View
     private ListView list;
     private int thumbTop;
     private int thumbHeight;
-    private int thumbWidth;
+    private int normalWidth;
+    private int pickedWidth;
     private int minimumThumbHeight;
+    private int pickedInset;
+    private int grabOffset;
     private boolean dragging;
 
     public PersistentScrollbar(Context context) {
@@ -41,8 +41,10 @@ public final class PersistentScrollbar extends View
 
     private void initialize(Context context) {
         float density = context.getResources().getDisplayMetrics().density;
-        thumbWidth = Math.max(2, (int) (3.0f * density + 0.5f));
-        minimumThumbHeight = Math.max(16, (int) (32.0f * density + 0.5f));
+        normalWidth = Math.max(2, (int) (3.0f * density + 0.5f));
+        pickedWidth = Math.max(normalWidth + 2, (int) (5.0f * density + 0.5f));
+        minimumThumbHeight = Math.max(16, (int) (28.0f * density + 0.5f));
+        pickedInset = Math.max(2, (int) (4.0f * density + 0.5f));
         paint.setColor(0xFF888888);
         paint.setStyle(Paint.Style.FILL);
         setClickable(true);
@@ -67,44 +69,57 @@ public final class PersistentScrollbar extends View
         int count = list.getCount();
         int visible = list.getChildCount();
         int height = getHeight();
-
-        if (count <= visible || visible == 0 || height <= 0) {
+        if (count <= visible || visible <= 0 || height <= 0) {
             thumbHeight = 0;
             invalidate();
             return;
         }
 
-        thumbHeight = Math.max(minimumThumbHeight,
-                (int) ((long) height * visible / count));
+        // Thumb length is based only on the visible fraction of the list.
+        thumbHeight = (int) ((long) height * visible / count);
+        if (thumbHeight < minimumThumbHeight) thumbHeight = minimumThumbHeight;
         if (thumbHeight > height) thumbHeight = height;
 
-        int maxTop = height - thumbHeight;
-        int maxPosition = count - visible;
+        int travel = height - thumbHeight;
+        int lastFirstPosition = count - visible;
         int first = list.getFirstVisiblePosition();
-        thumbTop = maxPosition <= 0 ? 0
-                : (int) ((long) maxTop * first / maxPosition);
+        int top = lastFirstPosition <= 0 ? 0
+                : (int) ((long) travel * first / lastFirstPosition);
 
+        // Account for the partially visible first row.
         View firstChild = list.getChildAt(0);
-        if (firstChild != null && maxPosition > 0) {
+        if (firstChild != null && lastFirstFirstPosition(lastFirstPosition)) {
             int rowHeight = firstChild.getHeight();
             if (rowHeight > 0) {
-                int offset = -firstChild.getTop();
-                thumbTop += (int) ((long) maxTop * offset
-                        / ((long) maxPosition * rowHeight));
+                top += (int) ((long) travel * (-firstChild.getTop())
+                        / ((long) lastFirstPosition * rowHeight));
             }
         }
 
-        if (thumbTop < 0) thumbTop = 0;
-        if (thumbTop > maxTop) thumbTop = maxTop;
+        thumbTop = clamp(top, 0, travel);
         invalidate();
+    }
+
+    private boolean lastFirstFirstPosition(int lastFirstPosition) {
+        return lastFirstPosition > 0;
+    }
+
+    private int clamp(int value, int min, int max) {
+        return value < min ? min : (value > max ? max : value);
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (thumbHeight <= 0) return;
-        int left = getWidth() - thumbWidth;
-        canvas.drawRect(left, thumbTop, getWidth(), thumbTop + thumbHeight, paint);
+
+        int width = dragging ? pickedWidth : normalWidth;
+        int drawHeight = dragging
+                ? Math.max(1, thumbHeight - pickedInset * 2)
+                : thumbHeight;
+        int drawTop = thumbTop + (thumbHeight - drawHeight) / 2;
+        canvas.drawRect(getWidth() - width, drawTop, getWidth(),
+                drawTop + drawHeight, paint);
     }
 
     @Override
@@ -116,12 +131,12 @@ public final class PersistentScrollbar extends View
     @Override
     public void onScroll(AbsListView view, int firstVisibleItem,
                          int visibleItemCount, int totalItemCount) {
-        updateThumb();
+        if (!dragging) updateThumb();
     }
 
     @Override
     public void onScrollStateChanged(AbsListView view, int scrollState) {
-        updateThumb();
+        if (!dragging) updateThumb();
     }
 
     @Override
@@ -130,35 +145,38 @@ public final class PersistentScrollbar extends View
 
         int action = event.getAction();
         if (action == MotionEvent.ACTION_DOWN) {
+            int y = (int) event.getY();
+            grabOffset = (y >= thumbTop && y <= thumbTop + thumbHeight)
+                    ? y - thumbTop : thumbHeight / 2;
             dragging = true;
-            moveTo(event.getY());
+            moveTo(y);
+            invalidate();
             return true;
         }
         if (action == MotionEvent.ACTION_MOVE && dragging) {
-            moveTo(event.getY());
+            moveTo((int) event.getY());
             return true;
         }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             dragging = false;
+            updateThumb();
+            invalidate();
             return true;
         }
         return dragging;
     }
 
-    private void moveTo(float y) {
-        int track = getHeight() - thumbHeight;
-        if (track <= 0 || list == null) return;
+    private void moveTo(int touchY) {
+        int travel = getHeight() - thumbHeight;
+        if (travel <= 0 || list == null) return;
 
-        int top = (int) y - thumbHeight / 2;
-        if (top < 0) top = 0;
-        if (top > track) top = track;
-
+        int top = clamp(touchY - grabOffset, 0, travel);
         int count = list.getCount();
         int visible = list.getChildCount();
-        int maxPosition = count - visible;
-        int position = (int) ((long) maxPosition * top / track);
-        list.setSelection(position);
+        int lastFirstPosition = count - visible;
+        int position = (int) ((long) lastFirstPosition * top / travel);
         thumbTop = top;
+        list.setSelection(position);
         invalidate();
     }
 }
