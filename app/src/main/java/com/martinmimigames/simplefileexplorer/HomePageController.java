@@ -73,14 +73,29 @@ final class HomePageController {
         for (int i = 2; i < storages.length; i++)
             if (activity.folderAccessible(storages[i]))
                 storageTiles.add(new HomeTile(storages[i].getName(), storageInfo(storages[i]), R.drawable.folder_full, storages[i]));
-        // Put bookmarks in the same three-column tile grid as the permanent shortcuts.
-        for (final String path : activity.bookmarks) {
-            final File file = new File(path);
-            if (file.exists()) {
-                storageTiles.add(new HomeTile(file.getName(), "", activity.iconProvider.iconFor(file), file, true, true));
-            }
-        }
+        // Permanent shortcuts keep their own first grid.
         addTileRows(content, storageTiles);
+
+        // Bookmarks are a separate section, using the exact same three-column tile layout.
+        if (!activity.bookmarks.isEmpty()) {
+            final TextView heading = new TextView(activity);
+            heading.setText("Bookmarks");
+            heading.setTextSize(18);
+            heading.setTextColor(0xFFFFFFFF);
+            heading.setPadding(activity.dp(8), activity.dp(18), activity.dp(8), activity.dp(6));
+            content.addView(heading, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+            final ArrayList<HomeTile> bookmarkTiles = new ArrayList<>();
+            for (final String path : activity.bookmarks) {
+                if (path == null || path.length() == 0) continue;
+                final File file = new File(path);
+                String name = file.getName();
+                if (name.length() == 0) name = path;
+                bookmarkTiles.add(new HomeTile(name, "", activity.iconProvider.iconFor(file), file, true, true));
+            }
+            addTileRows(content, bookmarkTiles);
+        }
     }
 
     /** lays tiles out three to a row; unused slots stay empty so tiles keep the same width */
