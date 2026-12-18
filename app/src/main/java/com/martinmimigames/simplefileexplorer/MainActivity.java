@@ -60,14 +60,11 @@ public class MainActivity extends Activity {
 
     private boolean allowHiddenFileDisplay;
     private int hasOperations;
-    private LinearLayout mainListView;
-    private ScrollView directoryScrollView;
-    private ArrayList<File> pendingDirectoryItems = new ArrayList<>();
-    private int nextDirectoryItem;
+    private ListView mainListView;
+    private TextView directoryStatus;
+    private DirectoryAdapter directoryAdapter;
     private int activeRenderRequest;
     private String pendingStorageSummary;
-    private boolean batchAppendScheduled;
-    private static final int DIRECTORY_BATCH_SIZE = 100;
     private int width;
     private boolean isCutElseCopy;
     private PermissionManager permissionManager;
@@ -153,16 +150,18 @@ public class MainActivity extends Activity {
         }
 
         mainListView = findViewById(R.id.list);
-        directoryScrollView = findViewById(R.id.list_scroll);
+        directoryStatus = findViewById(R.id.directory_status);
+        directoryAdapter = new DirectoryAdapter(this, shortTabOnButton, longPressOnButton,
+                (file, count) -> pixelImage(file.isDirectory() ?
+                        (count != null && count == 0 ? R.drawable.folder_empty : R.drawable.folder_full) : iconFor(file), 40).getDrawable());
+        directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
+        mainListView.setAdapter(directoryAdapter);
+        mainListView.setDivider(null);
+        mainListView.setCacheColorHint(Color.TRANSPARENT);
+        mainListView.setItemsCanFocus(false);
 
         width = Resources.getSystem().getDisplayMetrics().widthPixels;
         setupUI();
-        directoryScrollView.getViewTreeObserver().addOnScrollChangedListener(() -> {
-            if (directoryScrollView.getChildCount() == 0 || batchAppendScheduled) return;
-            View content = directoryScrollView.getChildAt(0);
-            int remaining = content.getHeight() - (directoryScrollView.getScrollY() + directoryScrollView.getHeight());
-            if (remaining <= dp(180)) scheduleNextDirectoryBatch();
-        });
 
         // default app state is idle state
         currentState.changeTo(AppState.Mode.IDLE);
@@ -289,9 +288,8 @@ public class MainActivity extends Activity {
             findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
             findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
             findViewById(R.id.search_button).setVisibility(View.VISIBLE);
-            mainListView.removeAllViews();
-            pendingDirectoryItems.clear();
-            nextDirectoryItem = 0;
+            directoryAdapter.setEntries(new ArrayList<>());
+            directoryStatus.setText("");
             pendingStorageSummary = null;
 
             final String path = folder.getPath();
@@ -311,68 +309,25 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            pendingDirectoryItems.clear();
-            // Keep directories before files, matching the previous listing order.
-            for (File item : items) if (item.isDirectory()) pendingDirectoryItems.add(item);
-            for (File item : items) if (item.isFile()) pendingDirectoryItems.add(item);
-            nextDirectoryItem = 0;
+            ArrayList<File> entries = new ArrayList<>();
+            for (File item : items) if (item.isDirectory()) entries.add(item);
+            for (File item : items) if (item.isFile()) entries.add(item);
             activeRenderRequest = requestId;
             pendingStorageSummary = storageSummary;
-            batchAppendScheduled = false;
-
-            if (pendingDirectoryItems.isEmpty()) {
-                addDialog("Empty folder!", 16);
-                appendStorageSummary();
-            } else {
-                appendNextDirectoryBatch();
-            }
-        });
-    }
-
-    /**
-     * Append a limited number of rows per UI frame. This keeps large directories
-     * responsive while the user starts browsing; more rows are added near the
-     * end of the current scroll content.
-     */
-    private void scheduleNextDirectoryBatch() {
-        if (batchAppendScheduled || nextDirectoryItem >= pendingDirectoryItems.size()) return;
-        batchAppendScheduled = true;
-        directoryScrollView.post(() -> {
-            batchAppendScheduled = false;
-            if (activeRenderRequest != directoryRequestId.get() || isFinishing()) return;
-            appendNextDirectoryBatch();
-        });
-    }
-
-    private void appendNextDirectoryBatch() {
-        if (activeRenderRequest != directoryRequestId.get() || isFinishing()) return;
-        int end = Math.min(nextDirectoryItem + DIRECTORY_BATCH_SIZE, pendingDirectoryItems.size());
-        ArrayList<ItemView> folderRows = new ArrayList<>();
-        while (nextDirectoryItem < end) {
-            File item = pendingDirectoryItems.get(nextDirectoryItem++);
-            if (item.isDirectory()) folderRows.add(addDirectory(item));
-            else if (item.isFile()) addItem(getImageView(iconFor(item)), item);
-        }
-        loadFolderCounts(folderRows, activeRenderRequest);
-        filter();
-        if (nextDirectoryItem >= pendingDirectoryItems.size()) {
+            directoryAdapter.setEntries(entries);
+            directoryAdapter.setFilter(((TextView) findViewById(R.id.filter)).getText().toString());
+            if (entries.isEmpty()) addDialog("Empty folder!", 16);
+            ArrayList<File> folders = new ArrayList<>();
+            for (File item : entries) if (item.isDirectory()) folders.add(item);
+            loadFolderCounts(folders, requestId);
             appendStorageSummary();
-        } else {
-            // If the first batch does not fill the viewport, keep filling it
-            // without requiring the user to perform an impossible scroll.
-            // Continue loading while idle too. The short pause lets Android
-            // draw and process input between batches instead of monopolizing
-            // the UI thread until the whole directory has been attached.
-            directoryScrollView.postDelayed(() -> {
-                if (activeRenderRequest != directoryRequestId.get() || batchAppendScheduled) return;
-                scheduleNextDirectoryBatch();
-            }, 80);
-        }
+        });
     }
 
     private void appendStorageSummary() {
         if (pendingStorageSummary != null && !pendingStorageSummary.isEmpty()) {
-            addDialog(pendingStorageSummary + "\n", 16);
+            String current = directoryStatus.getText().toString();
+            directoryStatus.setText(current.isEmpty() ? pendingStorageSummary : current + "\n" + pendingStorageSummary);
             pendingStorageSummary = null;
         }
     }
@@ -436,7 +391,8 @@ public class MainActivity extends Activity {
             findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
             findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
             findViewById(R.id.search_button).setVisibility(View.VISIBLE);
-            mainListView.removeAllViews();
+            directoryAdapter.setEntries(new ArrayList<>());
+            directoryStatus.setText("");
             final String shownName = folder.getName().isEmpty() ? folder.getPath() : folder.getName();
             ((TextView) findViewById(R.id.title)).setText(shownName);
             buildPathBar(folder.getPath());
@@ -446,12 +402,10 @@ public class MainActivity extends Activity {
     }
 
     private void addIdDialog(final String dialog, final int textSize, final int id) {
-        final TextView tv = new TextView(this);
-        tv.setText(dialog);
-        tv.setBackgroundColor(Color.TRANSPARENT);
-        tv.setTextSize(textSize);
-        tv.setId(id);
-        mainListView.addView(tv);
+        directoryStatus.setText(dialog);
+        directoryStatus.setTextSize(textSize);
+        directoryStatus.setId(id);
+        directoryStatus.setVisibility(View.VISIBLE);
     }
 
     private void addDialog(final String dialog, final int textSize) {
@@ -467,36 +421,20 @@ public class MainActivity extends Activity {
         }
     }
 
-    private ItemView addDirectory(final File folder) {
-        return addItem(getImageView(iconFor(folder)), folder);
-    }
-
-    private ItemView addItem(final ImageView imageView, final File file) {
-        return new ItemView(this, mainListView, imageView, file, width, shortTabOnButton, longPressOnButton, bookmarks.contains(file.getPath()));
-    }
-
-    private void loadFolderCounts(final ArrayList<ItemView> rows, final int requestId) {
-        if (rows.isEmpty()) return;
+    private void loadFolderCounts(final ArrayList<File> folders, final int requestId) {
+        if (folders.isEmpty()) return;
         executor.execute(() -> {
-            final ArrayList<ItemView> completedRows = new ArrayList<>();
-            final ArrayList<Integer> counts = new ArrayList<>();
-            for (ItemView row : rows) {
+            final java.util.HashMap<String, Integer> counts = new java.util.HashMap<>();
+            for (File folder : folders) {
                 if (requestId != directoryRequestId.get() || Thread.currentThread().isInterrupted()) return;
                 try {
-                    File[] children = row.file.listFiles();
-                    if (children != null) {
-                        completedRows.add(row);
-                        counts.add(children.length);
-                    }
+                    File[] children = folder.listFiles();
+                    if (children != null) counts.put(folder.getPath(), children.length);
                 } catch (SecurityException ignored) { }
             }
             runOnUiThread(() -> {
-                if (requestId != directoryRequestId.get() || isFinishing()) return;
-                for (int i = 0; i < completedRows.size(); i++) {
-                    int count = counts.get(i);
-                    completedRows.get(i).setFolderCount(count,
-                            pixelImage(count == 0 ? R.drawable.folder_empty : R.drawable.folder_full, 40).getDrawable());
-                }
+                if (requestId == directoryRequestId.get() && !isFinishing())
+                    directoryAdapter.setChildCounts(counts);
             });
         });
     }
@@ -505,10 +443,7 @@ public class MainActivity extends Activity {
      * filter through each item using filter text entered in filter bar
      */
     private void filter() {
-        var filter = ((TextView) findViewById(R.id.filter)).getText().toString().toLowerCase();
-        runOnUiThread(() -> {
-            forEachItem(item -> item.setVisibility(item.file.getName().toLowerCase().contains(filter) ? View.VISIBLE : View.GONE));
-        });
+        directoryAdapter.setFilter(((TextView) findViewById(R.id.filter)).getText().toString());
     }
 
     private ImageView getImageView(int imageId) {
@@ -619,16 +554,16 @@ public class MainActivity extends Activity {
         final var editor = preferences.getSharedPreferences().edit();
         putBookmarks(editor);
         editor.commit();
-        forEachItem(item -> item.setBookmarked(bookmarks.contains(item.file.getPath())));
+        directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
     }
 
     private void selectFiles(File file, View view) {
         if (!currentSelectedFiles.contains(file)) {
             currentSelectedFiles.add(file);
-            view.setBackgroundColor(HIGHLIGHT_COLOR);
+            directoryAdapter.setSelectedPath(file.getPath(), true);
         } else {
             currentSelectedFiles.remove(file);
-            view.setBackgroundColor(Color.TRANSPARENT);
+            directoryAdapter.setSelectedPath(file.getPath(), false);
         }
         if (currentSelectedFiles.isEmpty()) {
             currentState.changeTo(AppState.Mode.IDLE);
@@ -640,9 +575,7 @@ public class MainActivity extends Activity {
     }
 
     private void updateSelectionUi() {
-        int total = 0;
-        for (int i = 0; i < mainListView.getChildCount(); i++)
-            if (mainListView.getChildAt(i) instanceof ItemView) total++;
+        int total = directoryAdapter.getEntryCount();
         ((TextView) findViewById(R.id.select_count)).setText(currentSelectedFiles.size() + "/" + total);
         findViewById(R.id.single_select_rename).setVisibility(currentSelectedFiles.size() == 1 ? View.VISIBLE : View.GONE);
     }
@@ -1153,23 +1086,16 @@ public class MainActivity extends Activity {
         }
         final File first = currentSelectedFiles.get(count - 2);
         final File second = currentSelectedFiles.get(count - 1);
-        int from = -1;
-        int to = -1;
-        for (int i = 0; i < mainListView.getChildCount(); i++) {
-            final View v = mainListView.getChildAt(i);
-            if (v instanceof ItemView item) {
-                if (item.file.equals(first)) from = i;
-                if (item.file.equals(second)) to = i;
-            }
+        int from = -1, to = -1;
+        for (int i = 0; i < directoryAdapter.getCount(); i++) {
+            File item = directoryAdapter.getFile(i);
+            if (item.equals(first)) from = i;
+            if (item.equals(second)) to = i;
         }
         if (from < 0 || to < 0) return;
-        final int low = Math.min(from, to);
-        final int high = Math.max(from, to);
-        for (int i = low + 1; i < high; i++) {
-            final View v = mainListView.getChildAt(i);
-            if (v instanceof ItemView item && item.getVisibility() == View.VISIBLE && !currentSelectedFiles.contains(item.file)) {
-                selectFiles(item.file, item);
-            }
+        for (int i = Math.min(from, to) + 1; i < Math.max(from, to); i++) {
+            File item = directoryAdapter.getFile(i);
+            if (!currentSelectedFiles.contains(item)) selectFiles(item, null);
         }
     }
 
@@ -1258,7 +1184,7 @@ public class MainActivity extends Activity {
             actions.add(this::copyFilePath);
         }
         labels.add("Invert selection");
-        actions.add(() -> forEachItem(item -> selectFiles(item.file, item)));
+        actions.add(() -> forEachFile(file -> selectFiles(file, null)));
 
         final Dialog dialog = new Dialog(this, getCurrentDialogTheme());
         dialog.setTitle("More");
@@ -1476,13 +1402,9 @@ public class MainActivity extends Activity {
         });
         findViewById(R.id.select_cancel).setOnClickListener(v -> currentState.changeTo(AppState.Mode.IDLE));
 
-        findViewById(R.id.select_all)
-                .setOnClickListener(v -> forEachItem(item -> {
-                            if (!currentSelectedFiles.contains(item.file)) {
-                                selectFiles(item.file, item);
-                            }
-                        })
-                );
+        findViewById(R.id.select_all).setOnClickListener(v -> forEachFile(file -> {
+            if (!currentSelectedFiles.contains(file)) selectFiles(file, null);
+        }));
 
         findViewById(R.id.select_range).setOnClickListener(v -> selectBetweenLastTwo());
 
@@ -1689,20 +1611,8 @@ public class MainActivity extends Activity {
      *
      * @param forEachItemFunctionalInterface function to be run against each item in mainListView
      */
-    private void forEachItem(ForEachItemFunctionalInterface forEachItemFunctionalInterface) {
-        View v;
-        for (int i = 0; i < mainListView.getChildCount(); i++) {
-            v = mainListView.getChildAt(i);
-            if (v instanceof ItemView item)
-                forEachItemFunctionalInterface.forEachItem(item);
-        }
-    }
-
-    /**
-     * functional interface for forEachItem
-     */
-    private interface ForEachItemFunctionalInterface {
-        void forEachItem(ItemView item);
+    private void forEachFile(java.util.function.Consumer<File> action) {
+        for (File file : directoryAdapter.getEntries()) action.accept(file);
     }
 
     private class AppState {
@@ -1752,8 +1662,8 @@ public class MainActivity extends Activity {
             setViewVisibility(R.id.paste_operation, View.GONE);
             setViewVisibility(R.id.select_operation, View.GONE);
             setViewVisibility(R.id.select_bar, View.GONE);
-            forEachItem(item -> item.setBackgroundColor(Color.TRANSPARENT));
             currentSelectedFiles.clear();
+            directoryAdapter.clearSelection();
         }
 
         void enterSelect() {
