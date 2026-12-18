@@ -59,6 +59,125 @@ final class MenuController {
         return row;
     }
 
+    void setupTopBar() {
+        activity.findViewById(R.id.sidebar_button).setOnClickListener(v ->
+                activity.setSidebarVisible(!activity.tabController.isSidebarOpen()));
+        activity.findViewById(R.id.sidebar_scrim).setOnClickListener(v -> activity.setSidebarVisible(false));
+        activity.findViewById(R.id.settings_back).setOnClickListener(v -> activity.setSettingsVisible(false));
+        activity.findViewById(R.id.menu_button).setOnClickListener(v -> {
+            if (activity.currentState.filePath == null) {
+                activity.setSettingsVisible(true);
+                return;
+            }
+            showListMenu();
+        });
+
+        activity.findViewById(R.id.search_button).setOnClickListener(v -> {
+            android.widget.EditText filterBox = activity.findViewById(R.id.filter);
+            if (filterBox.getVisibility() == View.VISIBLE) {
+                activity.closeSearch();
+            } else {
+                activity.findViewById(R.id.title).setVisibility(View.GONE);
+                filterBox.setVisibility(View.VISIBLE);
+                activity.fadeIn(filterBox);
+                filterBox.requestFocus();
+                activity.setIcon(R.id.search_button, com.martinmimigames.simplefileexplorer.view.IconDrawable.CLOSE,
+                        activity.foregroundColor());
+            }
+        });
+
+        activity.findViewById(R.id.path_edit_button).setOnClickListener(v -> {
+            android.widget.EditText input = activity.findViewById(R.id.path_input);
+            if (input.getVisibility() == View.VISIBLE) {
+                input.setVisibility(View.GONE);
+                activity.findViewById(R.id.path_scroll).setVisibility(View.VISIBLE);
+            } else {
+                input.setText(activity.currentState.filePath == null ? "" : activity.currentState.filePath);
+                activity.findViewById(R.id.path_scroll).setVisibility(View.GONE);
+                input.setVisibility(View.VISIBLE);
+                input.requestFocus();
+            }
+        });
+
+        ((android.widget.EditText) activity.findViewById(R.id.path_input)).setOnEditorActionListener((tv, actionId, event) -> {
+            File target = new File(tv.getText().toString().trim());
+            if (target.isDirectory() && activity.folderAccessible(target)) {
+                tv.setVisibility(View.GONE);
+                activity.findViewById(R.id.path_scroll).setVisibility(View.VISIBLE);
+                activity.listItem(target);
+            } else {
+                mg.utils.notify.ToastHelper.showShort(activity, "Not a folder");
+            }
+            return true;
+        });
+
+        ((android.widget.EditText) activity.findViewById(R.id.filter)).addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(android.text.Editable s) { activity.filter(); }
+        });
+    }
+
+    void setupThemeMenu() {
+        ((TextView) activity.findViewById(R.id.menu_toggle_theme)).setText("Theme: " + switch (activity.currentState.theme) {
+            case AppState.Theme.LIGHT_THEME -> "Light";
+            case AppState.Theme.SYSTEM_THEME -> "System";
+            default -> "Dark";
+        });
+        activity.findViewById(R.id.menu_toggle_theme).setOnClickListener(v -> {
+            activity.currentState.theme = switch (activity.currentState.theme) {
+                case AppState.Theme.LIGHT_THEME -> AppState.Theme.DARK_THEME;
+                case AppState.Theme.DARK_THEME -> (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.FROYO)
+                        ? AppState.Theme.SYSTEM_THEME : AppState.Theme.LIGHT_THEME;
+                default -> AppState.Theme.LIGHT_THEME;
+            };
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.HONEYCOMB) {
+                activity.setTheme(activity.currentState.theme == AppState.Theme.LIGHT_THEME
+                        ? R.style.app_theme_light : R.style.app_theme_default);
+                activity.recreate();
+            } else {
+                mg.utils.notify.ToastHelper.showShort(activity, "relaunch app to apply");
+            }
+        });
+    }
+
+    void setupSelectionMenus() {
+        activity.findViewById(R.id.single_select_rename).setOnClickListener(v -> {
+            android.widget.EditText box = activity.dialogs.renameDialog.findViewById(R.id.new_name);
+            activity.dialogs.renameDialog.setTitle("Rename");
+            if (activity.currentSelectedFiles.size() == 1)
+                box.setHint(activity.currentSelectedFiles.get(0).getName());
+            else
+                box.setHint("example.txt -> example_1.txt, example_2.txt ...");
+            box.setText("");
+            activity.dialogs.renameDialog.findViewById(R.id.rename_error).setVisibility(View.GONE);
+            activity.dialogs.renameDialog.show();
+        });
+
+        activity.findViewById(R.id.select_cut).setOnClickListener(v -> {
+            activity.pasteController.setCut(true);
+            activity.currentState.changeTo(AppState.Mode.PASTE);
+        });
+        activity.findViewById(R.id.select_copy).setOnClickListener(v -> {
+            activity.pasteController.setCut(false);
+            activity.currentState.changeTo(AppState.Mode.PASTE);
+        });
+        activity.findViewById(R.id.select_delete).setOnClickListener(v -> {
+            StringBuilder list = new StringBuilder("Proceed with delete?\n");
+            for (int i = 0; i < activity.currentSelectedFiles.size(); i++) {
+                list.append(activity.currentSelectedFiles.get(i).getName());
+                if (i < activity.currentSelectedFiles.size() - 1) list.append(",\n");
+            }
+            activity.dialogs.deleteConfirmationDialogContainer.deleteList.setText(list.toString());
+            activity.dialogs.deleteConfirmationDialog.show();
+        });
+        activity.findViewById(R.id.select_cancel).setOnClickListener(v ->
+                activity.currentState.changeTo(AppState.Mode.IDLE));
+        activity.findViewById(R.id.select_all).setOnClickListener(v -> activity.selectionManager.selectAllFiles());
+        activity.findViewById(R.id.select_range).setOnClickListener(v -> activity.selectionManager.selectBetweenLastTwo());
+        activity.findViewById(R.id.op_more).setOnClickListener(v -> showMoreDialog());
+    }
+
     void showListMenu() {
         Dialog dialog = new Dialog(activity, activity.getCurrentDialogTheme());
         dialog.setTitle("Menu");
