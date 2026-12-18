@@ -181,6 +181,17 @@
     a:orientation="vertical">
 
     <TextView
+      a:id="@+id/operation_status"
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:paddingLeft="12dp"
+      a:paddingRight="12dp"
+      a:paddingTop="6dp"
+      a:paddingBottom="6dp"
+      a:textSize="14sp"
+      a:visibility="gone"/>
+
+    <TextView
       a:id="@+id/directory_status"
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
@@ -196,7 +207,6 @@
       a:layout_width="match_parent"
       a:layout_height="0dp"
       a:layout_weight="1"
-      a:clipToPadding="false"
       a:divider="@null"
       a:paddingBottom="70dp"
       a:paddingLeft="6dp"
