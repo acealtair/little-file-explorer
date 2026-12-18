@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
     final DialogManager dialogs;
     final SelectionManager selectionManager;
     private final HomePageController homePage;
-    private final TabController tabController;
+    final TabController tabController;
     private ConcurrentManager concurrentManager;
     final AtomicInteger directoryRequestId = new AtomicInteger();
     final DirectoryController directoryController;
@@ -117,10 +117,9 @@ public class MainActivity extends Activity {
 
     private void setupUI() {
         setupIcons();
-        setupTopBar();
-        setupMenu();
-        setupSelectMenu();
-        setupSingleSelectMenu();
+        menuController.setupTopBar();
+        menuController.setupThemeMenu();
+        menuController.setupSelectionMenus();
         setupPasteMenu();
         dialogs.setup();
     }
@@ -273,7 +272,7 @@ public class MainActivity extends Activity {
         return directoryController.folderAccessible(folder);
     }
 
-    private void filter() {
+    void filter() {
         directoryController.filter();
     }
 
@@ -336,11 +335,11 @@ public class MainActivity extends Activity {
         tabController.putTabs(editor);
     }
 
-    private void setSettingsVisible(final boolean visible) {
+    void setSettingsVisible(final boolean visible) {
         tabController.setSettingsVisible(visible);
     }
 
-    private void setSidebarVisible(final boolean visible) {
+    void setSidebarVisible(final boolean visible) {
         tabController.setSidebarVisible(visible);
     }
 
@@ -375,7 +374,7 @@ public class MainActivity extends Activity {
         return 0xFFEDEDED;
     }
 
-    private void setIcon(int id, int type, int color) {
+    void setIcon(int id, int type, int color) {
         ((ImageView) findViewById(id)).setImageDrawable(new IconDrawable(type, color));
     }
 
@@ -466,147 +465,6 @@ public class MainActivity extends Activity {
 
     void showMoreDialog() {
         menuController.showMoreDialog();
-    }
-
-    private void setupTopBar() {
-        findViewById(R.id.sidebar_button).setOnClickListener(v -> setSidebarVisible(!tabController.isSidebarOpen()));
-        findViewById(R.id.sidebar_scrim).setOnClickListener(v -> setSidebarVisible(false));
-
-        findViewById(R.id.settings_back).setOnClickListener(v -> setSettingsVisible(false));
-        findViewById(R.id.menu_button).setOnClickListener(v -> {
-            // on the home page this button opens settings
-            if (currentState.filePath == null) {
-                setSettingsVisible(true);
-                return;
-            }
-            showListMenu();
-        });
-
-        findViewById(R.id.search_button).setOnClickListener(v -> {
-            final EditText filterBox = findViewById(R.id.filter);
-            if (filterBox.getVisibility() == View.VISIBLE) {
-                closeSearch();
-            } else {
-                findViewById(R.id.title).setVisibility(View.GONE);
-                filterBox.setVisibility(View.VISIBLE);
-                fadeIn(filterBox);
-                filterBox.requestFocus();
-                setIcon(R.id.search_button, IconDrawable.CLOSE, foregroundColor());
-            }
-        });
-
-        findViewById(R.id.path_edit_button).setOnClickListener(v -> {
-            final EditText input = findViewById(R.id.path_input);
-            if (input.getVisibility() == View.VISIBLE) {
-                input.setVisibility(View.GONE);
-                findViewById(R.id.path_scroll).setVisibility(View.VISIBLE);
-            } else {
-                input.setText(currentState.filePath == null ? "" : currentState.filePath);
-                findViewById(R.id.path_scroll).setVisibility(View.GONE);
-                input.setVisibility(View.VISIBLE);
-                input.requestFocus();
-            }
-        });
-
-        ((EditText) findViewById(R.id.path_input)).setOnEditorActionListener((tv, actionId, event) -> {
-            final File target = new File(tv.getText().toString().trim());
-            if (target.isDirectory() && folderAccessible(target)) {
-                tv.setVisibility(View.GONE);
-                findViewById(R.id.path_scroll).setVisibility(View.VISIBLE);
-                listItem(target);
-            } else {
-                ToastHelper.showShort(this, "Not a folder");
-            }
-            return true;
-        });
-
-        ((EditText) findViewById(R.id.filter)).addTextChangedListener(new TextWatcher() {
-
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                filter();
-            }
-        });
-    }
-
-    @SuppressLint("SetTextI18n")
-    private void setupMenu() {
-        ((TextView) findViewById(R.id.menu_toggle_theme)).setText("Theme: " + switch (currentState.theme) {
-            case AppState.Theme.LIGHT_THEME -> "Light";
-            case AppState.Theme.SYSTEM_THEME -> "System";
-            default -> "Dark";
-        });
-        findViewById(R.id.menu_toggle_theme)
-                .setOnClickListener(v -> {
-                    currentState.theme = switch (currentState.theme) {
-                        case AppState.Theme.LIGHT_THEME -> AppState.Theme.DARK_THEME;
-                        case AppState.Theme.DARK_THEME ->
-                                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.FROYO) ? AppState.Theme.SYSTEM_THEME : AppState.Theme.LIGHT_THEME;
-                        default -> AppState.Theme.LIGHT_THEME;
-                    };
-
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.HONEYCOMB) {
-                        setTheme(currentState.theme == AppState.Theme.LIGHT_THEME ? R.style.app_theme_light : R.style.app_theme_default);
-                        recreate();
-                    } else {
-                        ToastHelper.showShort(this, "relaunch app to apply");
-                    }
-                });
-    }
-
-    private void setupSingleSelectMenu() {
-        findViewById(R.id.single_select_rename).setOnClickListener(v -> {
-            final EditText box = dialogs.renameDialog.findViewById(R.id.new_name);
-            dialogs.renameDialog.setTitle("Rename");
-            if (currentSelectedFiles.size() == 1) {
-                box.setHint(currentSelectedFiles.get(0).getName());
-            } else {
-                box.setHint("example.txt -> example_1.txt, example_2.txt ...");
-            }
-            box.setText("");
-            dialogs.renameDialog.findViewById(R.id.rename_error).setVisibility(View.GONE);
-            dialogs.renameDialog.show();
-        });
-    }
-
-    private void setupSelectMenu() {
-        findViewById(R.id.select_cut).setOnClickListener(v -> {
-            pasteController.setCut(true);
-            currentState.changeTo(AppState.Mode.PASTE);
-        });
-        findViewById(R.id.select_copy).setOnClickListener(v -> {
-            pasteController.setCut(false);
-            currentState.changeTo(AppState.Mode.PASTE);
-        });
-
-        findViewById(R.id.select_delete).setOnClickListener(v -> {
-            StringBuilder list = new StringBuilder("Proceed with delete?\n");
-            for (int i = 0; i < currentSelectedFiles.size(); i++) {
-                list.append(currentSelectedFiles.get(i).getName());
-                if (i < currentSelectedFiles.size() - 1) {
-                    list.append(",\n");
-                }
-            }
-            dialogs.deleteConfirmationDialogContainer.deleteList.setText(list.toString());
-            dialogs.deleteConfirmationDialog.show();
-        });
-        findViewById(R.id.select_cancel).setOnClickListener(v -> currentState.changeTo(AppState.Mode.IDLE));
-
-        findViewById(R.id.select_all).setOnClickListener(v -> selectionManager.selectAllFiles());
-
-        findViewById(R.id.select_range).setOnClickListener(v -> selectionManager.selectBetweenLastTwo());
-
-        findViewById(R.id.op_more).setOnClickListener(v -> showMoreDialog());
     }
 
     private void setupPasteMenu() {
