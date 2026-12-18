@@ -1647,12 +1647,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void forEachFile(FileAction action) {
-        for (File file : directoryAdapter.getEntries()) action.apply(file);
-    }
-
-    private interface FileAction { void apply(File file); }
-
     private class AppState {
 
         private String sorterName;
