@@ -277,8 +277,16 @@ final class MenuController {
             labels.add("Copy path");
             actions.add(activity::copyFilePath);
         }
-        labels.add("Compress");
-        actions.add(() -> mg.utils.notify.ToastHelper.showShort(activity, "Compress is not available yet"));
+        if (count == 1 && Archives.detect(activity.currentSelectedFiles.get(0)) != null) {
+            final File archive = activity.currentSelectedFiles.get(0);
+            labels.add("Extract");
+            actions.add(() -> activity.archives.extractHere(archive));
+        }
+        if (count > 0) {
+            labels.add("Compress");
+            final ArrayList<File> chosenForZip = new ArrayList<>(activity.currentSelectedFiles);
+            actions.add(() -> activity.archives.showCompressDialog(chosenForZip));
+        }
         if (count == 1) {
             final File target = activity.currentSelectedFiles.get(0);
             labels.add("Details");

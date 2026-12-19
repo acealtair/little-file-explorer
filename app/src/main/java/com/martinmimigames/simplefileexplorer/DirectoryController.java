@@ -124,9 +124,7 @@ final class DirectoryController {
             activity.buildPathBar(path);
             activity.updateRootMode();
 
-            addIdDialog("cutting/copying/deleting files...", 16, MainActivity.ONGOING_OPERATION_ID);
-            if (activity.hasOperations == 0)
-                activity.setViewVisibility(MainActivity.ONGOING_OPERATION_ID, View.GONE);
+            activity.setViewVisibility(MainActivity.ONGOING_OPERATION_ID, View.GONE);
 
             if (items == null) {
                 if (path.contains("Android/data") || path.contains("Android/obb")) {

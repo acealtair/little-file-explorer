@@ -17,6 +17,46 @@ import java.util.Objects;
 
 public class FileOperation {
 
+    /** set by Operations while a copy, move or delete runs; null otherwise */
+    static volatile Progress progress;
+
+    static boolean cancelled() {
+        final Progress p = progress;
+        return p != null && p.cancelled;
+    }
+
+    private static void advance(long amount) {
+        final Progress p = progress;
+        if (p != null) p.advance(amount);
+    }
+
+    private static void label(String name) {
+        final Progress p = progress;
+        if (p != null) p.label = name;
+    }
+
+    /** how much work a file or folder is: bytes (plus one per item) for copy and move */
+    static long weight(final File file) {
+        if (file.isDirectory()) {
+            long sum = 1;
+            final File[] children = file.listFiles();
+            if (children != null) for (File child : children) sum += weight(child);
+            return sum;
+        }
+        return file.length() + 1;
+    }
+
+    /** number of files and folders, for delete */
+    static long nodes(final File file) {
+        long sum = 1;
+        if (file.isDirectory()) {
+            final File[] children = file.listFiles();
+            if (children != null) for (File child : children) sum += nodes(child);
+        }
+        return sum;
+    }
+
+
     public static File[] getAllStorages(final Context context) {
         final ArrayList<File> result = new ArrayList<>();
         File primary = Environment.getExternalStorageDirectory();
@@ -104,33 +144,50 @@ public class FileOperation {
     public static boolean move(final File src, final File dst) {
         if (dst.equals(src))
             return true;
+        if (cancelled()) return false;
+        final long work = progress == null ? 0 : weight(src);
 
         // add (copy) to back of file/folder name to avoid overwrite
         if (exists(dst))
             return move(src, new File(dst.getParent(), getMiddleName(dst) + "(copy)" + getNameExtension(dst)));
 
-        if (rootFor(src, dst))
-            return RootShell.move(src, dst);
+        if (rootFor(src, dst)) {
+            final boolean moved = RootShell.move(src, dst);
+            if (moved) advance(work);
+            return moved;
+        }
 
         // move logic based on android version, if failed, use copy & delete logic
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
                 Files.move(Paths.get(src.getPath()), Paths.get(dst.getPath()));
+                advance(work);
                 return true;
             } catch (IOException ignored) {
             }
         } else {
-            if (src.renameTo(dst))
+            if (src.renameTo(dst)) {
+                advance(work);
                 return true;
+            }
         }
 
         // if move logic didn't work, try copy & delete
-        if (copy(src, dst))
-            return delete(src);
+        if (copy(src, dst)) {
+            final Progress keep = progress;
+            progress = null; // the copy already counted the work
+            try {
+                return delete(src);
+            } finally {
+                progress = keep;
+            }
+        }
+        if (cancelled()) return false;
         return RootShell.enabled && RootShell.move(src, dst);
     }
 
     public static boolean copy(final File src, final File dst) {
+        if (cancelled()) return false;
         // add (copy) to back of file/folder name to avoid overwrite
         if (exists(dst))
             return copy(src, new File(dst.getParent(), getMiddleName(dst) + "(copy)" + getNameExtension(dst)));
@@ -145,6 +202,7 @@ public class FileOperation {
             // create required folder to copy to
             if (!dst.mkdir())
                 return RootShell.enabled && RootShell.copy(src, dst);
+            advance(1);
 
             // copy each item in directory
             for (File file : children) {
@@ -156,23 +214,32 @@ public class FileOperation {
 
         // copy data inside file
         if (src.isFile()) {
+            label(src.getName());
             try {
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    Files.copy(src.toPath(), dst.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
-                } else {
-                    final InputStream in = new FileInputStream(src);
-                    final OutputStream out = new FileOutputStream(dst);
-
-                    // Transfer bytes from in to out
-                    byte[] buf = new byte[1024];
+                final InputStream in = new FileInputStream(src);
+                final OutputStream out = new FileOutputStream(dst);
+                boolean stopped = false;
+                try {
+                    final byte[] buf = new byte[16384];
                     int len;
                     while ((len = in.read(buf)) > 0) {
                         out.write(buf, 0, len);
+                        advance(len);
+                        if (cancelled()) {
+                            stopped = true;
+                            break;
+                        }
                     }
+                } finally {
                     in.close();
                     out.close();
                 }
+                if (stopped) {
+                    dst.delete();
+                    return false;
+                }
+                dst.setLastModified(src.lastModified());
+                advance(1);
                 return true;
             } catch (IOException ignored) {
             } // fall through to the root attempt
@@ -204,9 +271,13 @@ public class FileOperation {
     }
 
     private static boolean deleteNormally(final File file) {
+        if (cancelled()) return false;
         try {
             if (file.isFile()) {
-                return file.delete();
+                label(file.getName());
+                final boolean gone = file.delete();
+                if (gone) advance(1);
+                return gone;
             } else if (file.isDirectory()) {
                 final File[] subFiles = file.listFiles();
                 if (subFiles == null) return false;
@@ -214,7 +285,9 @@ public class FileOperation {
                     if (!deleteNormally(subFile))
                         return false;
                 }
-                return file.delete();
+                final boolean gone = file.delete();
+                if (gone) advance(1);
+                return gone;
             }
         } catch (SecurityException ignored) {
             // cannot be deleted

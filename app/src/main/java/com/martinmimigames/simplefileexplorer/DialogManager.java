@@ -150,23 +150,20 @@ final class DialogManager {
         deleteConfirmationDialog.setContentView(deleteConfirmationDialogContainer.base);
         deleteConfirmationDialogContainer.delete.setOnClickListener(v -> {
             deleteConfirmationDialog.dismiss();
-            activity.executor.execute(() -> {
-                if (activity.findViewById(MainActivity.ONGOING_OPERATION_ID) != null)
-                    activity.setViewVisibility(MainActivity.ONGOING_OPERATION_ID, View.VISIBLE);
-                final int currentOperation = activity.hasOperations + 1;
-                activity.hasOperations = currentOperation;
-                var selectedFiles = activity.getSelectedFiles();
-                activity.currentState.changeTo(AppState.Mode.IDLE);
-                for (var file : selectedFiles) {
-                    if (!FileOperation.delete(file)) {
+            final java.util.ArrayList<File> doomed = new java.util.ArrayList<>();
+            for (File file : activity.getSelectedFiles()) doomed.add(file);
+            activity.currentState.changeTo(AppState.Mode.IDLE);
+            Operations.run(activity, "Deleting", true, progress -> {
+                long total = 0;
+                for (File file : doomed) total += FileOperation.nodes(file);
+                progress.total = Math.max(1, total);
+                for (File file : doomed) {
+                    if (progress.cancelled) break;
+                    if (!FileOperation.delete(file) && !progress.cancelled)
                         ToastHelper.showShort(activity, "Failed to delete " + file.getName());
-                    }
                 }
-                if (activity.hasOperations == currentOperation)
-                    activity.hasOperations = 0;
-                if (activity.findViewById(MainActivity.ONGOING_OPERATION_ID) != null)
-                    activity.setViewVisibility(MainActivity.ONGOING_OPERATION_ID, View.GONE);
-                Haptics.two(activity);
+            }, ok -> {
+                if (ok) Haptics.two(activity);
                 activity.listItem(activity.currentState.filePath);
             });
         });

@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
     final BookmarkManager bookmarkManager;
     final PathBarController pathBarController;
     final MenuController menuController;
+    final ArchiveController archives;
     final PasteController pasteController;
     final RecentsController recentsController;
     final NavigationController navigationController;
@@ -105,6 +106,7 @@ public class MainActivity extends Activity {
         bookmarks = bookmarkManager.getPaths();
         pathBarController = new PathBarController(this);
         menuController = new MenuController(this);
+        archives = new ArchiveController(this);
         pasteController = new PasteController(this);
         recentsController = new RecentsController(this);
         navigationController = new NavigationController(this);
@@ -153,6 +155,7 @@ public class MainActivity extends Activity {
         roundedCorners = save.getBoolean(Preferences.ROUNDED_KEY, true);
         hapticsEnabled = save.getBoolean(Preferences.HAPTICS_KEY, true);
         RootShell.enabled = rootEnabled;
+        archives.cleanCache();
 
         loadTabs(save);
         loadBookmarks(save);
@@ -603,6 +606,12 @@ public class MainActivity extends Activity {
         line.setBackgroundColor((foregroundColor() & 0x00FFFFFF) | 0x22000000);
         line.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
         return line;
+    }
+
+    /** opens a file: archives are shown like folders, everything else goes to an app */
+    void openFile(final File file) {
+        if (!fopen.isRequestDocument && Archives.detect(file) != null) archives.browse(file);
+        else fopen.open(file);
     }
 
     public void hapticTick() {

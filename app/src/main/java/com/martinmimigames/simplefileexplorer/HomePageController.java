@@ -225,7 +225,7 @@ final class HomePageController {
                 if (MainActivity.RECENTS_PATH.equals(tile.target.getPath()) || tile.target.isDirectory()) {
                     activity.listItem(tile.target);
                 } else {
-                    activity.fopen.open(tile.target);
+                    activity.openFile(tile.target);
                 }
             });
         }

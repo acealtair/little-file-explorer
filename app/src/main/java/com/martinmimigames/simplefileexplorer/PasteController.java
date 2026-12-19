@@ -24,29 +24,22 @@ final class PasteController {
                 mg.utils.notify.ToastHelper.showShort(activity, "Open a folder to paste into");
                 return;
             }
-            activity.executor.execute(() -> {
-                final int currentOperation = activity.hasOperations + 1;
-                activity.hasOperations = currentOperation;
-                if (activity.findViewById(MainActivity.ONGOING_OPERATION_ID) != null)
-                    activity.setViewVisibility(MainActivity.ONGOING_OPERATION_ID, View.VISIBLE);
-
-                File[] selectedFiles = activity.getSelectedFiles();
-                String dst = activity.currentState.filePath;
-                activity.currentState.changeTo(AppState.Mode.IDLE);
-
+            final File[] selectedFiles = activity.getSelectedFiles();
+            final String dst = activity.currentState.filePath;
+            final boolean moving = cut;
+            activity.currentState.changeTo(AppState.Mode.IDLE);
+            Operations.run(activity, moving ? "Moving" : "Copying", false, progress -> {
+                long total = 0;
+                for (File file : selectedFiles) total += FileOperation.weight(file);
+                progress.total = Math.max(1, total);
                 for (File file : selectedFiles) {
-                    File target = new File(dst, file.getName());
-                    if (cut) FileOperation.move(file, target);
+                    if (progress.cancelled) break;
+                    progress.label = file.getName();
+                    final File target = new File(dst, file.getName());
+                    if (moving) FileOperation.move(file, target);
                     else FileOperation.copy(file, target);
                 }
-
-                if (activity.hasOperations == currentOperation)
-                    activity.hasOperations = 0;
-                if (activity.findViewById(MainActivity.ONGOING_OPERATION_ID) != null)
-                    activity.setViewVisibility(MainActivity.ONGOING_OPERATION_ID, View.GONE);
-
-                activity.listItem(activity.currentState.filePath);
-            });
+            }, ok -> activity.listItem(activity.currentState.filePath));
         });
         activity.findViewById(R.id.paste_cancel)
                 .setOnClickListener(v -> activity.currentState.changeTo(AppState.Mode.IDLE));
