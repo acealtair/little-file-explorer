@@ -24,7 +24,7 @@ final class Haptics {
     }
 
     /** a tiny tick, for dragging the scrollbar */
-    static void tick(MainActivity activity) { play(activity, 12); }
+    static void tick(MainActivity activity) { play(activity, 25); }
 
     /** one short vibration: rename, remount */
     static void one(MainActivity activity) { play(activity, 35); }

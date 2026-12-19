@@ -41,20 +41,55 @@ final class RootShell {
         return "'" + text.replace("'", "'\\''") + "'";
     }
 
+    // one long-lived su process: root is asked for once, not for every command
+    private static Process session;
+    private static java.io.OutputStream sessionIn;
+    private static BufferedReader sessionOut;
+    private static final String END = "__LFE_END__";
+
+    private static void closeSession() {
+        if (session != null) session.destroy();
+        session = null;
+        sessionIn = null;
+        sessionOut = null;
+    }
+
+    /** ends the root session, e.g. when root is switched off */
+    static synchronized void close() {
+        closeSession();
+    }
+
     /** one command as root; null when su is missing or cannot be started */
-    static Result run(String command) {
-        try {
-            final Process process = new ProcessBuilder("su", "-c", command).redirectErrorStream(true).start();
-            process.getOutputStream().close();
-            final ArrayList<String> lines = new ArrayList<>();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+    static synchronized Result run(String command) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                if (session == null) {
+                    session = new ProcessBuilder("su").redirectErrorStream(true).start();
+                    sessionIn = session.getOutputStream();
+                    sessionOut = new BufferedReader(new InputStreamReader(session.getInputStream()));
+                }
+                sessionIn.write(("{ " + command + "\n} 2>&1\necho \"" + END + "$?\"\n").getBytes("UTF-8"));
+                sessionIn.flush();
+                final ArrayList<String> lines = new ArrayList<>();
                 String line;
-                while ((line = reader.readLine()) != null) lines.add(line);
+                while ((line = sessionOut.readLine()) != null) {
+                    final int mark = line.indexOf(END);
+                    if (mark >= 0) {
+                        if (mark > 0) lines.add(line.substring(0, mark));
+                        int code = 1;
+                        try {
+                            code = Integer.parseInt(line.substring(mark + END.length()).trim());
+                        } catch (NumberFormatException ignored) { }
+                        return new Result(code, lines);
+                    }
+                    lines.add(line);
+                }
+                closeSession(); // the process ended (root denied or killed): try once more with a fresh one
+            } catch (Exception e) {
+                closeSession();
             }
-            return new Result(process.waitFor(), lines);
-        } catch (Exception e) {
-            return null;
         }
+        return null;
     }
 
     /** true when root was granted (this is where the root manager asks the user) */

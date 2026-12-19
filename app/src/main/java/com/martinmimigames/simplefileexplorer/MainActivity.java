@@ -252,6 +252,7 @@ public class MainActivity extends Activity {
 
     private void afterRootChange() {
         RootShell.enabled = rootEnabled;
+        if (!rootEnabled) RootShell.close();
         menuController.updateRootRow();
         preferences.getSharedPreferences().edit().putBoolean(Preferences.ROOT_KEY, rootEnabled).commit();
         if (currentState.filePath == null) homePage.build();
