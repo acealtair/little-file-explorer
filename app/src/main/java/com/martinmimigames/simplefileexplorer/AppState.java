@@ -46,8 +46,6 @@ final class AppState {
                 }
             }
         }
-            }
-        }
 
         /** sort modes in the order the menu cycles through them; up = ascending (A-Z, small first, old first) */
         static final class Sort {

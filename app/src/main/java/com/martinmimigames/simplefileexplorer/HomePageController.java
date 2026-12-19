@@ -73,7 +73,7 @@ final class HomePageController {
         final File[] storages = FileOperation.getAllStorages(activity);
         if (storages.length > 0)
             storageTiles.add(new HomeTile("Main Storage", storageInfo(storages[0]), R.drawable.folder_full, storages[0]));
-        if (storages.length > 1 && activity.folderAccessible(storages[1]))
+        if (storages.length > 1 && (activity.folderAccessible(storages[1]) || storages[1].isDirectory()))
             storageTiles.add(new HomeTile("SD Card", storageInfo(storages[1]), R.drawable.folder_full, storages[1]));
         else
             storageTiles.add(new HomeTile("SD Card", "UNAVAILABLE", R.drawable.folder_empty, null, false, false));
