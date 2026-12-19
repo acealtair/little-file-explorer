@@ -124,7 +124,7 @@ final class AppPicker {
             final LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(activity.dp(10), activity.dp(8), activity.dp(10), activity.dp(8));
+            row.setPadding(activity.dp(10), activity.dp(6), activity.dp(10), activity.dp(6));
             row.setBackgroundDrawable(activity.newButton("").getBackground());
             final ImageView icon = new ImageView(activity);
             icon.setImageDrawable(info.loadIcon(pm));
@@ -152,7 +152,7 @@ final class AppPicker {
             label.setTag(info.loadLabel(pm).toString());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(activity.dp(2), activity.dp(2), activity.dp(2), activity.dp(2));
+            lp.setMargins(activity.dp(2), activity.dp(1), activity.dp(2), activity.dp(1));
             list.addView(row, lp);
         }
 

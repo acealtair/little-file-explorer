@@ -421,9 +421,17 @@ public class MainActivity extends Activity {
             super.onBackPressed();
     }
 
+    /** Basic themes paint their own flat buttons; Holo and Native keep the platform's raised buttons. */
+    public android.content.Context buttonContext() {
+        final int theme = currentState.theme;
+        if (theme == AppState.Theme.BASIC_LIGHT || theme == AppState.Theme.BASIC_DARK)
+            return new android.view.ContextThemeWrapper(this, R.style.buttonStyle);
+        return this;
+    }
+
     /** Bordered, filled button in the current theme (same look as the old dialog buttons). */
     Button newButton(String text) {
-        Button button = new Button(new android.view.ContextThemeWrapper(this, R.style.buttonStyle));
+        Button button = new Button(buttonContext());
         button.setText(text);
         button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
         return button;
@@ -439,8 +447,8 @@ public class MainActivity extends Activity {
 
     LinearLayout.LayoutParams menuParams() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
-        lp.setMargins(dp(8), dp(4), dp(8), dp(4));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
+        lp.setMargins(dp(8), dp(1), dp(8), dp(1));
         return lp;
     }
 

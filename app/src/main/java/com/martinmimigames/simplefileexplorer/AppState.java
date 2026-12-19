@@ -53,7 +53,7 @@ final class AppState {
                 switch (theme) {
                     case BASIC_LIGHT: return "Basic Light";
                     case HOLO: return "Holo";
-                    case HOLO_WALLPAPER: return "Holo Wallpaper";
+                    case HOLO_WALLPAPER: return "Holo Wallpaper (Experimental)";
                     case NATIVE: return "Native";
                     default: return "Basic Dark";
                 }

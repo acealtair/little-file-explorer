@@ -62,11 +62,11 @@ public final class DetailsDialogContainer {
         buttonContainer.setLayoutParams(wrapContent);
 
         // creates buttons to put inside container
-        copyMd5 = new TextView(new ContextThemeWrapper(activity, R.style.buttonStyle));
+        copyMd5 = new android.widget.Button(((com.martinmimigames.simplefileexplorer.MainActivity) activity).buttonContext());
         copyMd5.setText("copy");
         copyMd5.setLayoutParams(wrapContent);
         buttonContainer.addView(copyMd5);
-        checkMd5 = new TextView(new ContextThemeWrapper(activity, R.style.buttonStyle));
+        checkMd5 = new android.widget.Button(((com.martinmimigames.simplefileexplorer.MainActivity) activity).buttonContext());
         checkMd5.setText("check clipboard");
         checkMd5.setLayoutParams(wrapContent);
         buttonContainer.addView(checkMd5);

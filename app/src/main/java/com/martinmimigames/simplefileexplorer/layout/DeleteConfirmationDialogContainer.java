@@ -59,12 +59,12 @@ public class DeleteConfirmationDialogContainer {
         scrollViewSizeLimiter.addView(scrollView);
         base.addView(scrollViewSizeLimiter);
 
-        delete = new Button(new ContextThemeWrapper(activity, R.style.buttonStyle));
+        delete = new Button(((com.martinmimigames.simplefileexplorer.MainActivity) activity).buttonContext());
         delete.setLayoutParams(wrapContent);
         delete.setText("Delete");
         base.addView(delete);
 
-        cancel = new Button(new ContextThemeWrapper(activity, R.style.buttonStyle));
+        cancel = new Button(((com.martinmimigames.simplefileexplorer.MainActivity) activity).buttonContext());
         cancel.setLayoutParams(wrapContent);
         cancel.setText("Cancel");
         base.addView(cancel);
