@@ -162,6 +162,7 @@ public class MainActivity extends Activity {
         setTheme(getCurrentTheme());
 
         setContentView(R.layout.activity_main);
+        if (currentState.theme == AppState.Theme.NATIVE && !wallpaperEnabled) applyNativeLook();
 
         permissionManager = new PermissionManager(this);
 
@@ -291,6 +292,55 @@ public class MainActivity extends Activity {
                 }));
             });
         });
+    }
+
+    /** Native theme: bars and panels take the platform's own dialog look (title strip + body), like the popups. */
+    private void applyNativeLook() {
+        try {
+            final android.content.Context dialogContext =
+                    new android.view.ContextThemeWrapper(this, getCurrentDialogTheme());
+            final android.util.TypedValue value = new android.util.TypedValue();
+            final android.content.res.Resources.Theme theme = dialogContext.getTheme();
+
+            android.graphics.drawable.Drawable body = null;
+            if (theme.resolveAttribute(android.R.attr.windowBackground, value, true)) {
+                if (value.resourceId != 0) body = getResources().getDrawable(value.resourceId);
+                else if (value.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                        && value.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT)
+                    body = new android.graphics.drawable.ColorDrawable(value.data);
+            }
+            android.graphics.drawable.Drawable title = null;
+            if (theme.resolveAttribute(android.R.attr.windowTitleBackgroundStyle, value, true) && value.resourceId != 0) {
+                final android.content.res.TypedArray array =
+                        dialogContext.obtainStyledAttributes(value.resourceId, new int[]{android.R.attr.background});
+                title = array.getDrawable(0);
+                array.recycle();
+            }
+
+            if (title != null) {
+                for (int id : new int[]{R.id.header, R.id.select_bar, R.id.path_bar, R.id.select_operation,
+                        R.id.paste_operation, R.id.settings_header})
+                    giveLook(id, title);
+            }
+            if (body != null) {
+                giveLook(R.id.settings_screen, body);
+                giveLook(R.id.sidebar, body);
+                final View root = ((ViewGroup) findViewById(android.R.id.content)).getChildAt(0);
+                if (root != null && body.getConstantState() != null)
+                    root.setBackgroundDrawable(body.getConstantState().newDrawable());
+            }
+        } catch (RuntimeException ignored) {
+            // the plain native colors stay
+        }
+    }
+
+    private void giveLook(int id, android.graphics.drawable.Drawable look) {
+        final View view = findViewById(id);
+        if (view == null || look.getConstantState() == null) return;
+        final int left = view.getPaddingLeft(), top = view.getPaddingTop(),
+                right = view.getPaddingRight(), bottom = view.getPaddingBottom();
+        view.setBackgroundDrawable(look.getConstantState().newDrawable());
+        view.setPadding(left, top, right, bottom); // nine-patch padding must not squeeze the bar
     }
 
     /** Applies the theme chosen in Settings: back to the home page, then rebuild with the new theme. */
