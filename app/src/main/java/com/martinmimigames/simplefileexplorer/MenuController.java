@@ -129,13 +129,13 @@ final class MenuController {
         });
         activity.addListRow(list, themeRow);
 
-        if (activity.currentState.theme != AppState.Theme.NATIVE) {
-            wallpaperRow = toggleRow("Wallpaper (experimental)", activity.wallpaperEnabled, value -> {
-                activity.wallpaperEnabled = value;
-                activity.applyThemeChange();
-            });
-            activity.addListRow(list, wallpaperRow);
-        }
+        wallpaperRow = toggleRow("Wallpaper (experimental)", activity.wallpaperEnabled, value -> {
+            activity.wallpaperEnabled = value;
+            if (activity.currentState.theme == AppState.Theme.NATIVE)
+                mg.utils.notify.ToastHelper.showShort(activity, "Saved. Native theme has no wallpaper mode");
+            else activity.applyThemeChange();
+        });
+        activity.addListRow(list, wallpaperRow);
 
         activity.addListRow(list, toggleRow("Rounded corners", activity.roundedCorners, value -> {
             activity.roundedCorners = value;
