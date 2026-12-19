@@ -5,7 +5,6 @@ import android.view.View;
 import android.widget.EditText;
 import com.martinmimigames.simplefileexplorer.layout.DeleteConfirmationDialogContainer;
 import com.martinmimigames.simplefileexplorer.layout.DetailsDialogContainer;
-import com.martinmimigames.simplefileexplorer.layout.OpenListDialogContainer;
 import mg.utils.clipboard.v1.ClipBoard;
 import mg.utils.notify.ToastHelper;
 import java.io.File;
@@ -15,7 +14,6 @@ import java.util.concurrent.Future;
 final class DialogManager {
     private final MainActivity activity;
     private Future<?> md5Calculator;
-    Dialog openListDialog;
     Dialog deleteConfirmationDialog;
     DeleteConfirmationDialogContainer deleteConfirmationDialogContainer;
     Dialog createDirectoryDialog;
@@ -32,73 +30,57 @@ final class DialogManager {
     DialogManager(MainActivity activity) { this.activity = activity; }
 
     void setup() {
-        setupOpenListDialogue();
+        setupDetailsDialog();
         setupRenameDialog();
         setupDeleteDialog();
         setupCreateDirectoryDialog();
         setupCreateItemDialog();
     }
 
-    private void setupOpenListDialogue() {
-        openListDialog = new Dialog(activity, activity.getCurrentDialogTheme());
-        var openListDialogContainer = new OpenListDialogContainer(activity);
-        openListDialog.setContentView(openListDialogContainer.base);
-        openListDialogContainer.open.setOnClickListener(v -> {
-            openListDialog.dismiss();
-            activity.fopen.open(activity.currentSelectedFiles.get(0));
-            activity.currentState.changeTo(AppState.Mode.IDLE);
-        });
+    private DetailsDialogContainer detailsContainer;
 
+    private void setupDetailsDialog() {
         detailsDialog = new Dialog(activity, activity.getCurrentDialogTheme());
-        var detailsDialogContainer = new DetailsDialogContainer(activity);
-        detailsDialog.setContentView(detailsDialogContainer.base);
+        detailsContainer = new DetailsDialogContainer(activity);
+        detailsDialog.setContentView(detailsContainer.base);
         detailsDialog.setOnCancelListener(d -> {
             detailsDialog.dismiss();
-            md5Calculator.cancel(true);
+            if (md5Calculator != null) md5Calculator.cancel(true);
         });
+    }
 
-        openListDialogContainer.details.setOnClickListener(v -> {
-            openListDialog.dismiss();
-            activity.currentState.changeTo(AppState.Mode.IDLE);
-            detailsDialog.show();
-            var file = activity.currentSelectedFiles.get(0);
-            detailsDialog.setTitle("Details: " + file.getName());
-            detailsDialogContainer.size.setText("Size: " + FileOperation.getReadableMemorySize(file.length()) + " (" + file.length() + "B)");
-            detailsDialogContainer.lastModified.setText("Last modified: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(file.lastModified()));
-            detailsDialogContainer.mime.setText("MIME type: " + FileProvider.getFileType(file));
-            detailsDialogContainer.md5.setText("MD5: calculating...");
-            md5Calculator = activity.executor.submit(() -> {
-                String md5hash = FileOperation.getMD5(activity, file);
-                // returns null if some error happened or interruption
-                if (md5hash == null) return;
-                activity.runOnUiThread(() -> {
-                    detailsDialogContainer.md5.setText("MD5: " + md5hash);
-                    detailsDialogContainer.copyMd5.setOnClickListener((b2) -> {
-                        ClipBoard.copyText(activity, md5hash);
-                        ToastHelper.showShort(activity, "copied");
-                    });
-                    detailsDialogContainer.checkMd5.setOnClickListener((b2) -> {
-                        if (ClipBoard.getClipboardText(activity).equalsIgnoreCase(md5hash)) {
-                            ToastHelper.showShort(activity, "MD5 match");
-                        } else {
-                            ToastHelper.showShort(activity, "MD5 mismatch");
-                        }
-                    });
+    void showDetails(final File file) {
+        detailsDialog.show();
+        detailsDialog.setTitle("Details: " + file.getName());
+        detailsContainer.size.setText("Size: " + FileOperation.getReadableMemorySize(file.length()) + " (" + file.length() + "B)");
+        detailsContainer.lastModified.setText("Last modified: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(file.lastModified()));
+        if (file.isDirectory()) {
+            detailsContainer.mime.setText("Type: folder");
+            detailsContainer.md5.setText("MD5: n/a for folders");
+            return;
+        }
+        detailsContainer.mime.setText("MIME type: " + FileProvider.getFileType(file));
+        detailsContainer.md5.setText("MD5: calculating...");
+        if (md5Calculator != null) md5Calculator.cancel(true);
+        md5Calculator = activity.executor.submit(() -> {
+            String md5hash = FileOperation.getMD5(activity, file);
+            // returns null if some error happened or interruption
+            if (md5hash == null) return;
+            activity.runOnUiThread(() -> {
+                detailsContainer.md5.setText("MD5: " + md5hash);
+                detailsContainer.copyMd5.setOnClickListener((b2) -> {
+                    ClipBoard.copyText(activity, md5hash);
+                    ToastHelper.showShort(activity, "copied");
+                });
+                detailsContainer.checkMd5.setOnClickListener((b2) -> {
+                    if (ClipBoard.getClipboardText(activity).equalsIgnoreCase(md5hash)) {
+                        ToastHelper.showShort(activity, "MD5 match");
+                    } else {
+                        ToastHelper.showShort(activity, "MD5 mismatch");
+                    }
                 });
             });
         });
-
-        openListDialogContainer.share.setOnClickListener(v -> {
-            openListDialog.dismiss();
-            activity.fopen.share(activity.getSelectedFiles());
-            activity.currentState.changeTo(AppState.Mode.IDLE);
-        });
-
-        openListDialogContainer.cancel.setOnClickListener(v -> {
-            openListDialog.dismiss();
-            activity.currentState.changeTo(AppState.Mode.IDLE);
-        });
-        openListDialog.setOnCancelListener(d -> activity.currentState.changeTo(AppState.Mode.IDLE));
     }
 
 

@@ -24,11 +24,7 @@ final class FileItemClickController implements View.OnClickListener, View.OnLong
         } else if (file.isDirectory()) {
             activity.listItem(file);
         } else {
-            activity.currentState.changeTo(AppState.Mode.OPEN_FILE);
-            activity.currentSelectedFiles.clear();
-            activity.currentSelectedFiles.add(file);
-            activity.dialogs.openListDialog.setTitle(file.getName());
-            activity.dialogs.openListDialog.show();
+            activity.fopen.open(file);
         }
     }
 

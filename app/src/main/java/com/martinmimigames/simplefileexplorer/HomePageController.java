@@ -194,11 +194,7 @@ final class HomePageController {
                 if (MainActivity.RECENTS_PATH.equals(tile.target.getPath()) || tile.target.isDirectory()) {
                     activity.listItem(tile.target);
                 } else {
-                    activity.currentState.changeTo(AppState.Mode.OPEN_FILE);
-                    activity.currentSelectedFiles.clear();
-                    activity.currentSelectedFiles.add(tile.target);
-                    activity.dialogs.openListDialog.setTitle(tile.target.getName());
-                    activity.dialogs.openListDialog.show();
+                    activity.fopen.open(tile.target);
                 }
             });
         }

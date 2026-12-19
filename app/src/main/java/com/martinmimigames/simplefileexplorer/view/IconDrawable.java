@@ -27,6 +27,7 @@ public class IconDrawable extends Drawable {
     public static final int ARROW_BACK = 12;
     public static final int PASTE = 13;
     public static final int BOOKMARK_FILLED = 11;
+    public static final int INVERT = 14;
 
     private final int type;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -90,6 +91,13 @@ public class IconDrawable extends Drawable {
                 line(canvas, 0.34f, 0.5f, 0.42f, 0.58f);
                 line(canvas, 0.66f, 0.5f, 0.58f, 0.42f);
                 line(canvas, 0.66f, 0.5f, 0.58f, 0.58f);
+                break;
+            case INVERT:
+                // square with its left half filled
+                box(canvas, 0.18f, 0.18f, 0.82f, 0.82f);
+                paint.setStyle(Paint.Style.FILL);
+                canvas.drawRect(px(0.18f), py(0.18f), px(0.5f), py(0.82f), paint);
+                paint.setStyle(Paint.Style.STROKE);
                 break;
             case PASTE:
                 // clipboard: board, clip on top, two lines of text

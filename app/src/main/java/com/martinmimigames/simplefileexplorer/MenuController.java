@@ -175,6 +175,7 @@ final class MenuController {
                 activity.currentState.changeTo(AppState.Mode.IDLE));
         activity.findViewById(R.id.select_all).setOnClickListener(v -> activity.selectionManager.selectAllFiles());
         activity.findViewById(R.id.select_range).setOnClickListener(v -> activity.selectionManager.selectBetweenLastTwo());
+        activity.findViewById(R.id.select_invert).setOnClickListener(v -> activity.selectionManager.invertSelection());
         activity.findViewById(R.id.op_more).setOnClickListener(v -> showMoreDialog());
     }
 
@@ -218,6 +219,15 @@ final class MenuController {
     void showMoreDialog() {
         ArrayList<String> labels = new ArrayList<>();
         ArrayList<Runnable> actions = new ArrayList<>();
+        final int count = activity.currentSelectedFiles.size();
+        if (count == 1 && activity.currentSelectedFiles.get(0).isFile()) {
+            final File target = activity.currentSelectedFiles.get(0);
+            labels.add("Open with");
+            actions.add(() -> {
+                activity.fopen.openWith(target);
+                activity.currentState.changeTo(AppState.Mode.IDLE);
+            });
+        }
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.DONUT) {
             labels.add("Share");
             actions.add(() -> {
@@ -243,8 +253,16 @@ final class MenuController {
             labels.add("Copy path");
             actions.add(activity::copyFilePath);
         }
-        labels.add("Invert selection");
-        actions.add(activity.selectionManager::invertSelection);
+        labels.add("Compress");
+        actions.add(() -> mg.utils.notify.ToastHelper.showShort(activity, "Compress is not available yet"));
+        if (count == 1) {
+            final File target = activity.currentSelectedFiles.get(0);
+            labels.add("Details");
+            actions.add(() -> {
+                activity.currentState.changeTo(AppState.Mode.IDLE);
+                activity.dialogs.showDetails(target);
+            });
+        }
 
         Dialog dialog = new Dialog(activity, activity.getCurrentDialogTheme());
         dialog.setTitle("More");

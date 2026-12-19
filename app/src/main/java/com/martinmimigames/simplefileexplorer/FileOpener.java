@@ -22,6 +22,15 @@ class FileOpener {
     }
 
     void open(final File file) {
+        launchView(file, false);
+    }
+
+    /** Always shows the app chooser. */
+    void openWith(final File file) {
+        launchView(file, true);
+    }
+
+    private void launchView(final File file, final boolean chooser) {
         final Intent intent = new Intent(Intent.ACTION_VIEW);
         final Uri uri = getUriFromFile(file);
         intent.setDataAndType(uri, FileProvider.getFileType(file));
@@ -38,7 +47,11 @@ class FileOpener {
             activity.finish();
             return;
         }
-        activity.startActivity(intent);
+        try {
+            activity.startActivity(chooser ? Intent.createChooser(intent, "Open with") : intent);
+        } catch (android.content.ActivityNotFoundException e) {
+            mg.utils.notify.ToastHelper.showShort(activity, "No app can open this file");
+        }
     }
 
     void share(File[] files) {

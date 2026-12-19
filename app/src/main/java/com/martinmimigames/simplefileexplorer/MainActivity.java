@@ -28,7 +28,6 @@ import android.view.animation.TranslateAnimation;
 import android.widget.*;
 import com.martinmimigames.simplefileexplorer.layout.DeleteConfirmationDialogContainer;
 import com.martinmimigames.simplefileexplorer.layout.DetailsDialogContainer;
-import com.martinmimigames.simplefileexplorer.layout.OpenListDialogContainer;
 import com.martinmimigames.simplefileexplorer.view.IconDrawable;
 import com.martinmimigames.simplefileexplorer.view.ItemView;
 import mg.utils.clipboard.v1.ClipBoard;
@@ -392,6 +391,7 @@ public class MainActivity extends Activity {
         setIcon(R.id.select_cancel, IconDrawable.CLOSE, c);
         setIcon(R.id.select_all, IconDrawable.SELECT_ALL, c);
         setIcon(R.id.select_range, IconDrawable.RANGE, c);
+        setIcon(R.id.select_invert, IconDrawable.INVERT, c);
         setIcon(R.id.icon_copy, IconDrawable.COPY, c);
         setIcon(R.id.icon_move, IconDrawable.MOVE, c);
         setIcon(R.id.icon_rename, IconDrawable.RENAME, c);

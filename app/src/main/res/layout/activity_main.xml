@@ -91,10 +91,18 @@
         a:scaleType="fitCenter"/>
 
       <ImageView
-        a:id="@+id/select_range"
+        a:id="@+id/select_invert"
         a:layout_width="48dp"
         a:layout_height="48dp"
         a:layout_alignParentRight="true"
+        a:padding="12dp"
+        a:scaleType="fitCenter"/>
+
+      <ImageView
+        a:id="@+id/select_range"
+        a:layout_width="48dp"
+        a:layout_height="48dp"
+        a:layout_toLeftOf="@id/select_invert"
         a:padding="12dp"
         a:scaleType="fitCenter"/>
 
