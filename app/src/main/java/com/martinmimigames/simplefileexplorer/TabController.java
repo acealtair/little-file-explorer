@@ -174,7 +174,7 @@ final class TabController {
 
     private void showTabRenameDialog(final int index) {
         final Tab tab = tabs.get(index);
-        final Dialog dialog = new Dialog(activity, activity.getCurrentDialogTheme());
+        final Dialog dialog = new PopupDialog(activity);
         dialog.setTitle("Rename tab");
         final LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -184,7 +184,7 @@ final class TabController {
         input.setText(tabTitle(tab, index == currentTab));
         input.selectAll();
         input.setHint("empty = folder name");
-        box.addView(input, new LinearLayout.LayoutParams(activity.dp(260), LinearLayout.LayoutParams.WRAP_CONTENT));
+        box.addView(input, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         final Button ok = new Button(activity);
         ok.setText("OK");
         ok.setOnClickListener(v -> {

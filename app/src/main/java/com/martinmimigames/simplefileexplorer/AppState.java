@@ -43,6 +43,14 @@ final class AppState {
             static final int SIZE_DOWN = 5;
             static final int COUNT = 6;
 
+            static String name(int mode) {
+                switch (mode / 2) {
+                    case 0: return "Date";
+                    case 1: return "Name";
+                    default: return "Size";
+                }
+            }
+
             static String label(int mode) {
                 final String arrow = (mode % 2 == 0) ? " \u2191" : " \u2193";
                 switch (mode / 2) {

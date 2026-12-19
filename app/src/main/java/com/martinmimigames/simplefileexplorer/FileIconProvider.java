@@ -82,7 +82,10 @@ final class FileIconProvider {
             case "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "ppt", "pptx", "odp",
                     "csv", "html", "htm", "epub", "mobi", "azw", "azw3":
                 return R.drawable.document;
-            case "oga", "ogg", "opus", "mp3", "m4a", "aac", "flac", "wav", "wma", "aiff", "aif", "mid", "midi":
+            case "oga", "ogg", "opus", "mp3", "m4a", "aac", "flac", "wav", "wma", "aiff", "aif", "mid", "midi",
+                    "m4b", "m4r", "m4p", "weba", "amr", "awb", "3ga", "mka", "ape", "wv", "au", "snd",
+                    "ac3", "eac3", "dts", "mp2", "mp1", "mpga", "mpc", "tta", "ra", "ram", "caf", "ogx",
+                    "spx", "gsm", "dsf", "dff", "voc", "mod", "xm", "it", "s3m", "kar", "rmi", "wave":
                 return R.drawable.audio;
             case "txt", "log", "md", "markdown", "json", "jsonl", "xml", "ini", "cfg", "conf",
                     "properties", "yml", "yaml", "toml", "sql", "csvs",

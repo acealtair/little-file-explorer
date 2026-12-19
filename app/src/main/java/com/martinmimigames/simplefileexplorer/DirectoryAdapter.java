@@ -31,6 +31,8 @@ public final class DirectoryAdapter extends BaseAdapter {
         context=c; this.click=click; this.longClick=longClick; this.icons=icons;
     }
     public void setEntries(java.util.List<File> files) { entries.clear(); entries.addAll(files); childCounts.clear(); selected.clear(); rebuildVisible(); notifyDataSetChanged(); }
+    /** swap the entries without touching selection or folder counts (used while a search streams in) */
+    public void replaceEntries(java.util.List<File> files) { entries.clear(); entries.addAll(files); rebuildVisible(); notifyDataSetChanged(); }
     public void setFilter(String value) { filter=value==null?"":value.toLowerCase(Locale.getDefault()); rebuildVisible(); notifyDataSetChanged(); }
     private void rebuildVisible() { visibleEntries.clear(); for(File f:entries) if(f.getName().toLowerCase(Locale.getDefault()).contains(filter)) visibleEntries.add(f); }
     public void putChildCount(String path, int count) { childCounts.put(path,count); notifyDataSetChanged(); }

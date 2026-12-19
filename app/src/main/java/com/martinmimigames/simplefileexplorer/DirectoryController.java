@@ -93,6 +93,11 @@ final class DirectoryController {
         activity.runOnUiThread(() -> {
             if (requestId != activity.directoryRequestId.get() || activity.isFinishing()) return;
 
+            if (searchRoot != null && !folder.getPath().equals(searchRoot)) {
+                searchRoot = null;
+                searchGeneration.incrementAndGet();
+                activity.closeSearch();
+            }
             activity.findViewById(R.id.home_scroll).setVisibility(View.GONE);
             activity.findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
             activity.findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
@@ -123,9 +128,8 @@ final class DirectoryController {
             ArrayList<File> entries = new ArrayList<>(Arrays.asList(items));
             activity.activeRenderRequest = requestId;
             activity.directoryAdapter.setEntries(entries);
-            activity.directoryAdapter.setFilter(
-                    ((TextView) activity.findViewById(R.id.filter)).getText().toString());
             if (entries.isEmpty()) addDialog("Empty folder!", 16);
+            filter();
             ArrayList<File> folders = new ArrayList<>();
             for (File item : entries) if (item.isDirectory()) folders.add(item);
             loadFolderCounts(folders, requestId);
@@ -175,8 +179,96 @@ final class DirectoryController {
         });
     }
 
+    // ------------------------------------------------------------ recursive search
+
+    private final java.util.concurrent.atomic.AtomicInteger searchGeneration =
+            new java.util.concurrent.atomic.AtomicInteger();
+    /** folder the current recursive search started in; null when no search results are showing */
+    private String searchRoot;
+    private final ArrayList<File> searchResults = new ArrayList<>();
+
+    /** Called whenever the search box changes: searches the folder and everything below it. */
     void filter() {
-        activity.directoryAdapter.setFilter(
-                ((TextView) activity.findViewById(R.id.filter)).getText().toString());
+        final String query = ((TextView) activity.findViewById(R.id.filter)).getText().toString();
+        final String path = activity.currentState.filePath;
+        searchGeneration.incrementAndGet(); // stops any search still running
+        if (!query.isEmpty() && path != null && !MainActivity.RECENTS_PATH.equals(path)) {
+            startSearch(new File(path), query.toLowerCase(Locale.getDefault()));
+            return;
+        }
+        if (searchRoot != null) {
+            // search was cleared: bring the normal folder listing back
+            searchRoot = null;
+            activity.directoryStatus.setVisibility(View.GONE);
+            if (path != null) activity.listItem(new File(path), false);
+            return;
+        }
+        activity.directoryAdapter.setFilter(query);
+    }
+
+    private void startSearch(final File root, final String query) {
+        searchRoot = root.getPath();
+        final int generation = searchGeneration.get();
+        searchResults.clear();
+        activity.directoryAdapter.setFilter("");
+        activity.directoryAdapter.replaceEntries(new ArrayList<>());
+        addDialog("Loading...", 16);
+
+        activity.executor.execute(() -> {
+            final boolean showHidden = activity.allowHiddenFileDisplay;
+            final java.util.ArrayDeque<File> queue = new java.util.ArrayDeque<>();
+            final ArrayList<File> batch = new ArrayList<>();
+            long lastFlush = System.currentTimeMillis();
+            queue.add(root);
+            while (!queue.isEmpty()) {
+                if (generation != searchGeneration.get() || Thread.currentThread().isInterrupted()) return;
+                final File dir = queue.poll();
+                final File[] children;
+                try {
+                    children = dir.listFiles();
+                } catch (SecurityException e) {
+                    continue;
+                }
+                if (children == null) continue;
+                for (File child : children) {
+                    if (!showHidden && child.isHidden()) continue;
+                    if (child.getName().toLowerCase(Locale.getDefault()).contains(query)) batch.add(child);
+                    if (child.isDirectory() && !isSymlink(child)) queue.add(child);
+                }
+                final long now = System.currentTimeMillis();
+                if (!batch.isEmpty() && now - lastFlush > 200) {
+                    publishResults(generation, new ArrayList<>(batch), false);
+                    batch.clear();
+                    lastFlush = now;
+                }
+            }
+            publishResults(generation, new ArrayList<>(batch), true);
+        });
+    }
+
+    private static boolean isSymlink(File dir) {
+        try {
+            return !dir.getCanonicalPath().equals(dir.getAbsolutePath());
+        } catch (java.io.IOException e) {
+            return true;
+        }
+    }
+
+    /** Adds found items to the list, keeping it sorted by name A-Z. */
+    private void publishResults(final int generation, final ArrayList<File> found, final boolean done) {
+        activity.runOnUiThread(() -> {
+            if (generation != searchGeneration.get() || activity.isFinishing()) return;
+            if (!found.isEmpty()) {
+                searchResults.addAll(found);
+                java.util.Collections.sort(searchResults, (a, b) -> {
+                    int result = a.getName().compareToIgnoreCase(b.getName());
+                    return result != 0 ? result : a.getPath().compareTo(b.getPath());
+                });
+                activity.directoryAdapter.replaceEntries(searchResults);
+            }
+            if (!done) return;
+            if (searchResults.isEmpty()) addDialog("No results", 16);
+            else activity.directoryStatus.setVisibility(View.GONE);
+        });
     }
 }

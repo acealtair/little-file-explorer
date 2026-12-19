@@ -40,7 +40,7 @@ final class DialogManager {
     private DetailsDialogContainer detailsContainer;
 
     private void setupDetailsDialog() {
-        detailsDialog = new Dialog(activity, activity.getCurrentDialogTheme());
+        detailsDialog = new PopupDialog(activity);
         detailsContainer = new DetailsDialogContainer(activity);
         detailsDialog.setContentView(detailsContainer.base);
         detailsDialog.setOnCancelListener(d -> {
@@ -85,7 +85,7 @@ final class DialogManager {
 
 
     private void setupRenameDialog() {
-        renameDialog = new Dialog(activity, activity.getCurrentDialogTheme());
+        renameDialog = new PopupDialog(activity);
         renameDialog.setTitle("Rename File/Folder");
         renameDialog.setContentView(R.layout.rename_confirmation);
         renameDialog.findViewById(R.id.rename_rename)
@@ -138,7 +138,7 @@ final class DialogManager {
 
 
     private void setupDeleteDialog() {
-        deleteConfirmationDialog = new Dialog(activity, activity.getCurrentDialogTheme());
+        deleteConfirmationDialog = new PopupDialog(activity);
         deleteConfirmationDialog.setCancelable(false);
         deleteConfirmationDialog.setTitle("Confirm delete:");
         deleteConfirmationDialogContainer = new DeleteConfirmationDialogContainer(activity);
@@ -172,7 +172,7 @@ final class DialogManager {
 
 
     private void setupCreateDirectoryDialog() {
-        createDirectoryDialog = new Dialog(activity, activity.getCurrentDialogTheme());
+        createDirectoryDialog = new PopupDialog(activity);
         createDirectoryDialog.setTitle("Create new folder");
         createDirectoryDialog.setContentView(R.layout.new_directory);
         createDirectoryDialog.findViewById(R.id.new_directory_cancel).setOnClickListener(v -> createDirectoryDialog.dismiss());
@@ -197,7 +197,7 @@ final class DialogManager {
 
     /** creates an empty file; the name is used exactly as typed, extension included */
     private void setupCreateItemDialog() {
-        createItemDialog = new Dialog(activity, activity.getCurrentDialogTheme());
+        createItemDialog = new PopupDialog(activity);
         createItemDialog.setTitle("Create new item");
         createItemDialog.setContentView(R.layout.new_directory);
         ((EditText) createItemDialog.findViewById(R.id.new_directory_name)).setHint("Enter full name, e.g. notes.txt");

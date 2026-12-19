@@ -28,7 +28,7 @@ final class MenuController {
     }
 
     private Button menuRow(String text, Runnable action) {
-        Button item = activity.newButton(text);
+        Button item = activity.newMenuButton(text);
         item.setOnClickListener(v -> {
             if (action != null) action.run();
         });
@@ -179,12 +179,11 @@ final class MenuController {
     }
 
     void showListMenu() {
-        Dialog dialog = new Dialog(activity, activity.getCurrentDialogTheme());
+        Dialog dialog = new PopupDialog(activity);
         dialog.setTitle("Menu");
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams full = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams full = activity.menuParams();
 
         box.addView(menuRow("New Folder", () -> {
             dialog.dismiss();
@@ -195,7 +194,7 @@ final class MenuController {
             activity.dialogs.createItemDialog.show();
         }), full);
         box.addView(new View(activity), new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, activity.dp(8)));
+                LinearLayout.LayoutParams.MATCH_PARENT, activity.dp(6)));
         box.addView(toggleRow("Show Hidden", activity.allowHiddenFileDisplay, value -> {
             activity.allowHiddenFileDisplay = value;
             refreshList();
@@ -204,10 +203,22 @@ final class MenuController {
             activity.currentState.foldersFirst = value;
             refreshList();
         }), full);
-        Button sorter = menuRow("Sort by " + AppState.Sort.label(activity.currentState.sortMode), null);
+        final Button sorter = menuRow("", null);
+        final Runnable updateSorter = () -> {
+            final int mode = activity.currentState.sortMode;
+            sorter.setText("Sort by " + AppState.Sort.name(mode));
+            final com.martinmimigames.simplefileexplorer.view.IconDrawable arrow =
+                    new com.martinmimigames.simplefileexplorer.view.IconDrawable(
+                            mode % 2 == 0 ? com.martinmimigames.simplefileexplorer.view.IconDrawable.TRIANGLE_UP
+                                    : com.martinmimigames.simplefileexplorer.view.IconDrawable.TRIANGLE_DOWN,
+                            activity.foregroundColor());
+            arrow.setBounds(0, 0, activity.dp(22), activity.dp(22));
+            sorter.setCompoundDrawables(null, null, arrow, null);
+        };
+        updateSorter.run();
         sorter.setOnClickListener(v -> {
             activity.currentState.sortMode = (activity.currentState.sortMode + 1) % AppState.Sort.COUNT;
-            sorter.setText("Sort by " + AppState.Sort.label(activity.currentState.sortMode));
+            updateSorter.run();
             refreshList();
         });
         box.addView(sorter, full);
@@ -263,19 +274,18 @@ final class MenuController {
             });
         }
 
-        Dialog dialog = new Dialog(activity, activity.getCurrentDialogTheme());
+        Dialog dialog = new PopupDialog(activity);
         dialog.setTitle("More");
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < labels.size(); i++) {
             Runnable action = actions.get(i);
-            Button item = activity.newButton(labels.get(i));
+            Button item = activity.newMenuButton(labels.get(i));
             item.setOnClickListener(v -> {
                 dialog.dismiss();
                 action.run();
             });
-            box.addView(item, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            box.addView(item, activity.menuParams());
         }
         dialog.setContentView(box);
         dialog.show();

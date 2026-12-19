@@ -334,6 +334,21 @@ public class MainActivity extends Activity {
         return button;
     }
 
+    /** Menu button: label on the left, with a gap around it (set via menuParams). */
+    Button newMenuButton(String text) {
+        Button button = newButton(text);
+        button.setGravity(android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
+        button.setPadding(dp(16), dp(10), dp(16), dp(10));
+        return button;
+    }
+
+    LinearLayout.LayoutParams menuParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(dp(8), dp(4), dp(8), dp(4));
+        return lp;
+    }
+
     int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }

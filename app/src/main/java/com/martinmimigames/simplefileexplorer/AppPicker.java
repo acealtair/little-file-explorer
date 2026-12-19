@@ -78,7 +78,7 @@ final class AppPicker {
             return;
         }
 
-        final Dialog dialog = new Dialog(activity, activity.getCurrentDialogTheme());
+        final Dialog dialog = new PopupDialog(activity);
         dialog.setTitle(file.getName());
 
         final LinearLayout base = new LinearLayout(activity);

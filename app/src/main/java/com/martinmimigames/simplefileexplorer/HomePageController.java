@@ -221,10 +221,9 @@ final class HomePageController {
     }
 
     private void showRemoveBookmarkDialog(final File file) {
-        final Dialog dialog = new Dialog(activity, activity.getCurrentDialogTheme());
+        final Dialog dialog = new PopupDialog(activity);
         dialog.setTitle(file.getName());
-        final Button remove = new Button(activity);
-        remove.setText("Remove bookmark");
+        final Button remove = activity.newMenuButton("Remove bookmark");
         remove.setOnClickListener(v -> {
             dialog.dismiss();
             activity.toggleBookmark(file);

@@ -28,6 +28,8 @@ public class IconDrawable extends Drawable {
     public static final int PASTE = 13;
     public static final int BOOKMARK_FILLED = 11;
     public static final int INVERT = 14;
+    public static final int TRIANGLE_UP = 15;
+    public static final int TRIANGLE_DOWN = 16;
 
     private final int type;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -97,6 +99,18 @@ public class IconDrawable extends Drawable {
                 box(canvas, 0.18f, 0.18f, 0.82f, 0.82f);
                 paint.setStyle(Paint.Style.FILL);
                 canvas.drawRect(px(0.18f), py(0.18f), px(0.5f), py(0.82f), paint);
+                paint.setStyle(Paint.Style.STROKE);
+                break;
+            case TRIANGLE_UP:
+            case TRIANGLE_DOWN:
+                final Path tri = new Path();
+                final boolean up = type == TRIANGLE_UP;
+                tri.moveTo(px(0.5f), py(up ? 0.2f : 0.8f));
+                tri.lineTo(px(0.85f), py(up ? 0.78f : 0.22f));
+                tri.lineTo(px(0.15f), py(up ? 0.78f : 0.22f));
+                tri.close();
+                paint.setStyle(Paint.Style.FILL);
+                canvas.drawPath(tri, paint);
                 paint.setStyle(Paint.Style.STROKE);
                 break;
             case PASTE:
