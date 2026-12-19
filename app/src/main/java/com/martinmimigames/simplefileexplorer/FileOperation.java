@@ -2,6 +2,7 @@ package com.martinmimigames.simplefileexplorer;
 
 import android.content.Context;
 import android.os.Build;
+import android.os.Environment;
 import mg.utils.notify.ToastHelper;
 
 import java.io.*;
@@ -17,27 +18,51 @@ import java.util.Objects;
 public class FileOperation {
 
     public static File[] getAllStorages(final Context context) {
+        final ArrayList<File> result = new ArrayList<>();
+        File primary = Environment.getExternalStorageDirectory();
+        if (primary == null) primary = new File("/storage/emulated/0");
+        result.add(primary.getAbsoluteFile());
+
+        // SD card: ask the platform first, then look at the usual mount names (/storage/extSdCard and friends)
+        final ArrayList<File> found = new ArrayList<>();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            File[] paths = context.getExternalFilesDirs(null);
-            var pathArray = new ArrayList<File>();
-            for (File file : paths) {
-                if (file == null) continue;
-                final String path = file.getAbsolutePath();
-                pathArray.add(new File(path.substring(0, path.lastIndexOf("/Android/") + 1)).getAbsoluteFile());
+            try {
+                for (File dir : context.getExternalFilesDirs(null)) {
+                    if (dir == null) continue;
+                    final String path = dir.getAbsolutePath();
+                    final int cut = path.lastIndexOf("/Android/");
+                    if (cut > 0) found.add(new File(path.substring(0, cut)));
+                }
+            } catch (RuntimeException ignored) {
             }
-            paths = new File[pathArray.size()];
-            for (int i = 0; i < pathArray.size(); i++) {
-                paths[i] = pathArray.get(i);
-            }
-            return paths;
-        } else {
-            final File primary = new File(Objects.requireNonNull(System.getenv("EXTERNAL_STORAGE"))).getAbsoluteFile();
-            final String secondary = System.getenv("SECONDARY_STORAGE");
-            if (secondary != null)
-                return new File[]{primary, new File(secondary).getAbsoluteFile()};
-            else
-                return new File[]{primary};
         }
+        final String secondary = System.getenv("SECONDARY_STORAGE");
+        if (secondary != null) for (String path : secondary.split(":")) found.add(new File(path));
+        final String[] names = {"extSdCard", "sdcard1", "external_sd", "external_SD", "ext_sd", "sdcard0", "MicroSD"};
+        for (String name : names) {
+            found.add(new File("/storage", name));
+            found.add(new File("/mnt", name));
+        }
+        final File[] mounts = new File("/storage").listFiles();
+        if (mounts != null) for (File mount : mounts) found.add(mount);
+
+        for (File candidate : found) {
+            final String name = candidate.getName();
+            if (name.equals("emulated") || name.equals("self") || name.equals("knox-emulated")
+                    || name.startsWith("sdcard0")) continue;
+            if (!candidate.isDirectory()) continue;
+            try {
+                if (candidate.getCanonicalFile().equals(primary.getCanonicalFile())) continue;
+                if (candidate.getCanonicalPath().startsWith(primary.getCanonicalPath() + "/")) continue;
+                final File real = candidate.getCanonicalFile();
+                boolean duplicate = false;
+                for (File have : result) if (have.getCanonicalFile().equals(real)) duplicate = true;
+                if (!duplicate && real.list() != null) result.add(candidate.getAbsoluteFile());
+            } catch (java.io.IOException | RuntimeException ignored) {
+            }
+            if (result.size() > 1) break;
+        }
+        return result.toArray(new File[0]);
     }
 
     // ------------------------------------------------------------ root helpers

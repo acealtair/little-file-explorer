@@ -11,6 +11,6 @@
     <item name="inputbg">?android:attr/editTextBackground</item>
     <item name="inputtext">?android:attr/textColorPrimary</item>
     <item name="inputhint">?android:attr/textColorHint</item>
-    <item name="topbarbg">?android:attr/colorBackground</item>
+    <item name="topbarbg">@android:drawable/title_bar</item>
   </style>
 </resources>
