@@ -125,7 +125,7 @@ final class AppPicker {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(activity.dp(10), activity.dp(6), activity.dp(10), activity.dp(6));
-            row.setBackgroundDrawable(activity.newButton("").getBackground());
+            row.setBackgroundDrawable(activity.listRowBackground());
             final ImageView icon = new ImageView(activity);
             icon.setImageDrawable(info.loadIcon(pm));
             row.addView(icon, new LinearLayout.LayoutParams(activity.dp(36), activity.dp(36)));
@@ -145,15 +145,14 @@ final class AppPicker {
                 label.setText(info.loadLabel(pm) + "  \u2713");
                 for (int i = 0; i < list.getChildCount(); i++) {
                     View other = list.getChildAt(i);
-                    if (other != v) ((TextView) ((LinearLayout) other).getChildAt(1))
-                            .setText(((LinearLayout) other).getChildAt(1).getTag().toString());
+                    if (other != v && other instanceof LinearLayout) {
+                        final View otherLabel = ((LinearLayout) other).getChildAt(1);
+                        ((TextView) otherLabel).setText(otherLabel.getTag().toString());
+                    }
                 }
             });
             label.setTag(info.loadLabel(pm).toString());
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(activity.dp(2), activity.dp(1), activity.dp(2), activity.dp(1));
-            list.addView(row, lp);
+            activity.addListRow(list, row);
         }
 
         once.setOnClickListener(v -> {

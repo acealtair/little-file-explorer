@@ -35,8 +35,7 @@
     a:layout_below="@id/rename_error"
     a:layout_toLeftOf="@id/rename_rename"
     a:text="Cancel"
-    tools:ignore="HardcodedText,RtlHardcoded"
-    style="@style/buttonStyle"/>
+    tools:ignore="HardcodedText,RtlHardcoded"/>
 
   <Button
     a:id="@+id/rename_rename"
@@ -45,7 +44,6 @@
     a:layout_below="@id/rename_error"
     a:layout_alignParentRight="true"
     a:text="Rename"
-    tools:ignore="HardcodedText,RtlHardcoded"
-    style="@style/buttonStyle"/>
+    tools:ignore="HardcodedText,RtlHardcoded"/>
 
 </RelativeLayout>

@@ -27,8 +27,8 @@ final class MenuController {
             activity.listItem(activity.currentState.filePath);
     }
 
-    private Button menuRow(String text, Runnable action) {
-        Button item = activity.newMenuButton(text);
+    private TextView menuRow(String text, Runnable action) {
+        TextView item = activity.newListRow(text);
         item.setOnClickListener(v -> {
             if (action != null) action.run();
         });
@@ -39,11 +39,12 @@ final class MenuController {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setBackgroundDrawable(activity.newButton("").getBackground());
-        row.setPadding(activity.dp(16), 0, activity.dp(14), 0);
+        row.setBackgroundDrawable(activity.listRowBackground());
+        row.setMinimumHeight(activity.dp(48));
+        row.setPadding(activity.dp(16), 0, activity.dp(12), 0);
         TextView label = new TextView(activity);
         label.setText(text);
-        label.setTextSize(18);
+        label.setTextSize(17);
         row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         CheckBox box = new CheckBox(activity);
         box.setChecked(checked);
@@ -179,27 +180,23 @@ final class MenuController {
         dialog.setTitle("Menu");
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams full = activity.menuParams();
-
-        box.addView(menuRow("New Folder", () -> {
+        activity.addListRow(box, menuRow("New Folder", () -> {
             dialog.dismiss();
             activity.dialogs.createDirectoryDialog.show();
-        }), full);
-        box.addView(menuRow("New Item", () -> {
+        }));
+        activity.addListRow(box, menuRow("New Item", () -> {
             dialog.dismiss();
             activity.dialogs.createItemDialog.show();
-        }), full);
-        box.addView(new View(activity), new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, activity.dp(6)));
-        box.addView(toggleRow("Show Hidden", activity.allowHiddenFileDisplay, value -> {
+        }));
+        activity.addListRow(box, toggleRow("Show Hidden", activity.allowHiddenFileDisplay, value -> {
             activity.allowHiddenFileDisplay = value;
             refreshList();
-        }), full);
-        box.addView(toggleRow("Folders first", activity.currentState.foldersFirst, value -> {
+        }));
+        activity.addListRow(box, toggleRow("Folders first", activity.currentState.foldersFirst, value -> {
             activity.currentState.foldersFirst = value;
             refreshList();
-        }), full);
-        final Button sorter = menuRow("", null);
+        }));
+        final TextView sorter = menuRow("", null);
         final Runnable updateSorter = () -> {
             final int mode = activity.currentState.sortMode;
             sorter.setText("Sort by " + AppState.Sort.name(mode));
@@ -208,7 +205,7 @@ final class MenuController {
                             mode % 2 == 0 ? com.martinmimigames.simplefileexplorer.view.IconDrawable.TRIANGLE_UP
                                     : com.martinmimigames.simplefileexplorer.view.IconDrawable.TRIANGLE_DOWN,
                             activity.foregroundColor());
-            arrow.setBounds(0, 0, activity.dp(22), activity.dp(22));
+            arrow.setBounds(0, 0, activity.dp(20), activity.dp(20));
             sorter.setCompoundDrawables(null, null, arrow, null);
         };
         updateSorter.run();
@@ -217,7 +214,7 @@ final class MenuController {
             updateSorter.run();
             refreshList();
         });
-        box.addView(sorter, full);
+        activity.addListRow(box, sorter);
         dialog.setContentView(box);
         dialog.show();
     }
@@ -282,12 +279,12 @@ final class MenuController {
         box.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < labels.size(); i++) {
             Runnable action = actions.get(i);
-            Button item = activity.newMenuButton(labels.get(i));
+            TextView item = activity.newListRow(labels.get(i));
             item.setOnClickListener(v -> {
                 dialog.dismiss();
                 action.run();
             });
-            box.addView(item, activity.menuParams());
+            activity.addListRow(box, item);
         }
         dialog.setContentView(box);
         dialog.show();

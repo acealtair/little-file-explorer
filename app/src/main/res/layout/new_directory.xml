@@ -25,8 +25,7 @@
     a:layout_below="@id/new_directory_name"
     a:layout_toLeftOf="@id/new_directory_create"
     a:text="Cancel"
-    tools:ignore="HardcodedText,RtlHardcoded"
-    style="@style/buttonStyle"/>
+    tools:ignore="HardcodedText,RtlHardcoded"/>
 
   <Button
     a:id="@+id/new_directory_create"
@@ -35,7 +34,6 @@
     a:layout_below="@id/new_directory_name"
     a:layout_alignParentRight="true"
     a:text="Create"
-    tools:ignore="HardcodedText,RtlHardcoded"
-    style="@style/buttonStyle"/>
+    tools:ignore="HardcodedText,RtlHardcoded"/>
 
 </RelativeLayout>

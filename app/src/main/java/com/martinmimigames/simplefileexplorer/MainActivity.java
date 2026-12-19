@@ -437,6 +437,40 @@ public class MainActivity extends Activity {
         return button;
     }
 
+    /** Highlight for popup list rows: faint while pressed, a little stronger when picked. */
+    android.graphics.drawable.Drawable listRowBackground() {
+        final int rgb = foregroundColor() & 0x00FFFFFF;
+        final android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed}, new android.graphics.drawable.ColorDrawable(rgb | 0x33000000));
+        states.addState(new int[]{android.R.attr.state_selected}, new android.graphics.drawable.ColorDrawable(rgb | 0x26000000));
+        states.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(0));
+        return states;
+    }
+
+    /** Plain text row for popup lists: no box, just a line between rows. */
+    TextView newListRow(CharSequence text) {
+        final TextView row = new TextView(this);
+        row.setText(text);
+        row.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
+        row.setGravity(android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), 0, dp(16), 0);
+        row.setMinHeight(dp(48));
+        row.setClickable(true);
+        row.setBackgroundDrawable(listRowBackground());
+        return row;
+    }
+
+    /** adds a row to a vertical list, with a thin line above it when it is not the first */
+    void addListRow(LinearLayout list, View row) {
+        if (list.getChildCount() > 0) {
+            final View line = new View(this);
+            line.setBackgroundColor((foregroundColor() & 0x00FFFFFF) | 0x22000000);
+            list.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
+        }
+        list.addView(row, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
     /** Menu button: label on the left, with a gap around it (set via menuParams). */
     Button newMenuButton(String text) {
         Button button = newButton(text);
