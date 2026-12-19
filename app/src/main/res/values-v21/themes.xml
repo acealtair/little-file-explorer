@@ -1,28 +1,5 @@
 <resources>
 
-  <style name="app_theme.material_dark" parent="@android:style/Theme.Material">
-    <item name="android:windowNoTitle">true</item>
-    <item name="android:windowActionBar">false</item>
-    <item name="background">#303030</item>
-    <item name="foreground">#FFFFFF</item>
-    <item name="buttonBackground">#424242</item>
-    <item name="topbarbg">#212121</item>
-    <item name="panelbg">#303030</item>
-  </style>
-
-  <style name="app_theme.material_light" parent="@android:style/Theme.Material.Light">
-    <item name="android:windowNoTitle">true</item>
-    <item name="android:windowActionBar">false</item>
-    <item name="background">#FAFAFA</item>
-    <item name="foreground">#212121</item>
-    <item name="buttonBackground">#E0E0E0</item>
-    <item name="topbarbg">#EEEEEE</item>
-    <item name="panelbg">#FAFAFA</item>
-  </style>
-
-  <style name="app_theme.dialog.material_dark" parent="@android:style/Theme.Material.Dialog"/>
-  <style name="app_theme.dialog.material_light" parent="@android:style/Theme.Material.Light.Dialog"/>
-
   <style name="app_theme.system" parent="@android:style/Theme.DeviceDefault">
     <item name="android:windowNoTitle">true</item>
     <item name="android:windowActionBar">false</item>
@@ -30,6 +7,9 @@
     <item name="foreground">?android:attr/textColorPrimary</item>
     <item name="buttonBackground">?android:attr/colorBackground</item>
     <item name="panelbg">?android:attr/colorBackground</item>
+    <item name="inputbg">?android:attr/editTextBackground</item>
+    <item name="inputtext">?android:attr/textColorPrimary</item>
+    <item name="inputhint">?android:attr/textColorHint</item>
     <item name="topbarbg">?android:attr/colorBackground</item>
   </style>
 </resources>

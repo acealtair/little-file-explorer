@@ -194,9 +194,7 @@ public class MainActivity extends Activity {
             case AppState.Theme.BASIC_LIGHT: return R.style.app_theme_light;
             case AppState.Theme.HOLO: return R.style.app_theme_holo;
             case AppState.Theme.HOLO_WALLPAPER: return R.style.app_theme_holo_wallpaper;
-            case AppState.Theme.MATERIAL_LIGHT: return R.style.app_theme_material_light;
-            case AppState.Theme.MATERIAL_DARK: return R.style.app_theme_material_dark;
-            case AppState.Theme.SYSTEM: return R.style.app_theme_system;
+            case AppState.Theme.NATIVE: return R.style.app_theme_system;
             default: return R.style.app_theme_default;
         }
     }
@@ -206,9 +204,7 @@ public class MainActivity extends Activity {
             case AppState.Theme.BASIC_LIGHT: return R.style.app_theme_dialog_light;
             case AppState.Theme.HOLO:
             case AppState.Theme.HOLO_WALLPAPER: return R.style.app_theme_dialog_holo;
-            case AppState.Theme.MATERIAL_LIGHT: return R.style.app_theme_dialog_material_light;
-            case AppState.Theme.MATERIAL_DARK: return R.style.app_theme_dialog_material_dark;
-            case AppState.Theme.SYSTEM:
+            case AppState.Theme.NATIVE:
                 if (Build.VERSION.SDK_INT >= 14) {
                     // before Android 10 the device default theme is dark; from 10 it follows dark mode
                     final boolean night = (getResources().getConfiguration().uiMode
@@ -605,7 +601,31 @@ public class MainActivity extends Activity {
     }
 
     void setViewVisibility(int id, int visibility) {
-        runOnUiThread(() -> findViewById(id).setVisibility(visibility));
+        runOnUiThread(() -> {
+            findViewById(id).setVisibility(visibility);
+            if (id == R.id.select_operation || id == R.id.paste_operation) updateBottomSpace();
+        });
+    }
+
+    /** The selection / paste bar sits over the bottom of the screen, so the list and home page end above it. */
+    private void updateBottomSpace() {
+        final View select = findViewById(R.id.select_operation);
+        final View paste = findViewById(R.id.paste_operation);
+        final View bar = select.getVisibility() == View.VISIBLE ? select
+                : paste.getVisibility() == View.VISIBLE ? paste : null;
+        int height = 0;
+        if (bar != null) {
+            bar.measure(View.MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().widthPixels, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            height = bar.getMeasuredHeight();
+        }
+        for (int id : new int[]{R.id.list_scroll, R.id.home_scroll}) {
+            final View view = findViewById(id);
+            final android.widget.RelativeLayout.LayoutParams params =
+                    (android.widget.RelativeLayout.LayoutParams) view.getLayoutParams();
+            params.bottomMargin = height;
+            view.setLayoutParams(params);
+        }
     }
 
     /**

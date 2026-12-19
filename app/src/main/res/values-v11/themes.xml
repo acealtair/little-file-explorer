@@ -9,6 +9,10 @@
     <item name="buttonBackground">#444444</item>
     <item name="topbarbg">#222222</item>
     <item name="panelbg">#000000</item>
+    <item name="sharptiles">true</item>
+    <item name="inputbg">?android:attr/editTextBackground</item>
+    <item name="inputtext">?android:attr/textColorPrimary</item>
+    <item name="inputhint">?android:attr/textColorHint</item>
   </style>
 
   <!-- Holo with the home wallpaper behind the file list. Only the list itself is see-through:
@@ -22,9 +26,17 @@
     <item name="topbarbg">#FF202020</item>
     <item name="panelbg">#FF101010</item>
     <item name="tilebg">#FF2A2A2A</item>
+    <item name="sharptiles">true</item>
+    <item name="inputbg">?android:attr/editTextBackground</item>
+    <item name="inputtext">?android:attr/textColorPrimary</item>
+    <item name="inputhint">?android:attr/textColorHint</item>
   </style>
 
-  <style name="app_theme.dialog.holo" parent="@android:style/Theme.Holo.Dialog"/>
+  <style name="app_theme.dialog.holo" parent="@android:style/Theme.Holo.Dialog">
+    <item name="inputbg">?android:attr/editTextBackground</item>
+    <item name="inputtext">?android:attr/textColorPrimary</item>
+    <item name="inputhint">?android:attr/textColorHint</item>
+  </style>
 
   <!-- System default on Android 3.x: Holo was the platform theme -->
   <style name="app_theme.system" parent="@android:style/Theme.Holo">
@@ -35,5 +47,8 @@
     <item name="buttonBackground">?android:attr/colorBackground</item>
     <item name="topbarbg">?android:attr/colorBackground</item>
     <item name="panelbg">?android:attr/colorBackground</item>
+    <item name="inputbg">?android:attr/editTextBackground</item>
+    <item name="inputtext">?android:attr/textColorPrimary</item>
+    <item name="inputhint">?android:attr/textColorHint</item>
   </style>
 </resources>

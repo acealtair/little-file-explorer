@@ -8,6 +8,9 @@
     <item name="foreground">?android:attr/textColorPrimary</item>
     <item name="buttonBackground">?android:attr/colorBackground</item>
     <item name="panelbg">?android:attr/colorBackground</item>
+    <item name="inputbg">?android:attr/editTextBackground</item>
+    <item name="inputtext">?android:attr/textColorPrimary</item>
+    <item name="inputhint">?android:attr/textColorHint</item>
     <item name="topbarbg">?android:attr/colorBackgroundFloating</item>
   </style>
 </resources>

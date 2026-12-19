@@ -155,16 +155,19 @@ final class HomePageController {
 
     /** rounded tile in the theme's text color at low opacity, a bit stronger while pressed */
     private android.graphics.drawable.Drawable tileBackground() {
+        final android.util.TypedValue sharp = new android.util.TypedValue();
+        final int radius = (activity.getTheme().resolveAttribute(R.attr.sharptiles, sharp, true) && sharp.data != 0)
+                ? 0 : activity.dp(12);
         final android.util.TypedValue solid = new android.util.TypedValue();
         if (activity.getTheme().resolveAttribute(R.attr.tilebg, solid, true)
                 && solid.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
                 && solid.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) {
             final android.graphics.drawable.GradientDrawable fill = new android.graphics.drawable.GradientDrawable();
             fill.setColor(solid.data);
-            fill.setCornerRadius(activity.dp(12));
+            fill.setCornerRadius(radius);
             final android.graphics.drawable.GradientDrawable press = new android.graphics.drawable.GradientDrawable();
             press.setColor(solid.data + 0x00181818);
-            press.setCornerRadius(activity.dp(12));
+            press.setCornerRadius(radius);
             final android.graphics.drawable.StateListDrawable opaque = new android.graphics.drawable.StateListDrawable();
             opaque.addState(new int[]{android.R.attr.state_pressed}, press);
             opaque.addState(new int[]{}, fill);
@@ -173,10 +176,10 @@ final class HomePageController {
         final int rgb = activity.foregroundColor() & 0x00FFFFFF;
         final android.graphics.drawable.GradientDrawable normal = new android.graphics.drawable.GradientDrawable();
         normal.setColor(rgb | 0x22000000);
-        normal.setCornerRadius(activity.dp(12));
+        normal.setCornerRadius(radius);
         final android.graphics.drawable.GradientDrawable pressed = new android.graphics.drawable.GradientDrawable();
         pressed.setColor(rgb | 0x44000000);
-        pressed.setCornerRadius(activity.dp(12));
+        pressed.setCornerRadius(radius);
         final android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
         states.addState(new int[]{android.R.attr.state_pressed}, pressed);
         states.addState(new int[]{}, normal);

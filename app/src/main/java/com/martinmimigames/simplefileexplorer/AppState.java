@@ -23,14 +23,12 @@ final class AppState {
 
         /** Themes, in the order the Settings button cycles through them. */
         static final class Theme {
-            static final int BASIC_DARK = 0;
-            static final int BASIC_LIGHT = 1;
+            static final int BASIC_LIGHT = 0;
+            static final int BASIC_DARK = 1;
             static final int HOLO = 2;
             static final int HOLO_WALLPAPER = 3;
-            static final int MATERIAL_LIGHT = 4;
-            static final int MATERIAL_DARK = 5;
-            static final int SYSTEM = 6;
-            static final int COUNT = 7;
+            static final int NATIVE = 4;
+            static final int COUNT = 5;
 
             /** themes that need a newer Android are skipped on older ones */
             static boolean available(int theme) {
@@ -38,9 +36,6 @@ final class AppState {
                     case HOLO:
                     case HOLO_WALLPAPER:
                         return Build.VERSION.SDK_INT >= 11;
-                    case MATERIAL_LIGHT:
-                    case MATERIAL_DARK:
-                        return Build.VERSION.SDK_INT >= 21;
                     default:
                         return theme >= 0 && theme < COUNT;
                 }
@@ -59,9 +54,7 @@ final class AppState {
                     case BASIC_LIGHT: return "Basic Light";
                     case HOLO: return "Holo";
                     case HOLO_WALLPAPER: return "Holo Wallpaper";
-                    case MATERIAL_LIGHT: return "Material Light";
-                    case MATERIAL_DARK: return "Material Dark";
-                    case SYSTEM: return "System Default";
+                    case NATIVE: return "Native";
                     default: return "Basic Dark";
                 }
             }
