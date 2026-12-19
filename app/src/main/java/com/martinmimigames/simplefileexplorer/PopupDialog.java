@@ -15,6 +15,19 @@ final class PopupDialog extends Dialog {
     @Override
     public void show() {
         super.show();
+        // Basic themes: our own window background, with corners following the Rounded corners setting.
+        // Native keeps the platform's drawing.
+        if (activity.currentState.theme != AppState.Theme.NATIVE && getWindow() != null) {
+            final android.util.TypedValue color = new android.util.TypedValue();
+            if (getContext().getTheme().resolveAttribute(R.attr.background, color, true)
+                    && color.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                    && color.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) {
+                final android.graphics.drawable.GradientDrawable back = new android.graphics.drawable.GradientDrawable();
+                back.setColor(color.data | 0xFF000000);
+                back.setCornerRadius(activity.roundedCorners ? activity.dp(12) : 0);
+                getWindow().setBackgroundDrawable(back);
+            }
+        }
         final int screen = activity.getResources().getDisplayMetrics().widthPixels;
         final int width = Math.min(activity.dp(340), (int) (screen * 0.85f));
         // the platform's title is too big for these short popups

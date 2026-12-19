@@ -317,6 +317,21 @@ public class MainActivity extends Activity {
                 array.recycle();
             }
 
+            // some platform versions do not expose those through attributes: read them off a real dialog window
+            if (title == null || body == null) {
+                final android.app.Dialog sample = new android.app.Dialog(this, getCurrentDialogTheme());
+                sample.setTitle(" ");
+                sample.setContentView(new View(this));
+                final View label = sample.findViewById(android.R.id.title);
+                if (title == null && label != null) {
+                    final View strip = label.getParent() instanceof View ? (View) label.getParent() : null;
+                    if (strip != null && strip.getBackground() != null) title = strip.getBackground();
+                    else if (label.getBackground() != null) title = label.getBackground();
+                }
+                if (body == null && sample.getWindow() != null)
+                    body = sample.getWindow().getDecorView().getBackground();
+            }
+
             if (title != null) {
                 for (int id : new int[]{R.id.header, R.id.select_bar, R.id.path_bar, R.id.select_operation,
                         R.id.paste_operation, R.id.settings_header})
@@ -324,7 +339,14 @@ public class MainActivity extends Activity {
             }
             if (body != null) {
                 giveLook(R.id.settings_screen, body);
-                giveLook(R.id.sidebar, body);
+                // the panel is a flat colour: the dialog frame drawing looks wrong at this size
+                final android.graphics.Bitmap probe = android.graphics.Bitmap.createBitmap(40, 40, android.graphics.Bitmap.Config.ARGB_8888);
+                final android.graphics.drawable.Drawable copy = body.getConstantState().newDrawable();
+                copy.setBounds(0, 0, 40, 40);
+                copy.draw(new android.graphics.Canvas(probe));
+                final View sidebarView = findViewById(R.id.sidebar);
+                if (sidebarView != null)
+                    sidebarView.setBackgroundColor(probe.getPixel(20, 20) | 0xFF000000);
                 final View root = ((ViewGroup) findViewById(android.R.id.content)).getChildAt(0);
                 if (root != null && body.getConstantState() != null)
                     root.setBackgroundDrawable(body.getConstantState().newDrawable());
