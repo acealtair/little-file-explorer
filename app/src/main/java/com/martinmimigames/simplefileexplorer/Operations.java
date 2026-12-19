@@ -42,9 +42,24 @@ final class Operations {
         label.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         label.setText("Working...");
         box.addView(label);
-        final ProgressBar bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
-        bar.setIndeterminate(true);
+        final View bar;
+        final java.util.function.IntConsumer setProgress;
+        final Runnable determinate;
+        if (activity.currentState.theme == AppState.Theme.NATIVE) {
+            final ProgressBar platform = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+            platform.setMax(1000);
+            platform.setIndeterminate(true);
+            bar = platform;
+            setProgress = platform::setProgress;
+            determinate = () -> platform.setIndeterminate(false);
+        } else {
+            final com.martinmimigames.simplefileexplorer.view.FlatProgressBar flat =
+                    new com.martinmimigames.simplefileexplorer.view.FlatProgressBar(
+                            activity, activity.foregroundColor(), activity.roundedCorners);
+            bar = flat;
+            setProgress = flat::setProgress;
+            determinate = () -> flat.setIndeterminate(false);
+        }
         final LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         barParams.topMargin = activity.dp(8);
@@ -65,8 +80,8 @@ final class Operations {
             public void run() {
                 final long total = progress.total;
                 if (total > 0) {
-                    bar.setIndeterminate(false);
-                    bar.setProgress((int) Math.min(1000, progress.done * 1000 / total));
+                    determinate.run();
+                    setProgress.accept((int) Math.min(1000, progress.done * 1000 / total));
                 }
                 final String name = progress.label;
                 if (name != null && name.length() > 0) label.setText(name);
