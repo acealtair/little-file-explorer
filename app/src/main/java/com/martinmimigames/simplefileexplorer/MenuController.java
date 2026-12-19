@@ -123,25 +123,12 @@ final class MenuController {
             mg.utils.notify.ToastHelper.showShort(activity,
                     cleared == 0 ? "No default apps were set" : "Default apps cleared");
         });
-        ((TextView) activity.findViewById(R.id.menu_toggle_theme)).setText("Theme: " + switch (activity.currentState.theme) {
-            case AppState.Theme.LIGHT_THEME -> "Light";
-            case AppState.Theme.SYSTEM_THEME -> "System";
-            default -> "Dark";
-        });
-        activity.findViewById(R.id.menu_toggle_theme).setOnClickListener(v -> {
-            activity.currentState.theme = switch (activity.currentState.theme) {
-                case AppState.Theme.LIGHT_THEME -> AppState.Theme.DARK_THEME;
-                case AppState.Theme.DARK_THEME -> (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.FROYO)
-                        ? AppState.Theme.SYSTEM_THEME : AppState.Theme.LIGHT_THEME;
-                default -> AppState.Theme.LIGHT_THEME;
-            };
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.HONEYCOMB) {
-                activity.setTheme(activity.currentState.theme == AppState.Theme.LIGHT_THEME
-                        ? R.style.app_theme_light : R.style.app_theme_default);
-                activity.recreate();
-            } else {
-                mg.utils.notify.ToastHelper.showShort(activity, "relaunch app to apply");
-            }
+        final TextView themeButton = activity.findViewById(R.id.menu_toggle_theme);
+        themeButton.setText("Theme: " + AppState.Theme.label(activity.currentState.theme));
+        themeButton.setOnClickListener(v -> {
+            activity.currentState.theme = AppState.Theme.next(activity.currentState.theme);
+            themeButton.setText("Theme: " + AppState.Theme.label(activity.currentState.theme));
+            activity.applyThemeChange();
         });
     }
 

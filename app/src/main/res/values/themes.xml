@@ -4,12 +4,15 @@
   <attr name="foreground"/>
   <attr name="buttonBackground"/>
   <attr name="topbarbg"/>
+  <!-- background of full-screen panels such as Settings (opaque even when the window shows the wallpaper) -->
+  <attr name="panelbg"/>
 
   <style name="app_theme.default" parent="@android:style/Theme.Light.NoTitleBar">
     <item name="background">#2C2C2C</item>
     <item name="foreground">#EDEDED</item>
     <item name="buttonBackground">#5F5F5F</item>
     <item name="topbarbg">#3c3c3c</item>
+    <item name="panelbg">#2C2C2C</item>
 
     <item name="android:background">@android:color/transparent</item>
     <item name="android:colorForeground">?attr/foreground</item>
@@ -51,6 +54,17 @@
     <item name="foreground">#313131</item>
     <item name="buttonBackground">#D2D2D2</item>
     <item name="topbarbg">#EcEcEc</item>
+    <item name="panelbg">#F0F0F0</item>
   </style>
+
+  <!-- Fallbacks for devices that lack the platform theme (never offered there); platform versions live in values-vNN -->
+  <style name="app_theme.holo" parent="app_theme.default"/>
+  <style name="app_theme.holo_wallpaper" parent="app_theme.default"/>
+  <style name="app_theme.material_light" parent="app_theme.light"/>
+  <style name="app_theme.material_dark" parent="app_theme.default"/>
+  <style name="app_theme.system" parent="app_theme.default"/>
+  <style name="app_theme.dialog.holo" parent="app_theme.dialog"/>
+  <style name="app_theme.dialog.material_light" parent="app_theme.dialog.light"/>
+  <style name="app_theme.dialog.material_dark" parent="app_theme.dialog"/>
 
 </resources>

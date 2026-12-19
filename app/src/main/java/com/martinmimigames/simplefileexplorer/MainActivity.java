@@ -141,7 +141,8 @@ public class MainActivity extends Activity {
             currentState.sortMode = AppState.Sort.NAME_UP;
         currentState.foldersFirst = save.getBoolean(Preferences.FOLDERS_FIRST_KEY, true);
         recentsDays = save.getInt(Preferences.RECENTS_DAYS_KEY, DEFAULT_RECENTS_DAYS);
-        currentState.theme = save.getInt(Preferences.THEME_KEY, (Build.VERSION.SDK_INT >= Build.VERSION_CODES.FROYO) ? AppState.Theme.SYSTEM_THEME : AppState.Theme.DARK_THEME);
+        currentState.theme = save.getInt(Preferences.THEME_KEY, AppState.Theme.BASIC_DARK);
+        if (!AppState.Theme.available(currentState.theme)) currentState.theme = AppState.Theme.BASIC_DARK;
 
         loadTabs(save);
         loadBookmarks(save);
@@ -185,19 +186,47 @@ public class MainActivity extends Activity {
     }
 
     private int getCurrentTheme() {
-        int theme = currentState.theme;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.FROYO && currentState.theme == AppState.Theme.SYSTEM_THEME) {
-            theme = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        switch (currentState.theme) {
+            case AppState.Theme.BASIC_LIGHT: return R.style.app_theme_light;
+            case AppState.Theme.HOLO: return R.style.app_theme_holo;
+            case AppState.Theme.HOLO_WALLPAPER: return R.style.app_theme_holo_wallpaper;
+            case AppState.Theme.MATERIAL_LIGHT: return R.style.app_theme_material_light;
+            case AppState.Theme.MATERIAL_DARK: return R.style.app_theme_material_dark;
+            case AppState.Theme.SYSTEM: return R.style.app_theme_system;
+            default: return R.style.app_theme_default;
         }
-        return (theme == AppState.Theme.LIGHT_THEME) ? R.style.app_theme_light : R.style.app_theme_default;
     }
 
     int getCurrentDialogTheme() {
-        int theme = currentState.theme;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.FROYO && currentState.theme == AppState.Theme.SYSTEM_THEME) {
-            theme = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        switch (currentState.theme) {
+            case AppState.Theme.BASIC_LIGHT: return R.style.app_theme_dialog_light;
+            case AppState.Theme.HOLO:
+            case AppState.Theme.HOLO_WALLPAPER: return R.style.app_theme_dialog_holo;
+            case AppState.Theme.MATERIAL_LIGHT: return R.style.app_theme_dialog_material_light;
+            case AppState.Theme.MATERIAL_DARK: return R.style.app_theme_dialog_material_dark;
+            case AppState.Theme.SYSTEM:
+                if (Build.VERSION.SDK_INT >= 14) {
+                    // before Android 10 the device default theme is dark; from 10 it follows dark mode
+                    final boolean night = (getResources().getConfiguration().uiMode
+                            & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+                    return (Build.VERSION.SDK_INT < 29 || night)
+                            ? android.R.style.Theme_DeviceDefault_Dialog
+                            : android.R.style.Theme_DeviceDefault_Light_Dialog;
+                }
+                return android.R.style.Theme_Dialog;
+            default: return R.style.app_theme_dialog;
         }
-        return (theme == AppState.Theme.LIGHT_THEME) ? R.style.app_theme_dialog_light : R.style.app_theme_dialog;
+    }
+
+    /** Applies the theme chosen in Settings: back to the home page, then rebuild with the new theme. */
+    void applyThemeChange() {
+        tabController.resetCurrentToHome();
+        preferences.getSharedPreferences().edit().putInt(Preferences.THEME_KEY, currentState.theme).commit();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.HONEYCOMB) {
+            recreate();
+        } else {
+            ToastHelper.showShort(this, "relaunch app to apply");
+        }
     }
 
     @Override
@@ -398,6 +427,12 @@ public class MainActivity extends Activity {
         if (getTheme().resolveAttribute(R.attr.foreground, tv, true)
                 && tv.type >= TypedValue.TYPE_FIRST_COLOR_INT && tv.type <= TypedValue.TYPE_LAST_COLOR_INT)
             return tv.data;
+        if (tv.resourceId != 0) {
+            try {
+                return getResources().getColorStateList(tv.resourceId).getDefaultColor();
+            } catch (Resources.NotFoundException ignored) {
+            }
+        }
         return 0xFFEDEDED;
     }
 

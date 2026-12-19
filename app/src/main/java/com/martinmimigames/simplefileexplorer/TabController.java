@@ -46,6 +46,12 @@ final class TabController {
     }
 
 
+    /** makes the current tab point at Home (used when the theme changes and the screen rebuilds) */
+    void resetCurrentToHome() {
+        tabs.get(currentTab).path = "";
+        activity.currentState.filePath = null;
+    }
+
     String currentPath() {
         return tabs.get(currentTab).path;
     }

@@ -21,16 +21,50 @@ final class AppState {
     int theme;
     byte mode;
 
-        @TargetApi(Build.VERSION_CODES.FROYO)
+        /** Themes, in the order the Settings button cycles through them. */
         static final class Theme {
+            static final int BASIC_DARK = 0;
+            static final int BASIC_LIGHT = 1;
+            static final int HOLO = 2;
+            static final int HOLO_WALLPAPER = 3;
+            static final int MATERIAL_LIGHT = 4;
+            static final int MATERIAL_DARK = 5;
+            static final int SYSTEM = 6;
+            static final int COUNT = 7;
 
-            @SuppressLint("InlinedApi")
-            static final int LIGHT_THEME = Configuration.UI_MODE_NIGHT_NO;
-            @SuppressLint("InlinedApi")
-            static final int DARK_THEME = Configuration.UI_MODE_NIGHT_YES;
-            @TargetApi(Build.VERSION_CODES.FROYO)
-            static final int SYSTEM_THEME = -1;
+            /** themes that need a newer Android are skipped on older ones */
+            static boolean available(int theme) {
+                switch (theme) {
+                    case HOLO:
+                    case HOLO_WALLPAPER:
+                        return Build.VERSION.SDK_INT >= 11;
+                    case MATERIAL_LIGHT:
+                    case MATERIAL_DARK:
+                        return Build.VERSION.SDK_INT >= 21;
+                    default:
+                        return theme >= 0 && theme < COUNT;
+                }
+            }
 
+            static int next(int theme) {
+                int candidate = theme;
+                do {
+                    candidate = (candidate + 1) % COUNT;
+                } while (!available(candidate));
+                return candidate;
+            }
+
+            static String label(int theme) {
+                switch (theme) {
+                    case BASIC_LIGHT: return "Basic Light";
+                    case HOLO: return "Holo";
+                    case HOLO_WALLPAPER: return "Holo Wallpaper";
+                    case MATERIAL_LIGHT: return "Material Light";
+                    case MATERIAL_DARK: return "Material Dark";
+                    case SYSTEM: return "System Default";
+                    default: return "Basic Dark";
+                }
+            }
         }
 
         /** sort modes in the order the menu cycles through them; up = ascending (A-Z, small first, old first) */

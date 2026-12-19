@@ -103,7 +103,7 @@ final class HomePageController {
             final TextView heading = new TextView(activity);
             heading.setText("Bookmarks");
             heading.setTextSize(18);
-            heading.setTextColor(0xFFFFFFFF);
+            heading.setTextColor(activity.foregroundColor());
             heading.setPadding(activity.dp(8), activity.dp(18), activity.dp(8), activity.dp(6));
             content.addView(heading, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));

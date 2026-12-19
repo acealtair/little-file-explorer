@@ -1,0 +1,37 @@
+<resources>
+
+  <!-- Holo (dark) -->
+  <style name="app_theme.holo" parent="@android:style/Theme.Holo">
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:windowActionBar">false</item>
+    <item name="background">#000000</item>
+    <item name="foreground">#FFFFFF</item>
+    <item name="buttonBackground">#444444</item>
+    <item name="topbarbg">#222222</item>
+    <item name="panelbg">#000000</item>
+  </style>
+
+  <!-- Holo with the home wallpaper showing through, like classic Android -->
+  <style name="app_theme.holo_wallpaper" parent="@android:style/Theme.Holo.Wallpaper">
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:windowActionBar">false</item>
+    <item name="background">#00000000</item>
+    <item name="foreground">#FFFFFF</item>
+    <item name="buttonBackground">#66000000</item>
+    <item name="topbarbg">#CC000000</item>
+    <item name="panelbg">#E6000000</item>
+  </style>
+
+  <style name="app_theme.dialog.holo" parent="@android:style/Theme.Holo.Dialog"/>
+
+  <!-- System default on Android 3.x: Holo was the platform theme -->
+  <style name="app_theme.system" parent="@android:style/Theme.Holo">
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:windowActionBar">false</item>
+    <item name="background">?android:attr/colorBackground</item>
+    <item name="foreground">?android:attr/textColorPrimary</item>
+    <item name="buttonBackground">?android:attr/colorBackground</item>
+    <item name="topbarbg">?android:attr/colorBackground</item>
+    <item name="panelbg">?android:attr/colorBackground</item>
+  </style>
+</resources>

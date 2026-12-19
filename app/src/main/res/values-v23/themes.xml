@@ -1,0 +1,12 @@
+<resources>
+
+  <style name="app_theme.system" parent="@android:style/Theme.DeviceDefault">
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:windowActionBar">false</item>
+    <item name="background">?android:attr/colorBackground</item>
+    <item name="foreground">?android:attr/textColorPrimary</item>
+    <item name="buttonBackground">?android:attr/colorBackground</item>
+    <item name="panelbg">?android:attr/colorBackground</item>
+    <item name="topbarbg">?android:attr/colorBackgroundFloating</item>
+  </style>
+</resources>
