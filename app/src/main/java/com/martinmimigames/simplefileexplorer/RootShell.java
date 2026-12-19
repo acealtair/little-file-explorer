@@ -16,6 +16,9 @@ import java.util.regex.Pattern;
 final class RootShell {
     private RootShell() {}
 
+    /** mirrors the Settings switch so file operations can fall back to root when the app is locked out */
+    static volatile boolean enabled;
+
     static final class Result {
         final int code;
         final ArrayList<String> lines;
@@ -137,5 +140,34 @@ final class RootShell {
     static boolean remount(String point, boolean writable) {
         final Result result = run("mount -o remount," + (writable ? "rw" : "ro") + " " + quote(point));
         return result != null && result.code == 0;
+    }
+
+    private static boolean ok(String command) {
+        final Result result = run(command);
+        return result != null && result.code == 0;
+    }
+
+    static boolean exists(File file) {
+        return ok("test -e " + quote(file.getPath()));
+    }
+
+    static boolean move(File src, File dst) {
+        return ok("mv " + quote(src.getPath()) + " " + quote(dst.getPath()));
+    }
+
+    static boolean copy(File src, File dst) {
+        return ok("cp -a " + quote(src.getPath()) + " " + quote(dst.getPath()));
+    }
+
+    static boolean delete(File file) {
+        return ok("rm -rf " + quote(file.getPath()));
+    }
+
+    static boolean makeFolder(File folder) {
+        return ok("mkdir -p " + quote(folder.getPath()));
+    }
+
+    static boolean makeFile(File file) {
+        return ok("touch " + quote(file.getPath()));
     }
 }

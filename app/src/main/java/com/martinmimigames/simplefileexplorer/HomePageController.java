@@ -83,8 +83,6 @@ final class HomePageController {
         for (int i = 2; i < storages.length; i++)
             if (activity.folderAccessible(storages[i]))
                 storageTiles.add(new HomeTile(storages[i].getName(), storageInfo(storages[i]), R.drawable.folder_full, storages[i]));
-        if (activity.rootEnabled)
-            storageTiles.add(new HomeTile("Root", "/", R.drawable.folder_full, new File("/")));
         // Permanent shortcuts keep their own first grid.
         addTileRows(content, storageTiles);
         fillRecentsTile(recentsTile);
@@ -157,6 +155,21 @@ final class HomePageController {
 
     /** rounded tile in the theme's text color at low opacity, a bit stronger while pressed */
     private android.graphics.drawable.Drawable tileBackground() {
+        final android.util.TypedValue solid = new android.util.TypedValue();
+        if (activity.getTheme().resolveAttribute(R.attr.tilebg, solid, true)
+                && solid.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                && solid.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) {
+            final android.graphics.drawable.GradientDrawable fill = new android.graphics.drawable.GradientDrawable();
+            fill.setColor(solid.data);
+            fill.setCornerRadius(activity.dp(12));
+            final android.graphics.drawable.GradientDrawable press = new android.graphics.drawable.GradientDrawable();
+            press.setColor(solid.data + 0x00181818);
+            press.setCornerRadius(activity.dp(12));
+            final android.graphics.drawable.StateListDrawable opaque = new android.graphics.drawable.StateListDrawable();
+            opaque.addState(new int[]{android.R.attr.state_pressed}, press);
+            opaque.addState(new int[]{}, fill);
+            return opaque;
+        }
         final int rgb = activity.foregroundColor() & 0x00FFFFFF;
         final android.graphics.drawable.GradientDrawable normal = new android.graphics.drawable.GradientDrawable();
         normal.setColor(rgb | 0x22000000);

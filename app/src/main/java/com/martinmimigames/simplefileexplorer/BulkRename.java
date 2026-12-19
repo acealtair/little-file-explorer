@@ -32,7 +32,7 @@ final class BulkRename {
             final File file = files.get(i);
             targets[i] = new File(file.getParentFile(), base + "_" + (i + 1) + extension);
             // an existing file is fine only if it is one of the files being renamed
-            if (targets[i].exists() && !sources.contains(targets[i].getPath()))
+            if (FileOperation.exists(targets[i]) && !sources.contains(targets[i].getPath()))
                 return targets[i].getName() + " already exists";
         }
 
@@ -44,14 +44,14 @@ final class BulkRename {
             final File file = files.get(i);
             if (file.getPath().equals(targets[i].getPath())) continue;
             temporary[i] = new File(file.getParentFile(), ".rename_" + stamp + "_" + i);
-            if (!file.renameTo(temporary[i])) {
+            if (!FileOperation.rename(file, temporary[i])) {
                 restore(files, temporary);
                 return "Could not rename " + file.getName();
             }
         }
         for (int i = 0; i < count; i++) {
             if (temporary[i] == null) continue;
-            if (!temporary[i].renameTo(targets[i])) {
+            if (!FileOperation.rename(temporary[i], targets[i])) {
                 final String failed = files.get(i).getName();
                 // put the unfinished ones back under their own names
                 final ArrayList<File> rest = new ArrayList<>();
@@ -70,6 +70,6 @@ final class BulkRename {
 
     private static void restore(final List<File> originals, final File[] temporary) {
         for (int i = 0; i < temporary.length; i++)
-            if (temporary[i] != null && temporary[i].exists()) temporary[i].renameTo(originals.get(i));
+            if (temporary[i] != null && FileOperation.exists(temporary[i])) FileOperation.rename(temporary[i], originals.get(i));
     }
 }

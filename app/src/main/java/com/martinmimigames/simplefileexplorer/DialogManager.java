@@ -114,7 +114,7 @@ final class DialogManager {
                             }
                             File src = activity.currentSelectedFiles.get(0);
                             File dst = new File(src.getParent(), name);
-                            if (dst.exists() && !dst.equals(src)) {
+                            if (FileOperation.exists(dst) && !dst.equals(src)) {
                                 showRenameError(name + " already exists");
                                 return;
                             }
@@ -185,8 +185,9 @@ final class DialogManager {
             }
             namer.setText("");
             var folder = new File(activity.currentState.filePath, name);
-            if (!folder.exists()) {
-                folder.mkdirs();
+            if (!FileOperation.exists(folder)) {
+                if (!FileOperation.makeFolder(folder))
+                    ToastHelper.showShort(activity, "Could not create folder");
                 activity.listItem(activity.currentState.filePath);
             } else {
                 ToastHelper.showShort(activity, "Folder already exists");
@@ -210,16 +211,11 @@ final class DialogManager {
                 return;
             }
             var item = new File(activity.currentState.filePath, name);
-            if (item.exists()) {
+            if (FileOperation.exists(item)) {
                 ToastHelper.showShort(activity, "Already exists");
                 return;
             }
-            try {
-                if (!item.createNewFile()) {
-                    ToastHelper.showShort(activity, "Could not create item");
-                    return;
-                }
-            } catch (java.io.IOException e) {
+            if (!FileOperation.makeFile(item)) {
                 ToastHelper.showShort(activity, "Could not create item");
                 return;
             }

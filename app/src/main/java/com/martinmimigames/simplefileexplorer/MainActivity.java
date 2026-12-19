@@ -146,6 +146,7 @@ public class MainActivity extends Activity {
         currentState.theme = save.getInt(Preferences.THEME_KEY, AppState.Theme.BASIC_DARK);
         if (!AppState.Theme.available(currentState.theme)) currentState.theme = AppState.Theme.BASIC_DARK;
         rootEnabled = save.getBoolean(Preferences.ROOT_KEY, false);
+        RootShell.enabled = rootEnabled;
 
         loadTabs(save);
         loadBookmarks(save);
@@ -192,6 +193,7 @@ public class MainActivity extends Activity {
         switch (currentState.theme) {
             case AppState.Theme.BASIC_LIGHT: return R.style.app_theme_light;
             case AppState.Theme.HOLO: return R.style.app_theme_holo;
+            case AppState.Theme.HOLO_WALLPAPER: return R.style.app_theme_holo_wallpaper;
             case AppState.Theme.MATERIAL_LIGHT: return R.style.app_theme_material_light;
             case AppState.Theme.MATERIAL_DARK: return R.style.app_theme_material_dark;
             case AppState.Theme.SYSTEM: return R.style.app_theme_system;
@@ -202,7 +204,8 @@ public class MainActivity extends Activity {
     int getCurrentDialogTheme() {
         switch (currentState.theme) {
             case AppState.Theme.BASIC_LIGHT: return R.style.app_theme_dialog_light;
-            case AppState.Theme.HOLO: return R.style.app_theme_dialog_holo;
+            case AppState.Theme.HOLO:
+            case AppState.Theme.HOLO_WALLPAPER: return R.style.app_theme_dialog_holo;
             case AppState.Theme.MATERIAL_LIGHT: return R.style.app_theme_dialog_material_light;
             case AppState.Theme.MATERIAL_DARK: return R.style.app_theme_dialog_material_dark;
             case AppState.Theme.SYSTEM:
@@ -244,6 +247,7 @@ public class MainActivity extends Activity {
     }
 
     private void afterRootChange() {
+        RootShell.enabled = rootEnabled;
         ((TextView) findViewById(R.id.menu_root_toggle)).setText("Root access: " + (rootEnabled ? "On" : "Off"));
         preferences.getSharedPreferences().edit().putBoolean(Preferences.ROOT_KEY, rootEnabled).commit();
         if (currentState.filePath == null) homePage.build();

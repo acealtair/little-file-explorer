@@ -6,6 +6,8 @@
   <attr name="topbarbg"/>
   <!-- background of full-screen panels such as Settings (opaque even when the window shows the wallpaper) -->
   <attr name="panelbg"/>
+  <!-- home tile color; when a theme leaves it out the tile uses the text color at low opacity -->
+  <attr name="tilebg"/>
 
   <style name="app_theme.default" parent="@android:style/Theme.Light.NoTitleBar">
     <item name="background">#2C2C2C</item>
@@ -59,6 +61,7 @@
 
   <!-- Fallbacks for devices that lack the platform theme (never offered there); platform versions live in values-vNN -->
   <style name="app_theme.holo" parent="app_theme.default"/>
+  <style name="app_theme.holo_wallpaper" parent="app_theme.default"/>
   <style name="app_theme.material_light" parent="app_theme.light"/>
   <style name="app_theme.material_dark" parent="app_theme.default"/>
   <style name="app_theme.system" parent="app_theme.default"/>

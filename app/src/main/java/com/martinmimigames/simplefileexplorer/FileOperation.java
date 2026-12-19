@@ -40,13 +40,52 @@ public class FileOperation {
         }
     }
 
+    // ------------------------------------------------------------ root helpers
+
+    /** root is only used where the app itself is locked out; everything else stays a normal operation */
+    private static boolean cannotWrite(final File file) {
+        final File parent = file.getParentFile();
+        return parent != null && !parent.canWrite();
+    }
+
+    private static boolean rootFor(final File src, final File dst) {
+        return RootShell.enabled && (src instanceof RootFile || cannotWrite(src) || cannotWrite(dst));
+    }
+
+    /** like File.exists(), but also sees files inside folders the app cannot read (when root is on) */
+    public static boolean exists(final File file) {
+        if (file.exists()) return true;
+        return RootShell.enabled && cannotWrite(file) && RootShell.exists(file);
+    }
+
+    public static boolean rename(final File src, final File dst) {
+        if (src.renameTo(dst)) return true;
+        return RootShell.enabled && RootShell.move(src, dst);
+    }
+
+    public static boolean makeFolder(final File folder) {
+        if (folder.mkdirs()) return true;
+        return RootShell.enabled && RootShell.makeFolder(folder);
+    }
+
+    public static boolean makeFile(final File file) {
+        try {
+            if (file.createNewFile()) return true;
+        } catch (IOException ignored) {
+        }
+        return RootShell.enabled && RootShell.makeFile(file);
+    }
+
     public static boolean move(final File src, final File dst) {
         if (dst.equals(src))
             return true;
 
         // add (copy) to back of file/folder name to avoid overwrite
-        if (dst.exists())
+        if (exists(dst))
             return move(src, new File(dst.getParent(), getMiddleName(dst) + "(copy)" + getNameExtension(dst)));
+
+        if (rootFor(src, dst))
+            return RootShell.move(src, dst);
 
         // move logic based on android version, if failed, use copy & delete logic
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -63,22 +102,27 @@ public class FileOperation {
         // if move logic didn't work, try copy & delete
         if (copy(src, dst))
             return delete(src);
-        return false;
+        return RootShell.enabled && RootShell.move(src, dst);
     }
 
     public static boolean copy(final File src, final File dst) {
         // add (copy) to back of file/folder name to avoid overwrite
-        if (dst.exists())
+        if (exists(dst))
             return copy(src, new File(dst.getParent(), getMiddleName(dst) + "(copy)" + getNameExtension(dst)));
+
+        if (RootShell.enabled && (src instanceof RootFile || cannotWrite(dst)))
+            return RootShell.copy(src, dst);
 
         // open & walk directory to copy data
         if (src.isDirectory()) {
+            final File[] children = src.listFiles();
+            if (children == null) return RootShell.enabled && RootShell.copy(src, dst);
             // create required folder to copy to
             if (!dst.mkdir())
-                return false;
+                return RootShell.enabled && RootShell.copy(src, dst);
 
             // copy each item in directory
-            for (File file : Objects.requireNonNull(src.listFiles())) {
+            for (File file : children) {
                 if (!copy(file, new File(dst.getPath(), file.getName())))
                     return false;
             }
@@ -106,9 +150,9 @@ public class FileOperation {
                 }
                 return true;
             } catch (IOException ignored) {
-            } // fall through and return false;
+            } // fall through to the root attempt
         }
-        return false;
+        return RootShell.enabled && RootShell.copy(src, dst);
     }
 
     private static String getMiddleName(final File file) {
@@ -128,12 +172,21 @@ public class FileOperation {
     }
 
     public static boolean delete(final File file) {
+        if (RootShell.enabled && (file instanceof RootFile || cannotWrite(file)))
+            return RootShell.delete(file);
+        if (deleteNormally(file)) return true;
+        return RootShell.enabled && RootShell.delete(file);
+    }
+
+    private static boolean deleteNormally(final File file) {
         try {
             if (file.isFile()) {
                 return file.delete();
             } else if (file.isDirectory()) {
-                for (File subFile : Objects.requireNonNull(file.listFiles())) {
-                    if (!delete(subFile))
+                final File[] subFiles = file.listFiles();
+                if (subFiles == null) return false;
+                for (File subFile : subFiles) {
+                    if (!deleteNormally(subFile))
                         return false;
                 }
                 return file.delete();
