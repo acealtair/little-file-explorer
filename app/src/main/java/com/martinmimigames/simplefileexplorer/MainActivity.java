@@ -294,63 +294,54 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Native theme: bars and panels take the platform's own dialog look (title strip + body), like the popups. */
+    /**
+     * Native theme: bars and panels take the colors of the platform's own popup (title strip + body).
+     * A real dialog window is drawn off screen and sampled, so no frame or padding comes along.
+     */
     private void applyNativeLook() {
         try {
-            final android.content.Context dialogContext =
-                    new android.view.ContextThemeWrapper(this, getCurrentDialogTheme());
-            final android.util.TypedValue value = new android.util.TypedValue();
-            final android.content.res.Resources.Theme theme = dialogContext.getTheme();
+            final android.app.Dialog sample = new android.app.Dialog(this, getCurrentDialogTheme());
+            sample.setTitle(" ");
+            sample.setContentView(new View(this), new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(120)));
+            final View decor = sample.getWindow().getDecorView();
+            final View label = sample.findViewById(android.R.id.title);
+            if (label == null) return;
+            final int width = dp(320);
+            decor.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(dp(600), View.MeasureSpec.AT_MOST));
+            final int height = decor.getMeasuredHeight();
+            decor.layout(0, 0, width, height);
+            final android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888);
+            decor.draw(new android.graphics.Canvas(shot));
 
-            android.graphics.drawable.Drawable body = null;
-            if (theme.resolveAttribute(android.R.attr.windowBackground, value, true)) {
-                if (value.resourceId != 0) body = getResources().getDrawable(value.resourceId);
-                else if (value.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
-                        && value.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT)
-                    body = new android.graphics.drawable.ColorDrawable(value.data);
+            // where the title strip sits inside the window
+            View strip = label.getParent() instanceof View && label.getParent() != decor ? (View) label.getParent() : label;
+            int top = 0, left = 0;
+            for (View v = strip; v != null && v != decor; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+                top += v.getTop();
+                left += v.getLeft();
             }
-            android.graphics.drawable.Drawable title = null;
-            if (theme.resolveAttribute(android.R.attr.windowTitleBackgroundStyle, value, true) && value.resourceId != 0) {
-                final android.content.res.TypedArray array =
-                        dialogContext.obtainStyledAttributes(value.resourceId, new int[]{android.R.attr.background});
-                title = array.getDrawable(0);
-                array.recycle();
-            }
+            final int bottom = top + strip.getHeight();
+            final int x = Math.min(width - 1, left + strip.getWidth() / 2);
+            if (strip.getHeight() < 4 || bottom >= height - 2) return;
+            final int stripTop = shot.getPixel(x, top + 2);
+            final int stripBottom = shot.getPixel(x, bottom - 3);
+            final int body = shot.getPixel(x, bottom + (height - bottom) / 2);
+            if ((stripTop >>> 24) < 0xF0 || (body >>> 24) < 0xF0) return;
 
-            // some platform versions do not expose those through attributes: read them off a real dialog window
-            if (title == null || body == null) {
-                final android.app.Dialog sample = new android.app.Dialog(this, getCurrentDialogTheme());
-                sample.setTitle(" ");
-                sample.setContentView(new View(this));
-                final View label = sample.findViewById(android.R.id.title);
-                if (title == null && label != null) {
-                    final View strip = label.getParent() instanceof View ? (View) label.getParent() : null;
-                    if (strip != null && strip.getBackground() != null) title = strip.getBackground();
-                    else if (label.getBackground() != null) title = label.getBackground();
-                }
-                if (body == null && sample.getWindow() != null)
-                    body = sample.getWindow().getDecorView().getBackground();
-            }
+            final android.graphics.drawable.GradientDrawable bar = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{stripTop, stripBottom});
+            for (int id : new int[]{R.id.header, R.id.select_bar, R.id.path_bar, R.id.select_operation,
+                    R.id.paste_operation, R.id.settings_header})
+                giveLook(id, bar);
 
-            if (title != null) {
-                for (int id : new int[]{R.id.header, R.id.select_bar, R.id.path_bar, R.id.select_operation,
-                        R.id.paste_operation, R.id.settings_header})
-                    giveLook(id, title);
+            final int solid = body | 0xFF000000;
+            for (int id : new int[]{R.id.settings_screen, R.id.sidebar}) {
+                final View panel = findViewById(id);
+                if (panel != null) panel.setBackgroundColor(solid);
             }
-            if (body != null) {
-                giveLook(R.id.settings_screen, body);
-                // the panel is a flat colour: the dialog frame drawing looks wrong at this size
-                final android.graphics.Bitmap probe = android.graphics.Bitmap.createBitmap(40, 40, android.graphics.Bitmap.Config.ARGB_8888);
-                final android.graphics.drawable.Drawable copy = body.getConstantState().newDrawable();
-                copy.setBounds(0, 0, 40, 40);
-                copy.draw(new android.graphics.Canvas(probe));
-                final View sidebarView = findViewById(R.id.sidebar);
-                if (sidebarView != null)
-                    sidebarView.setBackgroundColor(probe.getPixel(20, 20) | 0xFF000000);
-                final View root = ((ViewGroup) findViewById(android.R.id.content)).getChildAt(0);
-                if (root != null && body.getConstantState() != null)
-                    root.setBackgroundDrawable(body.getConstantState().newDrawable());
-            }
+            final View root = ((ViewGroup) findViewById(android.R.id.content)).getChildAt(0);
+            if (root != null) root.setBackgroundColor(solid);
         } catch (RuntimeException ignored) {
             // the plain native colors stay
         }
