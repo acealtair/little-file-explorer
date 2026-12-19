@@ -15,7 +15,8 @@ final class Preferences {
     static final String SORT_MODE_KEY = "sort_mode";
     static final String FOLDERS_FIRST_KEY = "folders_first";
     static final String RECENTS_DAYS_KEY = "recents_days";
-    static final String THEME_KEY = "theme3";
+    static final String ROOT_KEY = "root_enabled";
+    static final String THEME_KEY = "theme4";
 
     SharedPreferences sharedPreferences;
 

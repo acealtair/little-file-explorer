@@ -66,6 +66,8 @@ public class MainActivity extends Activity {
     int width;
     private PermissionManager permissionManager;
     final Preferences preferences;
+    /** root access was granted and is switched on in Settings */
+    volatile boolean rootEnabled;
     final FileIconProvider iconProvider;
     final DialogManager dialogs;
     final SelectionManager selectionManager;
@@ -143,6 +145,7 @@ public class MainActivity extends Activity {
         recentsDays = save.getInt(Preferences.RECENTS_DAYS_KEY, DEFAULT_RECENTS_DAYS);
         currentState.theme = save.getInt(Preferences.THEME_KEY, AppState.Theme.BASIC_DARK);
         if (!AppState.Theme.available(currentState.theme)) currentState.theme = AppState.Theme.BASIC_DARK;
+        rootEnabled = save.getBoolean(Preferences.ROOT_KEY, false);
 
         loadTabs(save);
         loadBookmarks(save);
@@ -189,7 +192,6 @@ public class MainActivity extends Activity {
         switch (currentState.theme) {
             case AppState.Theme.BASIC_LIGHT: return R.style.app_theme_light;
             case AppState.Theme.HOLO: return R.style.app_theme_holo;
-            case AppState.Theme.HOLO_WALLPAPER: return R.style.app_theme_holo_wallpaper;
             case AppState.Theme.MATERIAL_LIGHT: return R.style.app_theme_material_light;
             case AppState.Theme.MATERIAL_DARK: return R.style.app_theme_material_dark;
             case AppState.Theme.SYSTEM: return R.style.app_theme_system;
@@ -200,8 +202,7 @@ public class MainActivity extends Activity {
     int getCurrentDialogTheme() {
         switch (currentState.theme) {
             case AppState.Theme.BASIC_LIGHT: return R.style.app_theme_dialog_light;
-            case AppState.Theme.HOLO:
-            case AppState.Theme.HOLO_WALLPAPER: return R.style.app_theme_dialog_holo;
+            case AppState.Theme.HOLO: return R.style.app_theme_dialog_holo;
             case AppState.Theme.MATERIAL_LIGHT: return R.style.app_theme_dialog_material_light;
             case AppState.Theme.MATERIAL_DARK: return R.style.app_theme_dialog_material_dark;
             case AppState.Theme.SYSTEM:
@@ -216,6 +217,70 @@ public class MainActivity extends Activity {
                 return android.R.style.Theme_Dialog;
             default: return R.style.app_theme_dialog;
         }
+    }
+
+    // ------------------------------------------------------------ root
+
+    /** Settings button: asks for root when switching on, switches off straight away. */
+    void toggleRoot() {
+        if (rootEnabled) {
+            rootEnabled = false;
+            afterRootChange();
+            return;
+        }
+        ToastHelper.showShort(this, "Asking for root...");
+        executor.execute(() -> {
+            final boolean granted = RootShell.check();
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (!granted) {
+                    ToastHelper.showShort(this, "Root was not granted");
+                    return;
+                }
+                rootEnabled = true;
+                afterRootChange();
+            });
+        });
+    }
+
+    private void afterRootChange() {
+        ((TextView) findViewById(R.id.menu_root_toggle)).setText("Root access: " + (rootEnabled ? "On" : "Off"));
+        preferences.getSharedPreferences().edit().putBoolean(Preferences.ROOT_KEY, rootEnabled).commit();
+        if (currentState.filePath == null) homePage.build();
+        else if (!RECENTS_PATH.equals(currentState.filePath)) listItem(new File(currentState.filePath), false);
+        updateRootMode();
+    }
+
+    /** RO / RW label next to the search button: shows whether the open folder's partition is writable */
+    void updateRootMode() {
+        final TextView button = findViewById(R.id.root_mode_button);
+        final TextView title = findViewById(R.id.title);
+        final String path = currentState.filePath;
+        if (!rootEnabled || path == null || RECENTS_PATH.equals(path)) {
+            button.setVisibility(View.GONE);
+            title.setPadding(dp(6), 0, dp(6), 0);
+            return;
+        }
+        executor.execute(() -> {
+            final RootShell.Mount mount = RootShell.mountFor(path);
+            runOnUiThread(() -> {
+                if (isFinishing() || !path.equals(currentState.filePath)) return;
+                if (mount == null) {
+                    button.setVisibility(View.GONE);
+                    return;
+                }
+                button.setText(mount.writable ? "RW" : "RO");
+                button.setVisibility(View.VISIBLE);
+                title.setPadding(dp(6), 0, dp(50), 0);
+                button.setOnClickListener(v -> executor.execute(() -> {
+                    final boolean ok = RootShell.remount(mount.point, !mount.writable);
+                    runOnUiThread(() -> {
+                        if (!ok) ToastHelper.showShort(this, "Could not remount " + mount.point);
+                        updateRootMode();
+                    });
+                }));
+            });
+        });
     }
 
     /** Applies the theme chosen in Settings: back to the home page, then rebuild with the new theme. */
@@ -262,6 +327,7 @@ public class MainActivity extends Activity {
         saveEditor.putBoolean(Preferences.FOLDERS_FIRST_KEY, currentState.foldersFirst);
         saveEditor.putInt(Preferences.RECENTS_DAYS_KEY, recentsDays);
         saveEditor.putInt(Preferences.THEME_KEY, currentState.theme);
+        saveEditor.putBoolean(Preferences.ROOT_KEY, rootEnabled);
         putTabs(saveEditor);
         putBookmarks(saveEditor);
 

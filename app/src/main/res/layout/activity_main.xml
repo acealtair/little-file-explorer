@@ -73,6 +73,18 @@
       a:visibility="gone"
       tools:ignore="HardcodedText"/>
 
+    <TextView
+      a:id="@+id/root_mode_button"
+      a:layout_width="44dp"
+      a:layout_height="48dp"
+      a:layout_alignParentTop="true"
+      a:layout_toLeftOf="@id/search_button"
+      a:clickable="true"
+      a:gravity="center"
+      a:textSize="16sp"
+      a:textStyle="bold"
+      a:visibility="gone"/>
+
     <RelativeLayout
       a:id="@+id/select_bar"
       a:layout_width="match_parent"
@@ -492,6 +504,19 @@
         a:paddingTop="0dp"
         a:paddingBottom="0dp"
         a:text="Reset default apps"
+        a:textSize="18sp"
+        tools:ignore="HardcodedText,RtlHardcoded"/>
+
+      <Button
+        a:id="@+id/menu_root_toggle"
+        a:layout_width="match_parent"
+        a:layout_height="52dp"
+        a:layout_margin="6dp"
+        a:gravity="left|center_vertical"
+        a:paddingLeft="16dp"
+        a:paddingRight="16dp"
+        a:paddingTop="0dp"
+        a:paddingBottom="0dp"
         a:textSize="18sp"
         tools:ignore="HardcodedText,RtlHardcoded"/>
     </LinearLayout>

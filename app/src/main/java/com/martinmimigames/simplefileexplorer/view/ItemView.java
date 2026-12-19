@@ -28,6 +28,7 @@ public class ItemView extends LinearLayout {
     private final ImageView iconView;
     private final TextView nameView;
     private final TextView infoView;
+    private final TextView permView;
     private String modifiedDate;
 
     public ItemView(Context context, OnClickListener click, OnLongClickListener longClick) {
@@ -58,8 +59,18 @@ public class ItemView extends LinearLayout {
         texts.addView(infoView);
         LayoutParams textParams = new LayoutParams(0,LayoutParams.WRAP_CONTENT,1f);
         textParams.leftMargin=(int)(12*density);
+        permView = new TextView(context);
+        permView.setBackgroundColor(Color.TRANSPARENT);
+        permView.setTextSize(TypedValue.COMPLEX_UNIT_SP,11);
+        permView.setTypeface(android.graphics.Typeface.MONOSPACE);
+        permView.setTextColor(0xFF9E9E9E);
+        permView.setSingleLine(true);
+        permView.setVisibility(GONE);
         addView(iconView);
         addView(texts,textParams);
+        LayoutParams permParams = new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT);
+        permParams.leftMargin=(int)(8*density);
+        addView(permView,permParams);
         setLayoutParams(new android.widget.AbsListView.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT));
     }
 
@@ -97,6 +108,17 @@ public class ItemView extends LinearLayout {
             infoView.setText(FileOperation.getReadableMemorySize(nextFile.length())+"   "+modifiedDate);
         }
         setBackgroundColor(Color.TRANSPARENT);
+    }
+
+    /** shown only when root is on (nothing else can read them accurately) */
+    public void setPermissions(String permissions, boolean selected) {
+        if (permissions == null) {
+            permView.setVisibility(GONE);
+            return;
+        }
+        permView.setText(permissions);
+        permView.setTextColor(selected ? 0xFF303030 : 0xFF9E9E9E);
+        permView.setVisibility(VISIBLE);
     }
 
     /** 255 is fully opaque; hidden files are drawn at about half */

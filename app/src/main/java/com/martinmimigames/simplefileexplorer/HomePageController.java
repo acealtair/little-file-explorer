@@ -83,6 +83,8 @@ final class HomePageController {
         for (int i = 2; i < storages.length; i++)
             if (activity.folderAccessible(storages[i]))
                 storageTiles.add(new HomeTile(storages[i].getName(), storageInfo(storages[i]), R.drawable.folder_full, storages[i]));
+        if (activity.rootEnabled)
+            storageTiles.add(new HomeTile("Root", "/", R.drawable.folder_full, new File("/")));
         // Permanent shortcuts keep their own first grid.
         addTileRows(content, storageTiles);
         fillRecentsTile(recentsTile);
@@ -153,13 +155,28 @@ final class HomePageController {
         view.setAlpha(alpha);
     }
 
+    /** rounded tile in the theme's text color at low opacity, a bit stronger while pressed */
+    private android.graphics.drawable.Drawable tileBackground() {
+        final int rgb = activity.foregroundColor() & 0x00FFFFFF;
+        final android.graphics.drawable.GradientDrawable normal = new android.graphics.drawable.GradientDrawable();
+        normal.setColor(rgb | 0x22000000);
+        normal.setCornerRadius(activity.dp(12));
+        final android.graphics.drawable.GradientDrawable pressed = new android.graphics.drawable.GradientDrawable();
+        pressed.setColor(rgb | 0x44000000);
+        pressed.setCornerRadius(activity.dp(12));
+        final android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed}, pressed);
+        states.addState(new int[]{}, normal);
+        return states;
+    }
+
     private View makeTile(final HomeTile tile) {
         final LinearLayout view = new LinearLayout(activity);
         view.setOrientation(LinearLayout.VERTICAL);
         view.setGravity(Gravity.CENTER);
         view.setMinimumHeight(activity.dp(120));
         view.setPadding(activity.dp(6), activity.dp(14), activity.dp(6), activity.dp(14));
-        view.setBackgroundResource(R.drawable.tile_bg);
+        view.setBackgroundDrawable(tileBackground());
         view.setClickable(tile.enabled);
 
         final ImageView icon = activity.iconProvider.pixelImage(tile.icon, 48);

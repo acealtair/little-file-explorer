@@ -25,6 +25,7 @@ public final class DirectoryAdapter extends BaseAdapter {
     private final HashMap<String,Integer> childCounts = new HashMap<>();
     private final Set<String> bookmarks = new HashSet<>();
     private final Set<String> selected = new HashSet<>();
+    private final HashMap<String,String> permissions = new HashMap<>();
     private String filter = "";
     private boolean dimHidden = true;
     public DirectoryAdapter(Context c, View.OnClickListener click, View.OnLongClickListener longClick, IconProvider icons) {
@@ -33,6 +34,9 @@ public final class DirectoryAdapter extends BaseAdapter {
     public void setEntries(java.util.List<File> files) { entries.clear(); entries.addAll(files); childCounts.clear(); selected.clear(); rebuildVisible(); notifyDataSetChanged(); }
     /** swap the entries without touching selection or folder counts (used while a search streams in) */
     public void replaceEntries(java.util.List<File> files) { entries.clear(); entries.addAll(files); rebuildVisible(); notifyDataSetChanged(); }
+    /** permission strings (rwxr-xr-x) shown on the right of each row; only filled while root is on */
+    public void setPermissions(java.util.Map<String,String> values) { permissions.clear(); if(values!=null) permissions.putAll(values); }
+    public String getPermissions(String path) { return permissions.get(path); }
     public void setFilter(String value) { filter=value==null?"":value.toLowerCase(Locale.getDefault()); rebuildVisible(); notifyDataSetChanged(); }
     private void rebuildVisible() { visibleEntries.clear(); for(File f:entries) if(f.getName().toLowerCase(Locale.getDefault()).contains(filter)) visibleEntries.add(f); }
     public void putChildCount(String path, int count) { childCounts.put(path,count); notifyDataSetChanged(); }
@@ -56,6 +60,7 @@ public final class DirectoryAdapter extends BaseAdapter {
         Integer count=file.isDirectory()?childCounts.get(file.getPath()):null;
         boolean isSelected = selected.contains(file.getPath());
         row.bind(file,icons.iconFor(file,count),bookmarks.contains(file.getPath()),count,isSelected);
+        row.setPermissions(permissions.get(file.getPath()), isSelected);
         row.setIconAlpha(dimHidden && file.isHidden() ? 128 : 255);
         row.setBackgroundColor(isSelected?0xFF00A4C9:Color.TRANSPARENT);
         return row;

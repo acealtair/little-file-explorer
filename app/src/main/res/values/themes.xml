@@ -59,7 +59,6 @@
 
   <!-- Fallbacks for devices that lack the platform theme (never offered there); platform versions live in values-vNN -->
   <style name="app_theme.holo" parent="app_theme.default"/>
-  <style name="app_theme.holo_wallpaper" parent="app_theme.default"/>
   <style name="app_theme.material_light" parent="app_theme.light"/>
   <style name="app_theme.material_dark" parent="app_theme.default"/>
   <style name="app_theme.system" parent="app_theme.default"/>

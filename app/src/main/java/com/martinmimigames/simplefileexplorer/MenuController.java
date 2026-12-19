@@ -100,7 +100,8 @@ final class MenuController {
 
         ((android.widget.EditText) activity.findViewById(R.id.path_input)).setOnEditorActionListener((tv, actionId, event) -> {
             File target = new File(tv.getText().toString().trim());
-            if (target.isDirectory() && activity.folderAccessible(target)) {
+            if ((target.isDirectory() && activity.folderAccessible(target))
+                    || (activity.rootEnabled && target.getPath().startsWith("/"))) {
                 tv.setVisibility(View.GONE);
                 activity.findViewById(R.id.path_scroll).setVisibility(View.VISIBLE);
                 activity.listItem(target);
@@ -123,6 +124,9 @@ final class MenuController {
             mg.utils.notify.ToastHelper.showShort(activity,
                     cleared == 0 ? "No default apps were set" : "Default apps cleared");
         });
+        final TextView rootButton = activity.findViewById(R.id.menu_root_toggle);
+        rootButton.setText("Root access: " + (activity.rootEnabled ? "On" : "Off"));
+        rootButton.setOnClickListener(v -> activity.toggleRoot());
         final TextView themeButton = activity.findViewById(R.id.menu_toggle_theme);
         themeButton.setText("Theme: " + AppState.Theme.label(activity.currentState.theme));
         themeButton.setOnClickListener(v -> {
@@ -266,6 +270,12 @@ final class MenuController {
             });
         }
 
+        if (activity.rootEnabled && count > 0) {
+            final ArrayList<File> chosenFiles = new ArrayList<>(activity.currentSelectedFiles);
+            labels.add("Change permissions");
+            actions.add(() -> showPermissionsDialog(chosenFiles));
+        }
+
         Dialog dialog = new PopupDialog(activity);
         dialog.setTitle("More");
         LinearLayout box = new LinearLayout(activity);
@@ -279,6 +289,90 @@ final class MenuController {
             });
             box.addView(item, activity.menuParams());
         }
+        dialog.setContentView(box);
+        dialog.show();
+    }
+
+    /** chmod dialog (root only): nine checkboxes, the octal mode, and an option for folder contents */
+    private void showPermissionsDialog(final ArrayList<File> files) {
+        final String known = activity.directoryAdapter.getPermissions(files.get(0).getPath());
+        final int start = RootShell.modeBits(known == null ? "rw-r--r--" : known);
+
+        final Dialog dialog = new PopupDialog(activity);
+        dialog.setTitle("Permissions");
+        final LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(activity.dp(12), activity.dp(8), activity.dp(12), activity.dp(8));
+
+        final TextView modeText = new TextView(activity);
+        modeText.setTextSize(18);
+        modeText.setPadding(0, 0, 0, activity.dp(6));
+
+        final String[] who = {"Owner", "Group", "Others"};
+        final String[] what = {"Read", "Write", "Exec"};
+        final CheckBox[] boxes = new CheckBox[9];
+        final Runnable update = () -> {
+            int mode = 0;
+            for (int i = 0; i < 9; i++) if (boxes[i].isChecked()) mode |= 1 << (8 - i);
+            modeText.setText("Mode: " + String.format("%03o", mode)
+                    + (files.size() > 1 ? "  (" + files.size() + " items)" : ""));
+        };
+
+        final LinearLayout header = new LinearLayout(activity);
+        header.addView(new TextView(activity), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f));
+        for (String name : what) {
+            final TextView label = new TextView(activity);
+            label.setText(name);
+            label.setGravity(android.view.Gravity.CENTER);
+            header.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        box.addView(header);
+        for (int row = 0; row < 3; row++) {
+            final LinearLayout line = new LinearLayout(activity);
+            line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            final TextView label = new TextView(activity);
+            label.setText(who[row]);
+            line.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f));
+            for (int col = 0; col < 3; col++) {
+                final int index = row * 3 + col;
+                final CheckBox check = new CheckBox(activity);
+                check.setChecked((start & (1 << (8 - index))) != 0);
+                check.setOnCheckedChangeListener((b, checked) -> update.run());
+                boxes[index] = check;
+                final LinearLayout cell = new LinearLayout(activity);
+                cell.setGravity(android.view.Gravity.CENTER);
+                cell.addView(check);
+                line.addView(cell, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            }
+            box.addView(line);
+        }
+        box.addView(modeText);
+
+        final CheckBox recursive = new CheckBox(activity);
+        recursive.setText("Include folder contents");
+        boolean anyFolder = false;
+        for (File file : files) if (file.isDirectory()) anyFolder = true;
+        if (anyFolder) box.addView(recursive);
+
+        final Button apply = activity.newMenuButton("Apply");
+        apply.setOnClickListener(v -> {
+            int mode = 0;
+            for (int i = 0; i < 9; i++) if (boxes[i].isChecked()) mode |= 1 << (8 - i);
+            final int chosen = mode;
+            final boolean deep = recursive.isChecked();
+            dialog.dismiss();
+            activity.executor.execute(() -> {
+                final boolean ok = RootShell.chmod(files, chosen, deep);
+                activity.runOnUiThread(() -> {
+                    mg.utils.notify.ToastHelper.showShort(activity, ok ? "Permissions changed" : "Could not change permissions");
+                    activity.currentState.changeTo(AppState.Mode.IDLE);
+                    refreshList();
+                });
+            });
+        });
+        box.addView(apply, activity.menuParams());
+
+        update.run();
         dialog.setContentView(box);
         dialog.show();
     }

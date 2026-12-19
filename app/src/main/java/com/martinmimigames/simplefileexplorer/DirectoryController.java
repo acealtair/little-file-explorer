@@ -17,22 +17,31 @@ final class DirectoryController {
     }
 
     void updateDirectoryView(final File folder, final int requestId) {
-        if (!folderAccessible(folder)) {
-            renderDirectory(folder, requestId, null);
-            return;
+        File[] items = null;
+        if (folderAccessible(folder)) {
+            try {
+                items = folder.listFiles(file -> activity.allowHiddenFileDisplay || !file.isHidden());
+            } catch (SecurityException ignored) {
+            }
         }
 
-        final File[] items;
-        try {
-            File[] listed = folder.listFiles(file ->
-                    activity.allowHiddenFileDisplay || !file.isHidden());
-            if (listed == null) {
-                renderDirectory(folder, requestId, null);
-                return;
+        java.util.HashMap<String, String> permissions = null;
+        if (activity.rootEnabled) {
+            // one root listing gives the permission strings, and the whole list where the app itself is locked out
+            final ArrayList<RootFile> rootList = RootShell.list(folder);
+            if (rootList != null) {
+                permissions = new java.util.HashMap<>();
+                final ArrayList<File> visible = new ArrayList<>();
+                for (RootFile entry : rootList) {
+                    permissions.put(entry.getPath(), entry.permissions);
+                    if (activity.allowHiddenFileDisplay || !entry.isHidden()) visible.add(entry);
+                }
+                if (items == null) items = visible.toArray(new File[0]);
             }
-            items = listed;
-        } catch (SecurityException e) {
-            renderDirectory(folder, requestId, null);
+        }
+
+        if (items == null) {
+            renderDirectory(folder, requestId, null, null);
             return;
         }
 
@@ -40,7 +49,7 @@ final class DirectoryController {
 
         if (Thread.currentThread().isInterrupted()
                 || requestId != activity.directoryRequestId.get()) return;
-        renderDirectory(folder, requestId, sorted);
+        renderDirectory(folder, requestId, sorted, permissions);
     }
 
 
@@ -89,7 +98,8 @@ final class DirectoryController {
     }
 
     /** Attach the complete directory result in one UI-thread pass. */
-    private void renderDirectory(final File folder, final int requestId, final File[] items) {
+    private void renderDirectory(final File folder, final int requestId, final File[] items,
+                                 final java.util.Map<String, String> permissions) {
         activity.runOnUiThread(() -> {
             if (requestId != activity.directoryRequestId.get() || activity.isFinishing()) return;
 
@@ -103,6 +113,7 @@ final class DirectoryController {
             activity.findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
             activity.applyFolderChrome();
             activity.findViewById(R.id.search_button).setVisibility(View.VISIBLE);
+            activity.directoryAdapter.setPermissions(permissions);
             activity.directoryAdapter.setEntries(new ArrayList<>());
             activity.directoryStatus.setText("");
             activity.directoryStatus.setVisibility(View.GONE);
@@ -111,6 +122,7 @@ final class DirectoryController {
             final String shownName = folder.getName().isEmpty() ? path : folder.getName();
             ((TextView) activity.findViewById(R.id.title)).setText(shownName);
             activity.buildPathBar(path);
+            activity.updateRootMode();
 
             addIdDialog("cutting/copying/deleting files...", 16, MainActivity.ONGOING_OPERATION_ID);
             if (activity.hasOperations == 0)

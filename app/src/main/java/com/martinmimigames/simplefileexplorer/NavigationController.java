@@ -86,6 +86,7 @@ final class NavigationController {
             activity.closeSearch();
             activity.directoryAdapter.setDimHidden(true);
             activity.buildPathBar(null);
+            activity.updateRootMode();
             activity.homePage.build();
             activity.findViewById(R.id.list_scroll).setVisibility(View.GONE);
             activity.findViewById(R.id.home_scroll).setVisibility(View.VISIBLE);
