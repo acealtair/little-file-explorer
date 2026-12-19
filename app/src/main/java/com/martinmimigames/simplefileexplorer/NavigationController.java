@@ -47,10 +47,11 @@ final class NavigationController {
             activity.recentsController.show(record);
             return;
         }
+        if (activity.archives.intercept(folder, record)) return;
         if (record) pushHistory(folder.getPath());
         final boolean pathChanged = !folder.getPath().equals(activity.currentState.filePath);
         final int requestId = activity.directoryRequestId.incrementAndGet();
-        activity.currentState.parent = folder.getParentFile();
+        activity.currentState.parent = new File(activity.archives.toVirtual(folder.getPath())).getParentFile();
         activity.currentState.filePath = folder.getPath();
 
         activity.runOnUiThread(() -> {
@@ -64,7 +65,8 @@ final class NavigationController {
             activity.directoryAdapter.setEntries(new ArrayList<>());
             activity.directoryStatus.setText("");
             activity.directoryStatus.setVisibility(View.GONE);
-            String shownName = folder.getName().isEmpty() ? folder.getPath() : folder.getName();
+            final File shownFile = new File(activity.archives.toVirtual(folder.getPath()));
+            String shownName = shownFile.getName().isEmpty() ? shownFile.getPath() : shownFile.getName();
             ((TextView) activity.findViewById(R.id.title)).setText(shownName);
             activity.buildPathBar(folder.getPath());
         });

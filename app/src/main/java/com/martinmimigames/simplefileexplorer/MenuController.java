@@ -91,7 +91,7 @@ final class MenuController {
                 input.setVisibility(View.GONE);
                 activity.findViewById(R.id.path_scroll).setVisibility(View.VISIBLE);
             } else {
-                input.setText(activity.currentState.filePath == null ? "" : activity.currentState.filePath);
+                input.setText(activity.currentState.filePath == null ? "" : activity.archives.toVirtual(activity.currentState.filePath));
                 activity.findViewById(R.id.path_scroll).setVisibility(View.GONE);
                 input.setVisibility(View.VISIBLE);
                 input.requestFocus();
@@ -100,7 +100,8 @@ final class MenuController {
 
         ((android.widget.EditText) activity.findViewById(R.id.path_input)).setOnEditorActionListener((tv, actionId, event) -> {
             File target = new File(tv.getText().toString().trim());
-            if ((target.isDirectory() && activity.folderAccessible(target))
+            if (activity.archives.isInsideArchive(target)
+                    || (target.isDirectory() && activity.folderAccessible(target))
                     || (activity.rootEnabled && target.getPath().startsWith("/"))) {
                 tv.setVisibility(View.GONE);
                 activity.findViewById(R.id.path_scroll).setVisibility(View.VISIBLE);

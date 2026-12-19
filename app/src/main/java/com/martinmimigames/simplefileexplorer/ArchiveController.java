@@ -112,30 +112,119 @@ final class ArchiveController {
         });
     }
 
-    /** Tapping an archive: unpack it into the cache once and show that folder. */
-    void browse(final File archive) {
-        final File root = new File(activity.getCacheDir(), "archives");
+    private File cacheRoot() {
+        return new File(activity.getCacheDir(), "archives");
+    }
+
+    private File holderFor(final File archive) {
         final String key = Integer.toHexString(archive.getPath().hashCode()) + "-"
                 + Long.toHexString(archive.length() * 31 + archive.lastModified());
-        final File holder = new File(root, key);
-        final File folder = new File(holder, archive.getName());
+        return new File(cacheRoot(), key);
+    }
+
+    /** where the unpacked copy of an archive lives while it is being browsed */
+    private File unpackedFolder(final File archive) {
+        return new File(holderFor(archive), archive.getName());
+    }
+
+    /** Tapping an archive: opens its top level, shown as Home/Main Storage/test.zip */
+    void browse(final File archive) {
+        open(archive, "", true);
+    }
+
+    /** shows a folder inside an archive, unpacking the archive into the cache first when needed */
+    private void open(final File archive, final String inner, final boolean record) {
+        final File holder = holderFor(archive);
+        final File folder = unpackedFolder(archive);
         final File marker = new File(holder, ".done");
+        final Runnable show = () -> {
+            final File target = inner.isEmpty() ? folder : new File(folder, inner);
+            if (target.isDirectory()) activity.listItem(target, record);
+            else ToastHelper.showShort(activity, "Not a folder");
+        };
         if (marker.exists() && folder.isDirectory()) {
-            activity.listItem(folder);
+            show.run();
             return;
         }
         Operations.run(activity, "Opening " + archive.getName(), false, progress -> {
             if (holder.exists()) FileOperation.delete(holder);
             try {
                 Archives.extract(archive, folder, progress);
-                if (!progress.cancelled) marker.createNewFile();
+                if (!progress.cancelled) {
+                    final java.io.FileOutputStream source = new java.io.FileOutputStream(new File(holder, ".source"));
+                    try {
+                        source.write(archive.getPath().getBytes("UTF-8"));
+                    } finally {
+                        source.close();
+                    }
+                    marker.createNewFile();
+                }
             } finally {
                 if (progress.cancelled) FileOperation.delete(holder);
             }
         }, ok -> {
-            if (ok) activity.listItem(folder);
+            if (ok) show.run();
             else if (holder.exists()) FileOperation.delete(holder);
         });
+    }
+
+    /**
+     * A path that goes through an archive file, such as /storage/emulated/0/test.zip/folder1, is opened by
+     * unpacking that archive. Returns true when it took care of the navigation.
+     */
+    boolean intercept(final File requested, final boolean record) {
+        File existing = requested;
+        while (existing != null && !existing.exists()) existing = existing.getParentFile();
+        if (existing == null || !existing.isFile() || Archives.detect(existing) == null) return false;
+        String inner = requested.getPath().substring(existing.getPath().length());
+        while (inner.startsWith("/")) inner = inner.substring(1);
+        open(existing, inner, record);
+        return true;
+    }
+
+    /** true for a path that goes through an archive file, even one that is not unpacked yet */
+    boolean isInsideArchive(final File requested) {
+        File existing = requested;
+        while (existing != null && !existing.exists()) existing = existing.getParentFile();
+        return existing != null && existing.isFile() && Archives.detect(existing) != null;
+    }
+
+    private final java.util.HashMap<String, String> sources = new java.util.HashMap<>();
+
+    /** the path to show for a folder: unpacked cache folders are shown as archive/inner/path */
+    String toVirtual(final String real) {
+        if (real == null) return null;
+        final String root = cacheRoot().getPath() + "/";
+        if (!real.startsWith(root)) return real;
+        final String afterRoot = real.substring(root.length());
+        final int slash = afterRoot.indexOf('/');
+        final String key = slash < 0 ? afterRoot : afterRoot.substring(0, slash);
+        String source = sources.get(key);
+        if (source == null) {
+            try {
+                final File file = new File(new File(cacheRoot(), key), ".source");
+                final java.io.FileInputStream in = new java.io.FileInputStream(file);
+                try {
+                    final byte[] data = new byte[(int) file.length()];
+                    int have = 0;
+                    while (have < data.length) {
+                        final int n = in.read(data, have, data.length - have);
+                        if (n < 0) break;
+                        have += n;
+                    }
+                    source = new String(data, 0, have, "UTF-8");
+                } finally {
+                    in.close();
+                }
+                sources.put(key, source);
+            } catch (java.io.IOException e) {
+                return real;
+            }
+        }
+        final String name = new File(source).getName();
+        final String after = slash < 0 ? "" : afterRoot.substring(slash + 1);
+        if (!after.equals(name) && !after.startsWith(name + "/")) return real;
+        return source + after.substring(name.length());
     }
 
     /** removes archives that were opened more than two days ago */

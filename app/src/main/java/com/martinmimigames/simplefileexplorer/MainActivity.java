@@ -727,7 +727,7 @@ public class MainActivity extends Activity {
     }
 
     void buildPathBar(String path) {
-        pathBarController.build(path);
+        pathBarController.build(archives.toVirtual(path));
     }
 
     /** header state for a real folder: menu button back in place, path editing available, hidden icons dimmed */

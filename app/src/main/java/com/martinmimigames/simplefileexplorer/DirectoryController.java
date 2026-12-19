@@ -119,7 +119,8 @@ final class DirectoryController {
             activity.directoryStatus.setVisibility(View.GONE);
 
             final String path = folder.getPath();
-            final String shownName = folder.getName().isEmpty() ? path : folder.getName();
+            final File shownFile = new File(activity.archives.toVirtual(path));
+            final String shownName = shownFile.getName().isEmpty() ? shownFile.getPath() : shownFile.getName();
             ((TextView) activity.findViewById(R.id.title)).setText(shownName);
             activity.buildPathBar(path);
             activity.updateRootMode();
