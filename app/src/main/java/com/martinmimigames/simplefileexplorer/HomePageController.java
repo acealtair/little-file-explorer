@@ -264,8 +264,7 @@ final class HomePageController {
         });
         final TextView cancel = activity.newListRow("Cancel");
         cancel.setOnClickListener(v -> dialog.dismiss());
-        activity.addListRow(box, remove);
-        activity.addListRow(box, cancel);
+        box.addView(activity.newRowPair(cancel, remove));
         dialog.setContentView(box);
         dialog.show();
     }

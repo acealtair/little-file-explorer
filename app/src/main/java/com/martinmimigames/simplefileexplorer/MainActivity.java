@@ -554,6 +554,26 @@ public class MainActivity extends Activity {
         row.setBackgroundDrawable(listRowBackground());
     }
 
+    /** row style for the two side-by-side choices at the bottom of a popup */
+    public void styleAsPairRow(TextView row) {
+        styleAsRow(row);
+        row.setPadding(dp(8), 0, dp(8), 0);
+    }
+
+    /** two choices side by side with a thin line between: cancel on the left, the action on the right */
+    public LinearLayout newRowPair(TextView left, TextView right) {
+        styleAsPairRow(left);
+        styleAsPairRow(right);
+        final LinearLayout pair = new LinearLayout(this);
+        pair.setOrientation(LinearLayout.HORIZONTAL);
+        pair.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        final View line = new View(this);
+        line.setBackgroundColor((foregroundColor() & 0x00FFFFFF) | 0x22000000);
+        pair.addView(line, new LinearLayout.LayoutParams(1, LinearLayout.LayoutParams.MATCH_PARENT));
+        pair.addView(right, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        return pair;
+    }
+
     /** a row with centered text and one extra view (checkbox, arrow) at the right edge */
     FrameLayout newTrailingRow(CharSequence text, View trailing) {
         final FrameLayout row = new FrameLayout(this);

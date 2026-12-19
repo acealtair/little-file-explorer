@@ -63,11 +63,8 @@ public class DeleteConfirmationDialogContainer {
                 (com.martinmimigames.simplefileexplorer.MainActivity) activity;
         base.addView(main.newDivider());
         delete = main.newListRow("Delete");
-        base.addView(delete, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        base.addView(main.newDivider());
         cancel = main.newListRow("Cancel");
-        base.addView(cancel, new LinearLayout.LayoutParams(
+        base.addView(main.newRowPair(cancel, delete), new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 
