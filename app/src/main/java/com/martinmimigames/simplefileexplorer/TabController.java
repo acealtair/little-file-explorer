@@ -306,8 +306,25 @@ final class TabController {
         if (sidebar.getVisibility() != visibility) sidebar.setVisibility(visibility);
         if (scrim.getVisibility() != visibility) scrim.setVisibility(visibility);
         final RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) sidebar.getLayoutParams();
-        params.leftMargin = -(int) ((1f - sidebarOffset) * params.width);
-        sidebar.setLayoutParams(params);
+        // never wider than half the screen
+        final int wanted = Math.min(activity.dp(280), activity.width / 2);
+        boolean relayout = false;
+        if (wanted > 0 && params.width != wanted) {
+            params.width = wanted;
+            relayout = true;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 11) {
+            // sliding by translation redraws the drawer only, instead of laying out the whole screen every frame
+            if (params.leftMargin != 0) {
+                params.leftMargin = 0;
+                relayout = true;
+            }
+            sidebar.setTranslationX(-(1f - sidebarOffset) * params.width);
+        } else {
+            params.leftMargin = -(int) ((1f - sidebarOffset) * params.width);
+            relayout = true;
+        }
+        if (relayout) sidebar.setLayoutParams(params);
         // the dark layer behind the drawer fades in with it
         scrim.setBackgroundColor(((int) (0xB0 * sidebarOffset)) << 24);
     }

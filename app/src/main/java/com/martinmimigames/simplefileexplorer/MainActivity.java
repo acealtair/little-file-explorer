@@ -335,7 +335,16 @@ public class MainActivity extends Activity {
                     R.id.paste_operation, R.id.settings_header})
                 giveLook(id, bar);
 
-            final int solid = body | 0xFF000000;
+            // the window's own background color (the dark blue), drawn alone so no frame is sampled
+            int solid = body | 0xFF000000;
+            final android.graphics.drawable.Drawable windowBack = decor.getBackground();
+            if (windowBack != null && windowBack.getConstantState() != null) {
+                final android.graphics.Bitmap probe = android.graphics.Bitmap.createBitmap(40, 40, android.graphics.Bitmap.Config.ARGB_8888);
+                final android.graphics.drawable.Drawable copy = windowBack.getConstantState().newDrawable();
+                copy.setBounds(0, 0, 40, 40);
+                copy.draw(new android.graphics.Canvas(probe));
+                if ((probe.getPixel(20, 20) >>> 24) == 0xFF) solid = probe.getPixel(20, 20);
+            }
             for (int id : new int[]{R.id.settings_screen, R.id.sidebar}) {
                 final View panel = findViewById(id);
                 if (panel != null) panel.setBackgroundColor(solid);
