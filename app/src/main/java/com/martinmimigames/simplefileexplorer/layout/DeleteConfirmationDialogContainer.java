@@ -16,9 +16,9 @@ public class DeleteConfirmationDialogContainer {
 
     public final TextView deleteList;
 
-    public final Button delete;
+    public final TextView delete;
 
-    public final Button cancel;
+    public final TextView cancel;
 
     public DeleteConfirmationDialogContainer(Activity activity) {
         base = new LinearLayout(activity);
@@ -59,15 +59,16 @@ public class DeleteConfirmationDialogContainer {
         scrollViewSizeLimiter.addView(scrollView);
         base.addView(scrollViewSizeLimiter);
 
-        delete = new Button(((com.martinmimigames.simplefileexplorer.MainActivity) activity).buttonContext());
-        delete.setLayoutParams(wrapContent);
-        delete.setText("Delete");
-        base.addView(delete);
-
-        cancel = new Button(((com.martinmimigames.simplefileexplorer.MainActivity) activity).buttonContext());
-        cancel.setLayoutParams(wrapContent);
-        cancel.setText("Cancel");
-        base.addView(cancel);
+        final com.martinmimigames.simplefileexplorer.MainActivity main =
+                (com.martinmimigames.simplefileexplorer.MainActivity) activity;
+        base.addView(main.newDivider());
+        delete = main.newListRow("Delete");
+        base.addView(delete, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        base.addView(main.newDivider());
+        cancel = main.newListRow("Cancel");
+        base.addView(cancel, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 
 }

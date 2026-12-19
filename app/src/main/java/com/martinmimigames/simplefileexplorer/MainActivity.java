@@ -68,6 +68,9 @@ public class MainActivity extends Activity {
     final Preferences preferences;
     /** root access was granted and is switched on in Settings */
     volatile boolean rootEnabled;
+    boolean wallpaperEnabled;
+    boolean roundedCorners = true;
+    volatile boolean hapticsEnabled = true;
     final FileIconProvider iconProvider;
     final DialogManager dialogs;
     final SelectionManager selectionManager;
@@ -146,6 +149,9 @@ public class MainActivity extends Activity {
         currentState.theme = save.getInt(Preferences.THEME_KEY, AppState.Theme.BASIC_DARK);
         if (!AppState.Theme.available(currentState.theme)) currentState.theme = AppState.Theme.BASIC_DARK;
         rootEnabled = save.getBoolean(Preferences.ROOT_KEY, false);
+        wallpaperEnabled = save.getBoolean(Preferences.WALLPAPER_KEY, false);
+        roundedCorners = save.getBoolean(Preferences.ROUNDED_KEY, true);
+        hapticsEnabled = save.getBoolean(Preferences.HAPTICS_KEY, true);
         RootShell.enabled = rootEnabled;
 
         loadTabs(save);
@@ -191,19 +197,21 @@ public class MainActivity extends Activity {
 
     private int getCurrentTheme() {
         switch (currentState.theme) {
-            case AppState.Theme.BASIC_LIGHT: return R.style.app_theme_light;
-            case AppState.Theme.HOLO: return R.style.app_theme_holo;
-            case AppState.Theme.HOLO_WALLPAPER: return R.style.app_theme_holo_wallpaper;
-            case AppState.Theme.NATIVE: return R.style.app_theme_system;
-            default: return R.style.app_theme_default;
+            case AppState.Theme.BASIC_LIGHT:
+                return wallpaperEnabled ? R.style.app_theme_light_wallpaper : R.style.app_theme_light;
+            case AppState.Theme.AMOLED:
+                return wallpaperEnabled ? R.style.app_theme_amoled_wallpaper : R.style.app_theme_amoled;
+            case AppState.Theme.NATIVE:
+                return R.style.app_theme_system;
+            default:
+                return wallpaperEnabled ? R.style.app_theme_default_wallpaper : R.style.app_theme_default;
         }
     }
 
     int getCurrentDialogTheme() {
         switch (currentState.theme) {
             case AppState.Theme.BASIC_LIGHT: return R.style.app_theme_dialog_light;
-            case AppState.Theme.HOLO:
-            case AppState.Theme.HOLO_WALLPAPER: return R.style.app_theme_dialog_holo;
+            case AppState.Theme.AMOLED: return R.style.app_theme_dialog_amoled;
             case AppState.Theme.NATIVE:
                 if (Build.VERSION.SDK_INT >= 14) {
                     // before Android 10 the device default theme is dark; from 10 it follows dark mode
@@ -244,7 +252,7 @@ public class MainActivity extends Activity {
 
     private void afterRootChange() {
         RootShell.enabled = rootEnabled;
-        ((TextView) findViewById(R.id.menu_root_toggle)).setText("Root access: " + (rootEnabled ? "On" : "Off"));
+        menuController.updateRootRow();
         preferences.getSharedPreferences().edit().putBoolean(Preferences.ROOT_KEY, rootEnabled).commit();
         if (currentState.filePath == null) homePage.build();
         else if (!RECENTS_PATH.equals(currentState.filePath)) listItem(new File(currentState.filePath), false);
@@ -276,6 +284,7 @@ public class MainActivity extends Activity {
                     final boolean ok = RootShell.remount(mount.point, !mount.writable);
                     runOnUiThread(() -> {
                         if (!ok) ToastHelper.showShort(this, "Could not remount " + mount.point);
+                        else Haptics.one(this);
                         updateRootMode();
                     });
                 }));
@@ -286,7 +295,10 @@ public class MainActivity extends Activity {
     /** Applies the theme chosen in Settings: back to the home page, then rebuild with the new theme. */
     void applyThemeChange() {
         tabController.resetCurrentToHome();
-        preferences.getSharedPreferences().edit().putInt(Preferences.THEME_KEY, currentState.theme).commit();
+        preferences.getSharedPreferences().edit()
+                .putInt(Preferences.THEME_KEY, currentState.theme)
+                .putBoolean(Preferences.WALLPAPER_KEY, wallpaperEnabled)
+                .commit();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.HONEYCOMB) {
             recreate();
         } else {
@@ -328,6 +340,9 @@ public class MainActivity extends Activity {
         saveEditor.putInt(Preferences.RECENTS_DAYS_KEY, recentsDays);
         saveEditor.putInt(Preferences.THEME_KEY, currentState.theme);
         saveEditor.putBoolean(Preferences.ROOT_KEY, rootEnabled);
+        saveEditor.putBoolean(Preferences.WALLPAPER_KEY, wallpaperEnabled);
+        saveEditor.putBoolean(Preferences.ROUNDED_KEY, roundedCorners);
+        saveEditor.putBoolean(Preferences.HAPTICS_KEY, hapticsEnabled);
         putTabs(saveEditor);
         putBookmarks(saveEditor);
 
@@ -424,7 +439,7 @@ public class MainActivity extends Activity {
     /** Basic themes paint their own flat buttons; Holo and Native keep the platform's raised buttons. */
     public android.content.Context buttonContext() {
         final int theme = currentState.theme;
-        if (theme == AppState.Theme.BASIC_LIGHT || theme == AppState.Theme.BASIC_DARK)
+        if (theme != AppState.Theme.NATIVE)
             return new android.view.ContextThemeWrapper(this, R.style.buttonStyle);
         return this;
     }
@@ -448,16 +463,57 @@ public class MainActivity extends Activity {
     }
 
     /** Plain text row for popup lists: no box, just a line between rows. */
-    TextView newListRow(CharSequence text) {
+    public TextView newListRow(CharSequence text) {
         final TextView row = new TextView(this);
         row.setText(text);
         row.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
-        row.setGravity(android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), 0, dp(16), 0);
+        styleAsRow(row);
+        return row;
+    }
+
+    /** gives a TextView the look of a popup list row: text in the middle, highlight when pressed */
+    public void styleAsRow(TextView row) {
+        row.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
+        row.setGravity(android.view.Gravity.CENTER);
+        row.setPadding(dp(40), 0, dp(40), 0);
         row.setMinHeight(dp(48));
         row.setClickable(true);
         row.setBackgroundDrawable(listRowBackground());
+    }
+
+    /** a row with centered text and one extra view (checkbox, arrow) at the right edge */
+    FrameLayout newTrailingRow(CharSequence text, View trailing) {
+        final FrameLayout row = new FrameLayout(this);
+        row.setMinimumHeight(dp(48));
+        row.setClickable(true);
+        row.setBackgroundDrawable(listRowBackground());
+        final TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
+        label.setGravity(android.view.Gravity.CENTER);
+        label.setPadding(dp(44), dp(13), dp(44), dp(13));
+        row.addView(label, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER_VERTICAL));
+        final FrameLayout.LayoutParams place = trailing.getLayoutParams() instanceof FrameLayout.LayoutParams
+                ? (FrameLayout.LayoutParams) trailing.getLayoutParams()
+                : new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        place.gravity = android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL;
+        place.rightMargin = dp(12);
+        row.addView(trailing, place);
         return row;
+    }
+
+    /** a thin line, for stacking rows inside popups built elsewhere */
+    public View newDivider() {
+        final View line = new View(this);
+        line.setBackgroundColor((foregroundColor() & 0x00FFFFFF) | 0x22000000);
+        line.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
+        return line;
+    }
+
+    public void hapticTick() {
+        Haptics.tick(this);
     }
 
     /** adds a row to a vertical list, with a thin line above it when it is not the first */

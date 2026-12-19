@@ -5,6 +5,7 @@
   a:versionCode="24"
   a:versionName="4.18004">
 
+  <uses-permission a:name="android.permission.VIBRATE" />
   <uses-permission a:name="android.permission.WRITE_EXTERNAL_STORAGE" />
   <uses-permission a:name="android.permission.READ_EXTERNAL_STORAGE" />
   <uses-permission

@@ -141,6 +141,8 @@ public final class PersistentScrollbar extends View
             grabOffset = (y >= thumbTop && y <= thumbTop + thumbHeight)
                     ? y - thumbTop : thumbHeight / 2;
             dragging = true;
+            if (getContext() instanceof com.martinmimigames.simplefileexplorer.MainActivity)
+                ((com.martinmimigames.simplefileexplorer.MainActivity) getContext()).hapticTick();
             moveTo(y);
             invalidate();
             return true;

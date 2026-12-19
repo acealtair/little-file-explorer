@@ -6,6 +6,9 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.ImageView;
+import android.widget.FrameLayout;
+import android.view.ViewGroup;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -36,27 +39,23 @@ final class MenuController {
     }
 
     private View toggleRow(String text, boolean checked, BoolAction action) {
-        LinearLayout row = new LinearLayout(activity);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setBackgroundDrawable(activity.listRowBackground());
-        row.setMinimumHeight(activity.dp(48));
-        row.setPadding(activity.dp(16), 0, activity.dp(12), 0);
-        TextView label = new TextView(activity);
-        label.setText(text);
-        label.setTextSize(17);
-        row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        CheckBox box = new CheckBox(activity);
+        final CheckBox box = new CheckBox(activity);
         box.setChecked(checked);
         box.setClickable(false);
         box.setFocusable(false);
-        row.addView(box);
-        row.setClickable(true);
+        final View row = activity.newTrailingRow(text, box);
         row.setOnClickListener(v -> {
             box.toggle();
             action.run(box.isChecked());
         });
         return row;
+    }
+
+    private TextView rootRow;
+    private View wallpaperRow;
+
+    void updateRootRow() {
+        if (rootRow != null) rootRow.setText("Root access: " + (activity.rootEnabled ? "On" : "Off"));
     }
 
     void setupTopBar() {
@@ -120,21 +119,45 @@ final class MenuController {
     }
 
     void setupThemeMenu() {
-        activity.findViewById(R.id.menu_reset_defaults).setOnClickListener(v -> {
+        final LinearLayout list = activity.findViewById(R.id.settings_list);
+        list.removeAllViews();
+
+        final TextView themeRow = activity.newListRow("Theme: " + AppState.Theme.label(activity.currentState.theme));
+        themeRow.setOnClickListener(v -> {
+            activity.currentState.theme = AppState.Theme.next(activity.currentState.theme);
+            activity.applyThemeChange();
+        });
+        activity.addListRow(list, themeRow);
+
+        if (activity.currentState.theme != AppState.Theme.NATIVE) {
+            wallpaperRow = toggleRow("Wallpaper (experimental)", activity.wallpaperEnabled, value -> {
+                activity.wallpaperEnabled = value;
+                activity.applyThemeChange();
+            });
+            activity.addListRow(list, wallpaperRow);
+        }
+
+        activity.addListRow(list, toggleRow("Rounded corners", activity.roundedCorners, value -> {
+            activity.roundedCorners = value;
+            activity.homePage.build();
+        }));
+        activity.addListRow(list, toggleRow("Haptic feedback", activity.hapticsEnabled, value -> {
+            activity.hapticsEnabled = value;
+            Haptics.tick(activity);
+        }));
+
+        rootRow = activity.newListRow("");
+        rootRow.setOnClickListener(v -> activity.toggleRoot());
+        activity.addListRow(list, rootRow);
+        updateRootRow();
+
+        final TextView reset = activity.newListRow("Reset default apps");
+        reset.setOnClickListener(v -> {
             final int cleared = activity.fopen.clearDefaultApps();
             mg.utils.notify.ToastHelper.showShort(activity,
                     cleared == 0 ? "No default apps were set" : "Default apps cleared");
         });
-        final TextView rootButton = activity.findViewById(R.id.menu_root_toggle);
-        rootButton.setText("Root access: " + (activity.rootEnabled ? "On" : "Off"));
-        rootButton.setOnClickListener(v -> activity.toggleRoot());
-        final TextView themeButton = activity.findViewById(R.id.menu_toggle_theme);
-        themeButton.setText("Theme: " + AppState.Theme.label(activity.currentState.theme));
-        themeButton.setOnClickListener(v -> {
-            activity.currentState.theme = AppState.Theme.next(activity.currentState.theme);
-            themeButton.setText("Theme: " + AppState.Theme.label(activity.currentState.theme));
-            activity.applyThemeChange();
-        });
+        activity.addListRow(list, reset);
     }
 
     void setupSelectionMenus() {
@@ -196,17 +219,17 @@ final class MenuController {
             activity.currentState.foldersFirst = value;
             refreshList();
         }));
-        final TextView sorter = menuRow("", null);
+        final ImageView arrow = new ImageView(activity);
+        arrow.setLayoutParams(new FrameLayout.LayoutParams(activity.dp(20), activity.dp(20)));
+        final View sorter = activity.newTrailingRow("", arrow);
+        final TextView sorterLabel = (TextView) ((ViewGroup) sorter).getChildAt(0);
         final Runnable updateSorter = () -> {
             final int mode = activity.currentState.sortMode;
-            sorter.setText("Sort by " + AppState.Sort.name(mode));
-            final com.martinmimigames.simplefileexplorer.view.IconDrawable arrow =
-                    new com.martinmimigames.simplefileexplorer.view.IconDrawable(
-                            mode % 2 == 0 ? com.martinmimigames.simplefileexplorer.view.IconDrawable.TRIANGLE_UP
-                                    : com.martinmimigames.simplefileexplorer.view.IconDrawable.TRIANGLE_DOWN,
-                            activity.foregroundColor());
-            arrow.setBounds(0, 0, activity.dp(20), activity.dp(20));
-            sorter.setCompoundDrawables(null, null, arrow, null);
+            sorterLabel.setText("Sort by " + AppState.Sort.name(mode));
+            arrow.setImageDrawable(new com.martinmimigames.simplefileexplorer.view.IconDrawable(
+                    mode % 2 == 0 ? com.martinmimigames.simplefileexplorer.view.IconDrawable.TRIANGLE_UP
+                            : com.martinmimigames.simplefileexplorer.view.IconDrawable.TRIANGLE_DOWN,
+                    activity.foregroundColor()));
         };
         updateSorter.run();
         sorter.setOnClickListener(v -> {

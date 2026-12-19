@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout
+<LinearLayout
   xmlns:a="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools"
   a:layout_width="match_parent"
-  a:layout_height="match_parent"
+  a:layout_height="wrap_content"
   a:orientation="vertical"
   a:padding="5dp">
 
@@ -11,7 +11,6 @@
     a:id="@+id/new_name"
     a:layout_width="match_parent"
     a:layout_height="wrap_content"
-    a:layout_alignParentTop="true"
     a:hint="Enter new name"
     style="@style/editTextStyle"
     tools:ignore="HardcodedText"
@@ -22,28 +21,34 @@
     a:id="@+id/rename_error"
     a:layout_width="match_parent"
     a:layout_height="wrap_content"
-    a:layout_below="@id/new_name"
     a:paddingLeft="4dp"
     a:textColor="#FF5252"
     a:textSize="13sp"
     a:visibility="gone"/>
 
-  <Button
-    a:id="@+id/rename_cancel"
-    a:layout_width="wrap_content"
-    a:layout_height="wrap_content"
-    a:layout_below="@id/rename_error"
-    a:layout_toLeftOf="@id/rename_rename"
-    a:text="Cancel"
-    tools:ignore="HardcodedText,RtlHardcoded"/>
+  <View
+    a:layout_width="match_parent"
+    a:layout_height="1dp"
+    a:layout_marginTop="6dp"
+    a:background="#22888888"/>
 
-  <Button
+  <TextView
     a:id="@+id/rename_rename"
-    a:layout_width="wrap_content"
+    a:layout_width="match_parent"
     a:layout_height="wrap_content"
-    a:layout_below="@id/rename_error"
-    a:layout_alignParentRight="true"
     a:text="Rename"
-    tools:ignore="HardcodedText,RtlHardcoded"/>
+    tools:ignore="HardcodedText"/>
 
-</RelativeLayout>
+  <View
+    a:layout_width="match_parent"
+    a:layout_height="1dp"
+    a:background="#22888888"/>
+
+  <TextView
+    a:id="@+id/rename_cancel"
+    a:layout_width="match_parent"
+    a:layout_height="wrap_content"
+    a:text="Cancel"
+    tools:ignore="HardcodedText"/>
+
+</LinearLayout>

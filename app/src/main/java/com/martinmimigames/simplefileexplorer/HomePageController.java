@@ -155,9 +155,7 @@ final class HomePageController {
 
     /** rounded tile in the theme's text color at low opacity, a bit stronger while pressed */
     private android.graphics.drawable.Drawable tileBackground() {
-        final android.util.TypedValue sharp = new android.util.TypedValue();
-        final int radius = (activity.getTheme().resolveAttribute(R.attr.sharptiles, sharp, true) && sharp.data != 0)
-                ? 0 : activity.dp(12);
+        final int radius = activity.roundedCorners ? activity.dp(12) : 0;
         final android.util.TypedValue solid = new android.util.TypedValue();
         if (activity.getTheme().resolveAttribute(R.attr.tilebg, solid, true)
                 && solid.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT

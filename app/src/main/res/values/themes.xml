@@ -8,8 +8,6 @@
   <attr name="panelbg"/>
   <!-- home tile color; when a theme leaves it out the tile uses the text color at low opacity -->
   <attr name="tilebg"/>
-  <!-- Holo themes draw home tiles with sharp corners -->
-  <attr name="sharptiles" format="boolean"/>
   <!-- text fields: background, text and hint (own colors in Basic themes, the platform's in the others) -->
   <attr name="inputbg"/>
   <attr name="inputtext"/>
@@ -80,10 +78,43 @@
     <item name="inputhint">#F0F0F0</item>
   </style>
 
-  <!-- Fallbacks for devices that lack the platform theme (never offered there); platform versions live in values-vNN -->
-  <style name="app_theme.holo" parent="app_theme.default"/>
-  <style name="app_theme.holo_wallpaper" parent="app_theme.default"/>
+
+  <style name="app_theme.amoled" parent="app_theme.default">
+    <item name="background">#000000</item>
+    <item name="buttonBackground">#1F1F1F</item>
+    <item name="topbarbg">#0B0B0B</item>
+    <item name="panelbg">#000000</item>
+  </style>
+
+  <style name="app_theme.dialog.amoled" parent="app_theme.dialog">
+    <item name="background">#0B0B0B</item>
+    <item name="buttonBackground">#1F1F1F</item>
+  </style>
+
+  <!-- Wallpaper variants: the window shows the wallpaper, and the list area is tinted 50% so text stays
+       readable (dark on dark themes, light on the light theme). Bars, buttons, panels and tiles stay solid. -->
+  <style name="app_theme.default_wallpaper" parent="app_theme.default">
+    <item name="android:windowShowWallpaper">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="background">#80000000</item>
+    <item name="tilebg">#FF2A2A2A</item>
+  </style>
+
+  <style name="app_theme.amoled_wallpaper" parent="app_theme.amoled">
+    <item name="android:windowShowWallpaper">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="background">#80000000</item>
+    <item name="tilebg">#FF141414</item>
+  </style>
+
+  <style name="app_theme.light_wallpaper" parent="app_theme.light">
+    <item name="android:windowShowWallpaper">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="background">#80FFFFFF</item>
+    <item name="tilebg">#FFDCDCDC</item>
+  </style>
+
+  <!-- Native: the device maker's own theme; platform versions live in values-vNN -->
   <style name="app_theme.system" parent="app_theme.default"/>
-  <style name="app_theme.dialog.holo" parent="app_theme.dialog"/>
 
 </resources>

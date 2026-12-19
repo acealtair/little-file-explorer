@@ -88,6 +88,8 @@ final class DialogManager {
         renameDialog = new PopupDialog(activity);
         renameDialog.setTitle("Rename File/Folder");
         renameDialog.setContentView(R.layout.rename_confirmation);
+        activity.styleAsRow(renameDialog.findViewById(R.id.rename_rename));
+        activity.styleAsRow(renameDialog.findViewById(R.id.rename_cancel));
         renameDialog.findViewById(R.id.rename_rename)
                 .setOnClickListener(
                         v -> {
@@ -123,6 +125,7 @@ final class DialogManager {
                                 return;
                             }
                             renameDialog.dismiss();
+                            Haptics.one(activity);
                             activity.currentState.changeTo(AppState.Mode.IDLE);
                             activity.listItem(activity.currentState.filePath);
                         }
@@ -161,6 +164,7 @@ final class DialogManager {
                     activity.hasOperations = 0;
                 if (activity.findViewById(MainActivity.ONGOING_OPERATION_ID) != null)
                     activity.setViewVisibility(MainActivity.ONGOING_OPERATION_ID, View.GONE);
+                Haptics.two(activity);
                 activity.listItem(activity.currentState.filePath);
             });
         });
@@ -175,6 +179,8 @@ final class DialogManager {
         createDirectoryDialog = new PopupDialog(activity);
         createDirectoryDialog.setTitle("Create new folder");
         createDirectoryDialog.setContentView(R.layout.new_directory);
+        activity.styleAsRow(createDirectoryDialog.findViewById(R.id.new_directory_create));
+        activity.styleAsRow(createDirectoryDialog.findViewById(R.id.new_directory_cancel));
         createDirectoryDialog.findViewById(R.id.new_directory_cancel).setOnClickListener(v -> createDirectoryDialog.dismiss());
         createDirectoryDialog.findViewById(R.id.new_directory_create).setOnClickListener(v -> {
             EditText namer = createDirectoryDialog.findViewById(R.id.new_directory_name);
@@ -201,6 +207,8 @@ final class DialogManager {
         createItemDialog = new PopupDialog(activity);
         createItemDialog.setTitle("Create new item");
         createItemDialog.setContentView(R.layout.new_directory);
+        activity.styleAsRow(createItemDialog.findViewById(R.id.new_directory_create));
+        activity.styleAsRow(createItemDialog.findViewById(R.id.new_directory_cancel));
         ((EditText) createItemDialog.findViewById(R.id.new_directory_name)).setHint("Enter full name, e.g. notes.txt");
         createItemDialog.findViewById(R.id.new_directory_cancel).setOnClickListener(v -> createItemDialog.dismiss());
         createItemDialog.findViewById(R.id.new_directory_create).setOnClickListener(v -> {

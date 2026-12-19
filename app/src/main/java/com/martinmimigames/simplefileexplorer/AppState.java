@@ -25,38 +25,27 @@ final class AppState {
         static final class Theme {
             static final int BASIC_LIGHT = 0;
             static final int BASIC_DARK = 1;
-            static final int HOLO = 2;
-            static final int HOLO_WALLPAPER = 3;
-            static final int NATIVE = 4;
-            static final int COUNT = 5;
+            static final int AMOLED = 2;
+            static final int NATIVE = 3;
+            static final int COUNT = 4;
 
-            /** themes that need a newer Android are skipped on older ones */
             static boolean available(int theme) {
-                switch (theme) {
-                    case HOLO:
-                    case HOLO_WALLPAPER:
-                        return Build.VERSION.SDK_INT >= 11;
-                    default:
-                        return theme >= 0 && theme < COUNT;
-                }
+                return theme >= 0 && theme < COUNT;
             }
 
             static int next(int theme) {
-                int candidate = theme;
-                do {
-                    candidate = (candidate + 1) % COUNT;
-                } while (!available(candidate));
-                return candidate;
+                return (theme + 1) % COUNT;
             }
 
             static String label(int theme) {
                 switch (theme) {
                     case BASIC_LIGHT: return "Basic Light";
-                    case HOLO: return "Holo";
-                    case HOLO_WALLPAPER: return "Holo Wallpaper (Experimental)";
+                    case AMOLED: return "AMOLED";
                     case NATIVE: return "Native";
                     default: return "Basic Dark";
                 }
+            }
+        }
             }
         }
 
