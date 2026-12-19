@@ -26,29 +26,27 @@
     a:textSize="13sp"
     a:visibility="gone"/>
 
-  <View
+  <LinearLayout
     a:layout_width="match_parent"
-    a:layout_height="1dp"
+    a:layout_height="wrap_content"
     a:layout_marginTop="6dp"
-    a:background="#22888888"/>
+    a:orientation="horizontal">
 
-  <TextView
-    a:id="@+id/rename_rename"
-    a:layout_width="match_parent"
-    a:layout_height="wrap_content"
-    a:text="Rename"
-    tools:ignore="HardcodedText"/>
+    <Button
+      a:id="@+id/rename_cancel"
+      a:layout_width="0dp"
+      a:layout_height="wrap_content"
+      a:layout_weight="1"
+      a:text="Cancel"
+      tools:ignore="HardcodedText"/>
 
-  <View
-    a:layout_width="match_parent"
-    a:layout_height="1dp"
-    a:background="#22888888"/>
-
-  <TextView
-    a:id="@+id/rename_cancel"
-    a:layout_width="match_parent"
-    a:layout_height="wrap_content"
-    a:text="Cancel"
-    tools:ignore="HardcodedText"/>
+    <Button
+      a:id="@+id/rename_rename"
+      a:layout_width="0dp"
+      a:layout_height="wrap_content"
+      a:layout_weight="1"
+      a:text="Rename"
+      tools:ignore="HardcodedText"/>
+  </LinearLayout>
 
 </LinearLayout>

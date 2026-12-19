@@ -577,6 +577,21 @@ public class MainActivity extends Activity {
         return row;
     }
 
+    /** two equal buttons side by side along the bottom of a popup: cancel on the left, the action on the right */
+    public LinearLayout newButtonRow(Button left, Button right) {
+        final LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(right, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        return row;
+    }
+
+    public Button newDialogButton(String text) {
+        final Button button = new Button(buttonContext());
+        button.setText(text);
+        return button;
+    }
+
     /** a thin line, for stacking rows inside popups built elsewhere */
     public View newDivider() {
         final View line = new View(this);
