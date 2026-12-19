@@ -81,6 +81,11 @@ public class ItemView extends LinearLayout {
         if (parent != null) parent.addView(this);
     }
 
+    /** the text color at reduced strength, so it stays readable on light and dark themes alike */
+    private int secondaryColor() {
+        return (nameView.getTextColors().getDefaultColor() & 0x00FFFFFF) | 0xB0000000;
+    }
+
     public void bind(File nextFile, Drawable icon, boolean bookmarked, Integer folderCount) {
         bind(nextFile, icon, bookmarked, folderCount, false);
     }
@@ -88,7 +93,7 @@ public class ItemView extends LinearLayout {
     public void bind(File nextFile, Drawable icon, boolean bookmarked, Integer folderCount, boolean selected) {
         file = nextFile;
         // selected rows have a cyan background, so grey text and the divider turn dark there
-        infoView.setTextColor(selected ? 0xFF303030 : 0xFF9E9E9E);
+        infoView.setTextColor(selected ? 0xFF303030 : secondaryColor());
         dividerPaint.setColor(selected ? 0x99303030 : 0x33888888);
         iconView.setImageDrawable(icon);
         nameView.setText(nextFile.getName());
@@ -117,7 +122,7 @@ public class ItemView extends LinearLayout {
             return;
         }
         permView.setText(permissions);
-        permView.setTextColor(selected ? 0xFF303030 : 0xFF9E9E9E);
+        permView.setTextColor(selected ? 0xFF303030 : secondaryColor());
         permView.setVisibility(VISIBLE);
     }
 

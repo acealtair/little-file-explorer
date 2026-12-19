@@ -131,9 +131,7 @@ final class MenuController {
 
         wallpaperRow = toggleRow("Wallpaper (experimental)", activity.wallpaperEnabled, value -> {
             activity.wallpaperEnabled = value;
-            if (activity.currentState.theme == AppState.Theme.NATIVE)
-                mg.utils.notify.ToastHelper.showShort(activity, "Saved. Native theme has no wallpaper mode");
-            else activity.applyThemeChange();
+            activity.applyThemeChange();
         });
         activity.addListRow(list, wallpaperRow);
 

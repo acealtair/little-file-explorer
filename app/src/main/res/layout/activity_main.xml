@@ -493,7 +493,7 @@
     a:id="@+id/sidebar"
     a:layout_width="280dp"
     a:layout_height="match_parent"
-    a:background="?attr/topbarbg"
+    a:background="?attr/sidebarbg"
     a:clickable="true"
     a:orientation="vertical"
     a:visibility="gone">

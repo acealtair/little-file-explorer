@@ -6,10 +6,20 @@
     <item name="background">?android:attr/colorBackground</item>
     <item name="foreground">?android:attr/textColorPrimary</item>
     <item name="buttonBackground">?android:attr/colorBackground</item>
-    <item name="panelbg">?android:attr/colorBackground</item>
+    <item name="panelbg">?android:attr/windowBackground</item>
+    <item name="sidebarbg">?android:attr/windowBackground</item>
     <item name="inputbg">?android:attr/editTextBackground</item>
     <item name="inputtext">?android:attr/textColorPrimary</item>
     <item name="inputhint">?android:attr/textColorHint</item>
     <item name="topbarbg">?android:attr/colorBackgroundFloating</item>
   </style>
+
+  <style name="app_theme.system_wallpaper" parent="app_theme.system">
+    <item name="android:windowShowWallpaper">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="background">#80000000</item>
+    <item name="panelbg">#FF2A2A2A</item>
+    <item name="sidebarbg">#FF2A2A2A</item>
+  </style>
+
 </resources>

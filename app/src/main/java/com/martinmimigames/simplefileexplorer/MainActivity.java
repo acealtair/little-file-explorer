@@ -202,7 +202,7 @@ public class MainActivity extends Activity {
             case AppState.Theme.AMOLED:
                 return wallpaperEnabled ? R.style.app_theme_amoled_wallpaper : R.style.app_theme_amoled;
             case AppState.Theme.NATIVE:
-                return R.style.app_theme_system;
+                return wallpaperEnabled ? R.style.app_theme_system_wallpaper : R.style.app_theme_system;
             default:
                 return wallpaperEnabled ? R.style.app_theme_default_wallpaper : R.style.app_theme_default;
         }

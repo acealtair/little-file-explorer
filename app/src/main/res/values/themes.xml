@@ -6,6 +6,7 @@
   <attr name="topbarbg"/>
   <!-- background of full-screen panels such as Settings (opaque even when the window shows the wallpaper) -->
   <attr name="panelbg"/>
+  <attr name="sidebarbg"/>
   <!-- home tile color; when a theme leaves it out the tile uses the text color at low opacity -->
   <attr name="tilebg"/>
   <!-- text fields: background, text and hint (own colors in Basic themes, the platform's in the others) -->
@@ -14,6 +15,7 @@
   <attr name="inputhint"/>
 
   <style name="app_theme.default" parent="@android:style/Theme.Light.NoTitleBar">
+    <item name="sidebarbg">?attr/topbarbg</item>
     <item name="background">#2C2C2C</item>
     <item name="foreground">#EDEDED</item>
     <item name="buttonBackground">#5F5F5F</item>
@@ -68,6 +70,7 @@
   </style>
 
   <style name="app_theme.light" parent="app_theme.default">
+    <item name="sidebarbg">?attr/topbarbg</item>
     <item name="background">#F0F0F0</item>
     <item name="foreground">#313131</item>
     <item name="buttonBackground">#D2D2D2</item>
@@ -80,6 +83,7 @@
 
 
   <style name="app_theme.amoled" parent="app_theme.default">
+    <item name="sidebarbg">?attr/topbarbg</item>
     <item name="background">#000000</item>
     <item name="buttonBackground">#1F1F1F</item>
     <item name="topbarbg">#0B0B0B</item>
