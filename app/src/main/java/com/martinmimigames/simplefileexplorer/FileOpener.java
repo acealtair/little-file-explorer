@@ -21,16 +21,31 @@ class FileOpener {
         this.activity = activity;
     }
 
+    private AppPicker picker;
+
     void open(final File file) {
-        launchView(file, false);
+        if (isRequestDocument) {
+            deliverResult(file);
+            return;
+        }
+        picker().open(file, false);
     }
 
-    /** Always shows the app chooser. */
+    /** Always shows the app list, ignoring any saved app. */
     void openWith(final File file) {
-        launchView(file, true);
+        if (isRequestDocument) {
+            deliverResult(file);
+            return;
+        }
+        picker().open(file, true);
     }
 
-    private void launchView(final File file, final boolean chooser) {
+    private AppPicker picker() {
+        if (picker == null) picker = new AppPicker((MainActivity) activity);
+        return picker;
+    }
+
+    Intent viewIntent(final File file) {
         final Intent intent = new Intent(Intent.ACTION_VIEW);
         final Uri uri = getUriFromFile(file);
         intent.setDataAndType(uri, FileProvider.getFileType(file));
@@ -42,13 +57,17 @@ class FileOpener {
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (isRequestDocument) {
-            activity.setResult(RESULT_OK, intent);
-            activity.finish();
-            return;
-        }
+        return intent;
+    }
+
+    private void deliverResult(final File file) {
+        activity.setResult(RESULT_OK, viewIntent(file));
+        activity.finish();
+    }
+
+    void launch(final Intent intent) {
         try {
-            activity.startActivity(chooser ? Intent.createChooser(intent, "Open with") : intent);
+            activity.startActivity(intent);
         } catch (android.content.ActivityNotFoundException e) {
             mg.utils.notify.ToastHelper.showShort(activity, "No app can open this file");
         }

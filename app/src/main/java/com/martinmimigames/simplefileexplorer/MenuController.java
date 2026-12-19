@@ -2,6 +2,7 @@ package com.martinmimigames.simplefileexplorer;
 
 import android.app.Dialog;
 import android.view.View;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -26,11 +27,8 @@ final class MenuController {
             activity.listItem(activity.currentState.filePath);
     }
 
-    private TextView menuRow(String text, Runnable action) {
-        TextView item = new TextView(activity);
-        item.setText(text);
-        item.setTextSize(17);
-        item.setPadding(activity.dp(20), activity.dp(14), activity.dp(20), activity.dp(14));
+    private Button menuRow(String text, Runnable action) {
+        Button item = activity.newButton(text);
         item.setOnClickListener(v -> {
             if (action != null) action.run();
         });
@@ -41,10 +39,11 @@ final class MenuController {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setPadding(activity.dp(20), activity.dp(6), activity.dp(14), activity.dp(6));
+        row.setBackgroundDrawable(activity.newButton("").getBackground());
+        row.setPadding(activity.dp(20), activity.dp(10), activity.dp(14), activity.dp(10));
         TextView label = new TextView(activity);
         label.setText(text);
-        label.setTextSize(17);
+        label.setTextSize(18);
         row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         CheckBox box = new CheckBox(activity);
         box.setChecked(checked);
@@ -205,7 +204,7 @@ final class MenuController {
             activity.currentState.foldersFirst = value;
             refreshList();
         }), full);
-        TextView sorter = menuRow("Sort by " + AppState.Sort.label(activity.currentState.sortMode), null);
+        Button sorter = menuRow("Sort by " + AppState.Sort.label(activity.currentState.sortMode), null);
         sorter.setOnClickListener(v -> {
             activity.currentState.sortMode = (activity.currentState.sortMode + 1) % AppState.Sort.COUNT;
             sorter.setText("Sort by " + AppState.Sort.label(activity.currentState.sortMode));
@@ -270,10 +269,7 @@ final class MenuController {
         box.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < labels.size(); i++) {
             Runnable action = actions.get(i);
-            TextView item = new TextView(activity);
-            item.setText(labels.get(i));
-            item.setTextSize(17);
-            item.setPadding(activity.dp(20), activity.dp(14), activity.dp(20), activity.dp(14));
+            Button item = activity.newButton(labels.get(i));
             item.setOnClickListener(v -> {
                 dialog.dismiss();
                 action.run();

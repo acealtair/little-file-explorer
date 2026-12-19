@@ -326,6 +326,14 @@ public class MainActivity extends Activity {
             super.onBackPressed();
     }
 
+    /** Bordered, filled button in the current theme (same look as the old dialog buttons). */
+    Button newButton(String text) {
+        Button button = new Button(new android.view.ContextThemeWrapper(this, R.style.buttonStyle));
+        button.setText(text);
+        button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
+        return button;
+    }
+
     int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
