@@ -32,7 +32,7 @@ final class PopupDialog extends Dialog {
         final int width = Math.min(activity.dp(340), (int) (screen * 0.85f));
         // the platform's title is too big for these short popups
         final android.widget.TextView title = (android.widget.TextView) findViewById(android.R.id.title);
-        if (title != null) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
+        if (title != null) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
         if (getWindow() != null)
             getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
     }

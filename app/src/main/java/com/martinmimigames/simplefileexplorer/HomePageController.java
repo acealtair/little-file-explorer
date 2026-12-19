@@ -254,24 +254,13 @@ final class HomePageController {
     private void showRemoveBookmarkDialog(final File file) {
         final Dialog dialog = new PopupDialog(activity);
         dialog.setTitle(file.getName());
-        final TextView message = new TextView(activity);
-        message.setText("Remove this bookmark?");
-        message.setTextSize(16);
-        message.setPadding(activity.dp(8), activity.dp(8), activity.dp(8), activity.dp(10));
-        final Button remove = activity.newDialogButton("Remove");
-        final Button cancel = activity.newDialogButton("Cancel");
+        final Button remove = activity.newMenuButton("Remove bookmark");
         remove.setOnClickListener(v -> {
             dialog.dismiss();
             activity.toggleBookmark(file);
             build();
         });
-        cancel.setOnClickListener(v -> dialog.dismiss());
-        final LinearLayout box = new LinearLayout(activity);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(activity.dp(5), activity.dp(5), activity.dp(5), activity.dp(5));
-        box.addView(message);
-        box.addView(activity.newButtonRow(cancel, remove));
-        dialog.setContentView(box);
+        dialog.setContentView(remove);
         dialog.show();
     }
 

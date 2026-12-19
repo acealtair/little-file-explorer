@@ -17,27 +17,29 @@
     a:inputType="text"
     tools:targetApi="cupcake"/>
 
-  <LinearLayout
+  <View
+    a:layout_width="match_parent"
+    a:layout_height="1dp"
+    a:layout_marginTop="6dp"
+    a:background="#22888888"/>
+
+  <TextView
+    a:id="@+id/new_directory_create"
     a:layout_width="match_parent"
     a:layout_height="wrap_content"
-    a:layout_marginTop="6dp"
-    a:orientation="horizontal">
+    a:text="Create"
+    tools:ignore="HardcodedText"/>
 
-    <Button
-      a:id="@+id/new_directory_cancel"
-      a:layout_width="0dp"
-      a:layout_height="wrap_content"
-      a:layout_weight="1"
-      a:text="Cancel"
-      tools:ignore="HardcodedText"/>
+  <View
+    a:layout_width="match_parent"
+    a:layout_height="1dp"
+    a:background="#22888888"/>
 
-    <Button
-      a:id="@+id/new_directory_create"
-      a:layout_width="0dp"
-      a:layout_height="wrap_content"
-      a:layout_weight="1"
-      a:text="Create"
-      tools:ignore="HardcodedText"/>
-  </LinearLayout>
+  <TextView
+    a:id="@+id/new_directory_cancel"
+    a:layout_width="match_parent"
+    a:layout_height="wrap_content"
+    a:text="Cancel"
+    tools:ignore="HardcodedText"/>
 
 </LinearLayout>
