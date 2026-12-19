@@ -47,6 +47,13 @@ final class AppPicker {
         return activity.preferences.getSharedPreferences();
     }
 
+    /** a row that cannot be tapped yet looks faded */
+    private void setReady(TextView row, boolean ready) {
+        row.setEnabled(ready);
+        row.setClickable(ready);
+        row.setTextColor((activity.foregroundColor() & 0x00FFFFFF) | (ready ? 0xFF000000 : 0x66000000));
+    }
+
     /** Forgets every "Always" choice; returns how many were removed. */
     int clearAll() {
         final SharedPreferences.Editor editor = prefs().edit();
@@ -106,15 +113,12 @@ final class AppPicker {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 apps.size() > 6 ? activity.dp(300) : LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        final LinearLayout buttons = new LinearLayout(activity);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        final Button once = activity.newButton("Just once");
-        final Button always = activity.newButton("Always");
-        once.setEnabled(false);
-        always.setEnabled(false);
-        buttons.addView(once, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        buttons.addView(always, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        base.addView(buttons, new LinearLayout.LayoutParams(
+        final TextView once = activity.newListRow("Just once");
+        final TextView always = activity.newListRow("Always");
+        setReady(once, false);
+        setReady(always, false);
+        base.addView(activity.newDivider());
+        base.addView(activity.newRowPair(once, always), new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         final ComponentName[] chosen = new ComponentName[1];
@@ -140,8 +144,8 @@ final class AppPicker {
                 chosenRow[0] = v;
                 v.setSelected(true);
                 chosen[0] = new ComponentName(ai.packageName, ai.name);
-                once.setEnabled(true);
-                always.setEnabled(true);
+                setReady(once, true);
+                setReady(always, true);
                 label.setText(info.loadLabel(pm) + "  \u2713");
                 for (int i = 0; i < list.getChildCount(); i++) {
                     View other = list.getChildAt(i);
