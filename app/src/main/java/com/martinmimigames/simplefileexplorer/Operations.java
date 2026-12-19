@@ -21,6 +21,11 @@ final class Operations {
         void run(Progress progress) throws Exception;
     }
 
+    /** takes a progress value (java.util.function needs a newer Android) */
+    interface IntSink {
+        void accept(int value);
+    }
+
     interface Done {
         /** on the main thread; ok is false when the operation failed or was cancelled */
         void finished(boolean ok);
@@ -43,7 +48,7 @@ final class Operations {
         label.setText("Working...");
         box.addView(label);
         final View bar;
-        final java.util.function.IntConsumer setProgress;
+        final IntSink setProgress;
         final Runnable determinate;
         if (activity.currentState.theme == AppState.Theme.NATIVE) {
             final ProgressBar platform = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
