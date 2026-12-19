@@ -338,13 +338,13 @@ public class MainActivity extends Activity {
     Button newMenuButton(String text) {
         Button button = newButton(text);
         button.setGravity(android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
-        button.setPadding(dp(16), dp(10), dp(16), dp(10));
+        button.setPadding(dp(16), 0, dp(16), 0);
         return button;
     }
 
     LinearLayout.LayoutParams menuParams() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
         lp.setMargins(dp(8), dp(4), dp(8), dp(4));
         return lp;
     }

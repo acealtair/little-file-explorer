@@ -40,6 +40,10 @@ class FileOpener {
         picker().open(file, true);
     }
 
+    int clearDefaultApps() {
+        return picker().clearAll();
+    }
+
     private AppPicker picker() {
         if (picker == null) picker = new AppPicker((MainActivity) activity);
         return picker;

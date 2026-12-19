@@ -47,6 +47,20 @@ final class AppPicker {
         return activity.preferences.getSharedPreferences();
     }
 
+    /** Forgets every "Always" choice; returns how many were removed. */
+    int clearAll() {
+        final SharedPreferences.Editor editor = prefs().edit();
+        int count = 0;
+        for (String key : prefs().getAll().keySet()) {
+            if (key.startsWith(PREFIX)) {
+                editor.remove(key);
+                count++;
+            }
+        }
+        editor.commit();
+        return count;
+    }
+
     /** @param forcePicker true for "Open with": always ask, ignore the saved app */
     void open(final File file, boolean forcePicker) {
         final Intent intent = activity.fopen.viewIntent(file);

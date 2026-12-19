@@ -461,12 +461,40 @@
         tools:ignore="HardcodedText"/>
     </RelativeLayout>
 
-    <Button
-      a:id="@+id/menu_toggle_theme"
+    <LinearLayout
       a:layout_width="match_parent"
       a:layout_height="wrap_content"
       a:layout_below="@id/settings_header"
-      tools:ignore="HardcodedText"/>
+      a:orientation="vertical"
+      a:paddingTop="4dp">
+
+      <Button
+        a:id="@+id/menu_toggle_theme"
+        a:layout_width="match_parent"
+        a:layout_height="52dp"
+        a:layout_margin="6dp"
+        a:gravity="left|center_vertical"
+        a:paddingLeft="16dp"
+        a:paddingRight="16dp"
+        a:paddingTop="0dp"
+        a:paddingBottom="0dp"
+        a:textSize="18sp"
+        tools:ignore="HardcodedText,RtlHardcoded"/>
+
+      <Button
+        a:id="@+id/menu_reset_defaults"
+        a:layout_width="match_parent"
+        a:layout_height="52dp"
+        a:layout_margin="6dp"
+        a:gravity="left|center_vertical"
+        a:paddingLeft="16dp"
+        a:paddingRight="16dp"
+        a:paddingTop="0dp"
+        a:paddingBottom="0dp"
+        a:text="Reset default apps"
+        a:textSize="18sp"
+        tools:ignore="HardcodedText,RtlHardcoded"/>
+    </LinearLayout>
   </RelativeLayout>
 
   <View

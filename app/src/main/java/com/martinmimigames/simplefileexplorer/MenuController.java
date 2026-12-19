@@ -40,7 +40,7 @@ final class MenuController {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setBackgroundDrawable(activity.newButton("").getBackground());
-        row.setPadding(activity.dp(20), activity.dp(10), activity.dp(14), activity.dp(10));
+        row.setPadding(activity.dp(16), 0, activity.dp(14), 0);
         TextView label = new TextView(activity);
         label.setText(text);
         label.setTextSize(18);
@@ -118,6 +118,11 @@ final class MenuController {
     }
 
     void setupThemeMenu() {
+        activity.findViewById(R.id.menu_reset_defaults).setOnClickListener(v -> {
+            final int cleared = activity.fopen.clearDefaultApps();
+            mg.utils.notify.ToastHelper.showShort(activity,
+                    cleared == 0 ? "No default apps were set" : "Default apps cleared");
+        });
         ((TextView) activity.findViewById(R.id.menu_toggle_theme)).setText("Theme: " + switch (activity.currentState.theme) {
             case AppState.Theme.LIGHT_THEME -> "Light";
             case AppState.Theme.SYSTEM_THEME -> "System";
