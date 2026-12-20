@@ -18,13 +18,13 @@ jobs:
 
       - name: Build a test library for each ABI
         run: |
-          mkdir -p jni && cd jni
+          mkdir -p probe/jni && cd probe/jni
           cat > hello.c <<'EOC'
           #include <jni.h>
           jint JNI_OnLoad(JavaVM* vm, void* reserved) { return JNI_VERSION_1_2; }
           EOC
           printf 'APP_ABI := armeabi armeabi-v7a arm64-v8a\nAPP_PLATFORM := android-3\n' > Application.mk
-          printf 'include $(CLEAR_VARS)\nLOCAL_PATH := $(call my-dir)\nLOCAL_MODULE := hello\nLOCAL_SRC_FILES := hello.c\ninclude $(BUILD_SHARED_LIBRARY)\n' > Android.mk
-          sed -i '1i LOCAL_PATH := $(call my-dir)' Android.mk || true
-          ../android-ndk-r10e/ndk-build NDK_PROJECT_PATH=.. NDK_APPLICATION_MK=Application.mk -C .. 2>&1 | tail -30
-          find .. -name "libhello.so" -exec file {} \;
+          printf 'LOCAL_PATH := $(call my-dir)\ninclude $(CLEAR_VARS)\nLOCAL_MODULE := hello\nLOCAL_SRC_FILES := hello.c\ninclude $(BUILD_SHARED_LIBRARY)\n' > Android.mk
+          cd ..
+          ../android-ndk-r10e/ndk-build 2>&1 | tail -30
+          find . -name "libhello.so" -exec file {} \;
