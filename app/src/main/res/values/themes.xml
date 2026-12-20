@@ -21,9 +21,9 @@
     <item name="buttonBackground">#5F5F5F</item>
     <item name="topbarbg">#3c3c3c</item>
     <item name="panelbg">#2C2C2C</item>
-    <item name="inputbg">#EDEDED</item>
-    <item name="inputtext">#2C2C2C</item>
-    <item name="inputhint">#2C2C2C</item>
+    <item name="inputbg">@drawable/input_line_dark</item>
+    <item name="inputtext">#EDEDED</item>
+    <item name="inputhint">#99EDEDED</item>
 
     <item name="android:background">@android:color/transparent</item>
     <item name="android:colorForeground">?attr/foreground</item>
@@ -55,18 +55,18 @@
     <item name="android:textColor">?attr/foreground</item>
     <item name="buttonBackground">#5F5F5F</item>
     <item name="android:buttonStyle">@style/buttonStyle</item>
-    <item name="inputbg">#EDEDED</item>
-    <item name="inputtext">#2C2C2C</item>
-    <item name="inputhint">#2C2C2C</item>
+    <item name="inputbg">@drawable/input_line_dark</item>
+    <item name="inputtext">#EDEDED</item>
+    <item name="inputhint">#99EDEDED</item>
   </style>
 
   <style name="app_theme.dialog.light" parent="app_theme.dialog">
     <item name="background">#F0F0F0</item>
     <item name="foreground">#313131</item>
     <item name="buttonBackground">#D2D2D2</item>
-    <item name="inputbg">#313131</item>
-    <item name="inputtext">#F0F0F0</item>
-    <item name="inputhint">#F0F0F0</item>
+    <item name="inputbg">@drawable/input_line_light</item>
+    <item name="inputtext">#313131</item>
+    <item name="inputhint">#99313131</item>
   </style>
 
   <style name="app_theme.light" parent="app_theme.default">
@@ -76,9 +76,9 @@
     <item name="buttonBackground">#D2D2D2</item>
     <item name="topbarbg">#EcEcEc</item>
     <item name="panelbg">#F0F0F0</item>
-    <item name="inputbg">#313131</item>
-    <item name="inputtext">#F0F0F0</item>
-    <item name="inputhint">#F0F0F0</item>
+    <item name="inputbg">@drawable/input_line_light</item>
+    <item name="inputtext">#313131</item>
+    <item name="inputhint">#99313131</item>
   </style>
 
 

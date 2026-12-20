@@ -25,8 +25,9 @@ final class DirectoryController {
             }
         }
 
+        activity.archives.syncIfNeeded(folder);
         java.util.HashMap<String, String> permissions = null;
-        if (activity.rootEnabled) {
+        if (activity.rootEnabled && !activity.archives.isCache(folder)) {
             // one root listing gives the permission strings, and the whole list where the app itself is locked out
             final ArrayList<RootFile> rootList = RootShell.list(folder);
             if (rootList != null) {

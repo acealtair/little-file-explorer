@@ -129,6 +129,8 @@ final class ArchiveController {
 
     /** Tapping an archive: opens its top level, shown as Home/Main Storage/test.zip */
     void browse(final File archive) {
+        if (MainActivity.RECENTS_PATH.equals(activity.currentState.filePath)) fromRecents.add(archive.getPath());
+        else fromRecents.remove(archive.getPath());
         open(archive, "", true);
     }
 
@@ -187,6 +189,85 @@ final class ArchiveController {
         File existing = requested;
         while (existing != null && !existing.exists()) existing = existing.getParentFile();
         return existing != null && existing.isFile() && Archives.detect(existing) != null;
+    }
+
+    private final java.util.HashSet<String> fromRecents = new java.util.HashSet<>();
+
+    /** the archive path when this (shown) path is inside an archive that was opened from Recents */
+    String recentsOrigin(final String shown) {
+        if (shown == null || fromRecents.isEmpty()) return null;
+        for (String archive : fromRecents)
+            if (shown.equals(archive) || shown.startsWith(archive + "/")) return archive;
+        return null;
+    }
+
+    /** true for folders of the unpacked cache (no root listing, no permission strings there) */
+    boolean isCache(final File folder) {
+        return folder.getPath().startsWith(cacheRoot().getPath() + "/");
+    }
+
+    private static long newest(final File file) {
+        long latest = file.lastModified();
+        final File[] children = file.listFiles();
+        if (children != null) for (File child : children) latest = Math.max(latest, newest(child));
+        return latest;
+    }
+
+    /** writes changes made inside an unpacked archive back into the archive file, right away */
+    synchronized void syncIfNeeded(final File inside) {
+        if (!isCache(inside)) return;
+        final String afterRoot = inside.getPath().substring(cacheRoot().getPath().length() + 1);
+        final int slash = afterRoot.indexOf('/');
+        syncHolder(new File(cacheRoot(), slash < 0 ? afterRoot : afterRoot.substring(0, slash)));
+    }
+
+    void syncOpenArchives() {
+        activity.executor.execute(() -> {
+            final File[] holders = cacheRoot().listFiles();
+            if (holders == null) return;
+            for (File holder : holders) synchronized (this) {
+                syncHolder(holder);
+            }
+        });
+    }
+
+    private void syncHolder(final File holder) {
+        final File marker = new File(holder, ".done");
+        final File sourceFile = new File(holder, ".source");
+        if (!marker.exists() || !sourceFile.exists()) return;
+        try {
+            final java.io.FileInputStream in = new java.io.FileInputStream(sourceFile);
+            final String source;
+            try {
+                final byte[] data = new byte[(int) sourceFile.length()];
+                int have = 0;
+                while (have < data.length) {
+                    final int n = in.read(data, have, data.length - have);
+                    if (n < 0) break;
+                    have += n;
+                }
+                source = new String(data, 0, have, "UTF-8");
+            } finally {
+                in.close();
+            }
+            final File archive = new File(source);
+            final File root = new File(holder, archive.getName());
+            if (!root.isDirectory() || newest(root) <= marker.lastModified()) return;
+            final Archives.Format format = Archives.detect(archive);
+            if (format == null) return;
+            final File[] children = root.listFiles();
+            final ArrayList<File> items = new ArrayList<>();
+            if (children != null) for (File child : children) items.add(child);
+            final File temp = new File(archive.getParentFile(), archive.getName() + ".tmp");
+            Archives.compress(items, temp, format == Archives.Format.GZ && items.size() != 1 ? Archives.Format.TGZ : format, null);
+            if (!temp.renameTo(archive)) {
+                temp.delete();
+                throw new java.io.IOException("could not replace the archive");
+            }
+            marker.setLastModified(System.currentTimeMillis());
+        } catch (java.io.IOException | RuntimeException e) {
+            activity.runOnUiThread(() -> ToastHelper.showShort(activity, "Could not save changes to the archive"));
+        }
     }
 
     private final java.util.HashMap<String, String> sources = new java.util.HashMap<>();

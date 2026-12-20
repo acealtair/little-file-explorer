@@ -389,6 +389,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        archives.syncOpenArchives();
+    }
+
+    @Override
     protected void onStart() {
         super.onStart();
 
@@ -551,7 +557,7 @@ public class MainActivity extends Activity {
     public void styleAsRow(TextView row) {
         row.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
         row.setGravity(android.view.Gravity.CENTER);
-        row.setPadding(dp(40), 0, dp(40), 0);
+        row.setPadding(dp(12), 0, dp(12), 0);
         row.setMinHeight(dp(48));
         row.setClickable(true);
         row.setBackgroundDrawable(listRowBackground());
@@ -560,7 +566,7 @@ public class MainActivity extends Activity {
     /** row style for the two side-by-side choices at the bottom of a popup */
     public void styleAsPairRow(TextView row) {
         styleAsRow(row);
-        row.setPadding(dp(8), 0, dp(8), 0);
+        row.setPadding(dp(6), 0, dp(6), 0);
     }
 
     /** two choices side by side with a thin line between: cancel on the left, the action on the right */
@@ -587,7 +593,7 @@ public class MainActivity extends Activity {
         label.setText(text);
         label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
         label.setGravity(android.view.Gravity.CENTER);
-        label.setPadding(dp(44), dp(13), dp(44), dp(13));
+        label.setPadding(dp(40), dp(13), dp(40), dp(13));
         row.addView(label, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 android.view.Gravity.CENTER_VERTICAL));

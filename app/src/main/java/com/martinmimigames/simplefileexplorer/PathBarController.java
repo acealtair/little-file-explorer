@@ -65,6 +65,24 @@ final class PathBarController {
         if (MainActivity.RECENTS_PATH.equals(path)) {
             addSeparator(bar);
             bar.addView(makePart("Recents"));
+        } else if (path != null && activity.archives.recentsOrigin(path) != null) {
+            // an archive opened from Recents: Home > Recents > test.zip > folder
+            addSeparator(bar);
+            final View recents = makePart("Recents");
+            recents.setOnClickListener(v -> activity.listItem(new File(MainActivity.RECENTS_PATH)));
+            bar.addView(recents);
+            final String origin = activity.archives.recentsOrigin(path);
+            final String parent = new File(origin).getParent() == null ? "" : new File(origin).getParent();
+            StringBuilder prefix = new StringBuilder(parent.equals("/") ? "" : parent);
+            for (String part : path.substring(parent.equals("/") ? 0 : parent.length()).split("/")) {
+                if (part.isEmpty()) continue;
+                prefix.append('/').append(part);
+                final String target = prefix.toString();
+                addSeparator(bar);
+                View segment = makePart(part);
+                segment.setOnClickListener(v -> activity.listItem(new File(target)));
+                bar.addView(segment);
+            }
         } else if (path != null) {
             String anchorPath = "";
             String anchorName = null;
