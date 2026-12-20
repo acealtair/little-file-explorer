@@ -136,12 +136,17 @@ final class ArchiveController {
     private void showFormatList(final View anchor, final int[] choice, final Runnable changed) {
         final LinearLayout rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
+        // thin rows, three visible at a time; the rest is a swipe away
+        final android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
+        scroll.addView(rows);
         final android.widget.PopupWindow window = new android.widget.PopupWindow(
-                rows, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+                scroll, activity.dp(110), activity.dp(3 * 34 + 2), true);
         for (int i = 0; i < CHOICES.length; i++) {
             final int index = i;
             final TextView row = activity.newListRow(CHOICES[i].extension);
-            row.setPadding(activity.dp(18), 0, activity.dp(18), 0);
+            row.setPadding(activity.dp(12), 0, activity.dp(12), 0);
+            row.setMinHeight(activity.dp(34));
+            row.setTextSize(15);
             row.setOnClickListener(v -> {
                 choice[0] = index;
                 changed.run();
