@@ -80,7 +80,7 @@ final class AppPicker {
                     Intent direct = new Intent(intent);
                     direct.setComponent(component);
                     if (activity.getPackageManager().resolveActivity(direct, 0) != null) {
-                        activity.fopen.launch(direct);
+                        launch(file, intent, component);
                         return;
                     }
                 }
@@ -93,7 +93,14 @@ final class AppPicker {
 
     private void showPicker(final File file, final Intent intent) {
         final PackageManager pm = activity.getPackageManager();
-        final List<ResolveInfo> apps = pm.queryIntentActivities(intent, 0);
+        // this app's own tools come first, whatever the file is; other apps follow
+        final List<ResolveInfo> apps = new java.util.ArrayList<>();
+        final ResolveInfo editor = pm.resolveActivity(new Intent(activity, TextEditorActivity.class), 0);
+        final ResolveInfo archiveManager = pm.resolveActivity(new Intent(activity, MainActivity.class), 0);
+        if (editor != null) apps.add(editor);
+        if (archiveManager != null) apps.add(archiveManager);
+        for (ResolveInfo other : pm.queryIntentActivities(intent, 0))
+            if (!other.activityInfo.packageName.equals(activity.getPackageName())) apps.add(other);
         if (apps.isEmpty()) {
             ToastHelper.showShort(activity, "No app can open this file");
             return;
@@ -134,7 +141,7 @@ final class AppPicker {
             icon.setImageDrawable(info.loadIcon(pm));
             row.addView(icon, new LinearLayout.LayoutParams(activity.dp(36), activity.dp(36)));
             final TextView label = new TextView(activity);
-            label.setText(info.loadLabel(pm));
+            label.setText(labelOf(info, pm));
             label.setTextSize(17);
             label.setPadding(activity.dp(12), 0, 0, 0);
             row.addView(label);
@@ -146,7 +153,7 @@ final class AppPicker {
                 chosen[0] = new ComponentName(ai.packageName, ai.name);
                 setReady(once, true);
                 setReady(always, true);
-                label.setText(info.loadLabel(pm) + "  \u2713");
+                label.setText(labelOf(info, pm) + "  \u2713");
                 for (int i = 0; i < list.getChildCount(); i++) {
                     View other = list.getChildAt(i);
                     if (other != v && other instanceof LinearLayout) {
@@ -155,26 +162,46 @@ final class AppPicker {
                     }
                 }
             });
-            label.setTag(info.loadLabel(pm).toString());
+            label.setTag(labelOf(info, pm).toString());
             activity.addListRow(list, row);
         }
 
         once.setOnClickListener(v -> {
             dialog.dismiss();
-            launch(intent, chosen[0]);
+            launch(file, intent, chosen[0]);
         });
         always.setOnClickListener(v -> {
             dialog.dismiss();
             prefs().edit().putString(keyFor(file),
                     chosen[0].getPackageName() + "/" + chosen[0].getClassName()).commit();
-            launch(intent, chosen[0]);
+            launch(file, intent, chosen[0]);
         });
 
         dialog.setContentView(base);
         dialog.show();
     }
 
-    private void launch(Intent intent, ComponentName component) {
+    private String labelOf(final ResolveInfo info, final PackageManager pm) {
+        if (info.activityInfo.packageName.equals(activity.getPackageName())) {
+            if (info.activityInfo.name.endsWith("TextEditorActivity")) return "Text Editor";
+            if (info.activityInfo.name.endsWith("MainActivity")) return "Archive Manager";
+        }
+        return info.loadLabel(pm).toString();
+    }
+
+    /** this app's own tools are started directly, everything else through its component */
+    private void launch(final File file, final Intent intent, final ComponentName component) {
+        if (component.getPackageName().equals(activity.getPackageName())) {
+            if (component.getClassName().endsWith("TextEditorActivity")) {
+                activity.startActivity(new Intent(activity, TextEditorActivity.class)
+                        .setData(android.net.Uri.fromFile(file)));
+            } else if (Archives.detect(file) != null) {
+                activity.archives.browse(file);
+            } else {
+                ToastHelper.showShort(activity, "Not a supported archive");
+            }
+            return;
+        }
         Intent direct = new Intent(intent);
         direct.setComponent(component);
         activity.fopen.launch(direct);
