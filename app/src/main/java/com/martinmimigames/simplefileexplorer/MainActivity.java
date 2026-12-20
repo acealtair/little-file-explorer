@@ -197,6 +197,9 @@ public class MainActivity extends Activity {
 
         // default app state is idle state
         currentState.changeTo(AppState.Mode.IDLE);
+
+        // another app asked to view an archive
+        if (savedInstanceState == null) archives.openFromIntent(intent);
     }
 
     private int getCurrentTheme() {

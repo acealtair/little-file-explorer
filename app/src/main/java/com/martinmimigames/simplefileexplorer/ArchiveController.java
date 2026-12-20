@@ -408,13 +408,80 @@ final class ArchiveController {
         return source + after.substring(name.length());
     }
 
+    /** Another app asked us to view an archive (VIEW intent with a file or content address). */
+    void openFromIntent(final android.content.Intent intent) {
+        final android.net.Uri uri = intent == null ? null : intent.getData();
+        if (uri == null || !android.content.Intent.ACTION_VIEW.equals(intent.getAction())) return;
+        if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
+            final File file = new File(uri.getPath());
+            if (Archives.detect(file) != null) browse(file);
+            else ToastHelper.showShort(activity, "Not a supported archive");
+            return;
+        }
+        // content address: keep a copy in the cache, then open that like any archive
+        final String type = intent.getType();
+        Operations.run(activity, "Receiving archive", false, progress -> {
+            String name = null;
+            final android.database.Cursor cursor = activity.getContentResolver().query(
+                    uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (cursor != null) {
+                try {
+                    if (cursor.moveToFirst()) name = cursor.getString(0);
+                } finally {
+                    cursor.close();
+                }
+            }
+            if (name == null || name.isEmpty()) name = uri.getLastPathSegment() == null ? "archive" : uri.getLastPathSegment();
+            name = name.replace('/', '_');
+            final String lower = name.toLowerCase(java.util.Locale.ROOT);
+            if (!(lower.endsWith(".zip") || lower.endsWith(".tar") || lower.endsWith(".tar.gz")
+                    || lower.endsWith(".tgz") || lower.endsWith(".gz"))) {
+                if (type != null && type.contains("zip")) name += ".zip";
+                else if (type != null && type.contains("tar")) name += ".tar";
+                else if (type != null && type.contains("gzip")) name += ".gz";
+            }
+            final File dir = new File(activity.getCacheDir(), "incoming/" + Integer.toHexString(uri.toString().hashCode()));
+            dir.mkdirs();
+            final File copy = new File(dir, name);
+            final java.io.InputStream in = activity.getContentResolver().openInputStream(uri);
+            if (in == null) throw new java.io.IOException("Could not read the archive");
+            try {
+                final java.io.OutputStream out = new java.io.FileOutputStream(copy);
+                try {
+                    final byte[] buf = new byte[16384];
+                    int len;
+                    while ((len = in.read(buf)) > 0) {
+                        out.write(buf, 0, len);
+                        if (progress.cancelled) return;
+                    }
+                } finally {
+                    out.close();
+                }
+            } finally {
+                in.close();
+            }
+            received = copy;
+        }, ok -> {
+            final File copy = received;
+            received = null;
+            if (ok && copy != null) {
+                if (Archives.detect(copy) != null) browse(copy);
+                else ToastHelper.showShort(activity, "Not a supported archive");
+            }
+        });
+    }
+
+    private volatile File received;
+
     /** removes archives that were opened more than two days ago */
     void cleanCache() {
         activity.executor.execute(() -> {
-            final File[] old = new File(activity.getCacheDir(), "archives").listFiles();
-            if (old == null) return;
             final long limit = System.currentTimeMillis() - 2L * 24 * 60 * 60 * 1000;
-            for (File item : old) if (item.lastModified() < limit) FileOperation.delete(item);
+            for (String folder : new String[]{"archives", "incoming"}) {
+                final File[] old = new File(activity.getCacheDir(), folder).listFiles();
+                if (old == null) continue;
+                for (File item : old) if (item.lastModified() < limit) FileOperation.delete(item);
+            }
         });
     }
 }

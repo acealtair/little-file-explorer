@@ -43,6 +43,37 @@
         <category a:name="android.intent.category.DEFAULT" />
         <category a:name="android.intent.category.OPENABLE" />
       </intent-filter>
+      <intent-filter>
+        <!-- other apps (and "open with") can show archives with our viewer -->
+        <action a:name="android.intent.action.VIEW" />
+
+        <category a:name="android.intent.category.DEFAULT" />
+        <category a:name="android.intent.category.BROWSABLE" />
+
+        <data a:scheme="content" />
+        <data a:scheme="file" />
+        <data a:mimeType="application/zip" />
+        <data a:mimeType="application/x-zip-compressed" />
+        <data a:mimeType="application/x-tar" />
+        <data a:mimeType="application/gzip" />
+        <data a:mimeType="application/x-gzip" />
+        <data a:mimeType="application/x-compressed-tar" />
+        <data a:mimeType="application/x-gtar" />
+      </intent-filter>
+      <intent-filter>
+        <action a:name="android.intent.action.VIEW" />
+
+        <category a:name="android.intent.category.DEFAULT" />
+        <category a:name="android.intent.category.BROWSABLE" />
+
+        <data a:scheme="file" />
+        <data a:mimeType="*/*" />
+        <data a:pathPattern=".*\\.zip" />
+        <data a:pathPattern=".*\\.tar" />
+        <data a:pathPattern=".*\\.tar\\.gz" />
+        <data a:pathPattern=".*\\.tgz" />
+        <data a:pathPattern=".*\\.gz" />
+      </intent-filter>
     </activity>
 
   </application>
