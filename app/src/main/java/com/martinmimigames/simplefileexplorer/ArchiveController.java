@@ -35,19 +35,22 @@ final class ArchiveController {
         name.setSingleLine(true);
         name.setText(files.size() == 1 ? stripExtension(files.get(0)) : "archive");
         name.setSelection(name.getText().length());
-        box.addView(name, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        activity.styleInput(name);
 
         final int[] choice = {0};
         final TextView format = activity.newListRow("");
-        final Runnable showFormat = () -> format.setText("Format: " + CHOICES[choice[0]].label);
+        format.setPadding(activity.dp(10), 0, activity.dp(10), 0);
+        final Runnable showFormat = () -> format.setText("[" + CHOICES[choice[0]].extension + "]");
         showFormat.run();
-        format.setOnClickListener(v -> {
-            choice[0] = (choice[0] + 1) % CHOICES.length;
-            showFormat.run();
-        });
-        box.addView(activity.newDivider());
-        box.addView(format);
+        format.setOnClickListener(v -> showFormatList(choice, showFormat));
+
+        final LinearLayout line = new LinearLayout(activity);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        line.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        line.addView(format, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(line);
         box.addView(activity.newDivider());
 
         final TextView cancel = activity.newListRow("Cancel");
@@ -70,6 +73,26 @@ final class ArchiveController {
         box.addView(activity.newRowPair(cancel, start));
         dialog.setContentView(box);
         dialog.show();
+    }
+
+    /** the small list of formats, opened from the extension button */
+    private void showFormatList(final int[] choice, final Runnable showFormat) {
+        final Dialog list = new PopupDialog(activity);
+        list.setTitle("Format");
+        final LinearLayout rows = new LinearLayout(activity);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < CHOICES.length; i++) {
+            final int index = i;
+            final TextView row = activity.newListRow(CHOICES[i].label + "  (" + CHOICES[i].extension + ")");
+            row.setOnClickListener(v -> {
+                choice[0] = index;
+                showFormat.run();
+                list.dismiss();
+            });
+            activity.addListRow(rows, row);
+        }
+        list.setContentView(rows);
+        list.show();
     }
 
     private static String stripExtension(final File file) {

@@ -620,6 +620,17 @@ public class MainActivity extends Activity {
         else fopen.open(file);
     }
 
+    /** gives a text field made in code the same underline look the layouts get on Basic themes */
+    public void styleInput(final android.widget.EditText input) {
+        if (currentState.theme == AppState.Theme.NATIVE) return;
+        final android.util.TypedValue value = new android.util.TypedValue();
+        if (getTheme().resolveAttribute(R.attr.inputbg, value, true) && value.resourceId != 0)
+            input.setBackgroundResource(value.resourceId);
+        if (getTheme().resolveAttribute(R.attr.inputtext, value, true)) input.setTextColor(value.data);
+        if (getTheme().resolveAttribute(R.attr.inputhint, value, true)) input.setHintTextColor(value.data);
+        input.setPadding(dp(7), dp(7), dp(7), dp(9));
+    }
+
     public void hapticTick() {
         Haptics.tick(this);
     }
