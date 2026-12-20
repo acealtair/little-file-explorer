@@ -47,6 +47,7 @@ public class TextEditorActivity extends Activity {
     private android.widget.ListView listView;
     private PageAdapter adapter;
     private int textColor;
+    private float textSize = 14f;
     private String lineEnd = "\n";
 
     private TextView title;
@@ -160,7 +161,36 @@ public class TextEditorActivity extends Activity {
         adapter = new PageAdapter();
         listView.setAdapter(adapter);
 
-        final android.widget.FrameLayout body = new android.widget.FrameLayout(this);
+        final SharedPreferences prefs = getSharedPreferences(getPackageName(), MODE_PRIVATE);
+        textSize = prefs.getFloat("editor_text_size", 14f);
+        // two fingers pinching change the text size
+        final android.view.ScaleGestureDetector pinch = Build.VERSION.SDK_INT < 8 ? null
+                : new android.view.ScaleGestureDetector(this, new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    @Override
+                    public boolean onScale(android.view.ScaleGestureDetector detector) {
+                        final float next = Math.max(8f, Math.min(40f, textSize * detector.getScaleFactor()));
+                        if (Math.abs(next - textSize) >= 0.25f) {
+                            textSize = next;
+                            adapter.notifyDataSetChanged();
+                        }
+                        return true;
+                    }
+
+                    @Override
+                    public void onScaleEnd(android.view.ScaleGestureDetector detector) {
+                        prefs.edit().putFloat("editor_text_size", textSize).commit();
+                    }
+                });
+        final android.widget.FrameLayout body = new android.widget.FrameLayout(this) {
+            @Override
+            public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+                if (pinch != null) {
+                    pinch.onTouchEvent(event);
+                    if (pinch.isInProgress() || event.getPointerCount() > 1) return true;
+                }
+                return super.dispatchTouchEvent(event);
+            }
+        };
         body.addView(listView, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         final com.martinmimigames.simplefileexplorer.view.PersistentScrollbar scrollbar =
@@ -225,7 +255,7 @@ public class TextEditorActivity extends Activity {
             }
             view.setBackgroundColor(0);
             view.setTypeface(Typeface.MONOSPACE);
-            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
             view.setTextColor(textColor);
             view.setPadding(dp(12), dp(2), dp(24), dp(2));
             view.setGravity(Gravity.TOP | Gravity.LEFT);
