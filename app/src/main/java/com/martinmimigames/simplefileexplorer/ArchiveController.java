@@ -304,6 +304,7 @@ final class ArchiveController {
     /** true inside an unpacked archive whose format cannot be written back (7z, bz2, xz ...) */
     boolean isReadOnly(final File folder) {
         if (folder == null) return false;
+        if (activity.archive != null) return !activity.archive.editable;
         if (!isCache(folder))
             return !activity.rootEnabled && folder.isDirectory() && !folder.canWrite();
         File archive = new File(toVirtual(folder.getPath()));

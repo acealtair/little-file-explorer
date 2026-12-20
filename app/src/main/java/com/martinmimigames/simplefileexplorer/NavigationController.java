@@ -60,7 +60,7 @@ final class NavigationController {
             if (pathChanged) ((TextView) activity.findViewById(R.id.filter)).setText("");
             activity.findViewById(R.id.home_scroll).setVisibility(View.GONE);
             activity.findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
-            activity.findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
+            activity.findViewById(R.id.path_bar).setVisibility(activity.archive == null ? View.VISIBLE : View.GONE);
             activity.applyFolderChrome();
             activity.findViewById(R.id.search_button).setVisibility(View.VISIBLE);
             activity.directoryAdapter.setEntries(new ArrayList<>());
@@ -70,7 +70,7 @@ final class NavigationController {
                     activity.archives.isReadOnly(folder) ? View.VISIBLE : View.GONE);
             final File shownFile = new File(activity.archives.toVirtual(folder.getPath()));
             String shownName = shownFile.getName().isEmpty() ? shownFile.getPath() : shownFile.getName();
-            ((TextView) activity.findViewById(R.id.title)).setText(shownName);
+            ((TextView) activity.findViewById(R.id.title)).setText(activity.titleFor(shownName));
             activity.buildPathBar(folder.getPath());
         });
         activity.executor.execute(() -> activity.updateDirectoryView(folder, requestId));

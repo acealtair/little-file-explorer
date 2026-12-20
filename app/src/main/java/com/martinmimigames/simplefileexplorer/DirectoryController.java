@@ -111,7 +111,7 @@ final class DirectoryController {
             }
             activity.findViewById(R.id.home_scroll).setVisibility(View.GONE);
             activity.findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
-            activity.findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
+            activity.findViewById(R.id.path_bar).setVisibility(activity.archive == null ? View.VISIBLE : View.GONE);
             activity.applyFolderChrome();
             activity.findViewById(R.id.search_button).setVisibility(View.VISIBLE);
             activity.directoryAdapter.setPermissions(permissions);
@@ -122,7 +122,7 @@ final class DirectoryController {
             final String path = folder.getPath();
             final File shownFile = new File(activity.archives.toVirtual(path));
             final String shownName = shownFile.getName().isEmpty() ? shownFile.getPath() : shownFile.getName();
-            ((TextView) activity.findViewById(R.id.title)).setText(shownName);
+            ((TextView) activity.findViewById(R.id.title)).setText(activity.titleFor(shownName));
             activity.buildPathBar(path);
             activity.updateRootMode();
 

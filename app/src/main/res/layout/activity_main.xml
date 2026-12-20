@@ -73,6 +73,29 @@
       a:visibility="gone"
       tools:ignore="HardcodedText"/>
 
+    <ImageView
+      a:id="@+id/archive_save"
+      a:layout_width="48dp"
+      a:layout_height="48dp"
+      a:layout_alignParentTop="true"
+      a:layout_toLeftOf="@id/search_button"
+      a:padding="12dp"
+      a:scaleType="fitCenter"
+      a:visibility="gone"/>
+
+    <TextView
+      a:id="@+id/archive_ro"
+      a:layout_width="44dp"
+      a:layout_height="48dp"
+      a:layout_alignParentTop="true"
+      a:layout_toLeftOf="@id/search_button"
+      a:gravity="center"
+      a:text="RO"
+      a:textColor="#E53935"
+      a:textSize="16sp"
+      a:textStyle="bold"
+      a:visibility="gone"/>
+
     <TextView
       a:id="@+id/root_mode_button"
       a:layout_width="44dp"

@@ -45,6 +45,9 @@ import static android.Manifest.permission.READ_EXTERNAL_STORAGE;
 import static android.Manifest.permission.WRITE_EXTERNAL_STORAGE;
 
 public class MainActivity extends Activity {
+    /** set only in the archive viewer (ArchiveActivity), which is this same screen over an unpacked archive */
+    ArchiveMode archive;
+
     static final int ONGOING_OPERATION_ID = Integer.MAX_VALUE;
     private static final int HIGHLIGHT_COLOR = 0xFF00A4C9;
     private final FileItemClickController itemClickController;
@@ -159,6 +162,16 @@ public class MainActivity extends Activity {
         loadBookmarks(save);
         final String startPath = tabController.currentPath();
         currentState.filePath = startPath.isEmpty() ? null : startPath;
+        if (this instanceof ArchiveActivity) {
+            final ArchiveMode mode = new ArchiveMode(this);
+            if (!mode.prepare(getIntent())) {
+                Utils.showShort(this, "Not a supported archive");
+                finish();
+                return;
+            }
+            archive = mode;
+            currentState.filePath = mode.work.getPath();
+        }
 
         setTheme(getCurrentTheme());
 
@@ -168,7 +181,7 @@ public class MainActivity extends Activity {
         permissionManager = new PermissionManager(this);
 
         Intent intent = getIntent();
-        switch (intent.getAction()) {
+        switch (intent.getAction() == null ? "" : intent.getAction()) {
             case Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_GET_CONTENT -> {
                 fopen.isRequestDocument = true;
                 setResult(RESULT_CANCELED);
@@ -197,7 +210,10 @@ public class MainActivity extends Activity {
         currentState.changeTo(AppState.Mode.IDLE);
 
         // another app asked to view an archive
-        if (savedInstanceState == null) archives.openFromIntent(intent);
+        if (archive != null) {
+            archive.applyChrome();
+            archive.unpack();
+        } else if (savedInstanceState == null) archives.openFromIntent(intent);
     }
 
     private int getCurrentTheme() {
@@ -392,7 +408,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        archives.syncOpenArchives();
+        if (archive != null) archive.checkModified();
+        else archives.syncOpenArchives();
     }
 
     @Override
@@ -413,6 +430,7 @@ public class MainActivity extends Activity {
     protected void onStop() {
         super.onStop();
         currentState.changeTo(AppState.Mode.IDLE);
+        if (archive != null) return; // the archive viewer keeps no settings, tabs or paths
 
         var saveEditor = preferences.getSharedPreferences().edit();
         saveEditor.putBoolean(Preferences.TOGGLE_HIDDEN_KEY, allowHiddenFileDisplay);
@@ -515,6 +533,7 @@ public class MainActivity extends Activity {
             currentState.changeTo(AppState.Mode.IDLE);
             return;
         }
+        if (archive != null && archive.back()) return;
         if (!goBack())
             super.onBackPressed();
     }
@@ -695,13 +714,18 @@ public class MainActivity extends Activity {
         tabController.setSettingsVisible(visible);
     }
 
+    String titleFor(final String shown) {
+        return archive == null ? shown : archive.title();
+    }
+
     void setSidebarVisible(final boolean visible) {
+        if (archive != null) return;
         tabController.setSidebarVisible(visible);
     }
 
     @Override
     public boolean dispatchTouchEvent(final MotionEvent ev) {
-        final int touch = tabController.handleTouchEvent(ev);
+        final int touch = archive != null ? TabController.TOUCH_NORMAL : tabController.handleTouchEvent(ev);
         if (touch == TabController.TOUCH_DRAG_START) {
             // the drawer took over this gesture: cancel whatever view was under the finger
             final MotionEvent cancel = MotionEvent.obtain(ev);
