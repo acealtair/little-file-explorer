@@ -21,10 +21,19 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-33" "build-tools;30.0.3"
 
+      - name: Build native libraries
+        run: |
+          curl -sL -o ndk.zip https://dl.google.com/android/repository/android-ndk-r10e-linux-x86_64.zip
+          unzip -q ndk.zip
+          C=$PWD/app/src/main/cpp
+          ./android-ndk-r10e/ndk-build NDK_PROJECT_PATH=$C APP_BUILD_SCRIPT=$C/Android.mk NDK_APPLICATION_MK=$C/Application.mk NDK_LIBS_OUT=$PWD/app/src/main/jniLibs NDK_OUT=$PWD/ndkobj
+          find app/src/main/jniLibs -name '*.so'
+
       - name: Build debug APK
         run: |
           chmod +x ./gradlew
           ./gradlew assembleDebug --no-daemon
+          unzip -l app/build/outputs/apk/debug/*.apk | grep libarchives
 
       - uses: actions/upload-artifact@v4
         with:

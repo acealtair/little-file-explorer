@@ -353,7 +353,7 @@ final class ArchiveController {
             final File root = new File(holder, archive.getName());
             if (!root.isDirectory() || newest(root) <= marker.lastModified()) return;
             final Archives.Format format = Archives.detect(archive);
-            if (format == null) return;
+            if (format == null || !format.writable) return;
             final File[] children = root.listFiles();
             final ArrayList<File> items = new ArrayList<>();
             if (children != null) for (File child : children) items.add(child);

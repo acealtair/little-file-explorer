@@ -27,14 +27,24 @@ final class Archives {
         ZIP(".zip", "zip"),
         TAR(".tar", "tar"),
         TGZ(".tar.gz", "tar.gz"),
-        GZ(".gz", "gz (one file only)");
+        GZ(".gz", "gz (one file only)"),
+        BZ2(".bz2", "bz2", false),
+        TBZ2(".tar.bz2", "tar.bz2", false),
+        SEVENZ(".7z", "7z", false);
 
         final String extension;
         final String label;
+        /** false: can be opened and extracted but not rebuilt */
+        final boolean writable;
 
         Format(String extension, String label) {
+            this(extension, label, true);
+        }
+
+        Format(String extension, String label, boolean writable) {
             this.extension = extension;
             this.label = label;
+            this.writable = writable;
         }
     }
 
@@ -46,6 +56,11 @@ final class Archives {
         if (name.endsWith(".tar")) return Format.TAR;
         if (name.endsWith(".zip")) return Format.ZIP;
         if (name.endsWith(".gz")) return Format.GZ;
+        if (NativeArchives.available()) {
+            if (name.endsWith(".tar.bz2") || name.endsWith(".tbz2") || name.endsWith(".tbz")) return Format.TBZ2;
+            if (name.endsWith(".bz2")) return Format.BZ2;
+            if (name.endsWith(".7z")) return Format.SEVENZ;
+        }
         return null;
     }
 
@@ -53,7 +68,7 @@ final class Archives {
     static String baseName(final File archive) {
         final String name = archive.getName();
         final String lower = name.toLowerCase(Locale.ROOT);
-        for (String ending : new String[]{".tar.gz", ".tgz", ".tar", ".zip", ".gz"})
+        for (String ending : new String[]{".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tbz", ".tar", ".zip", ".gz", ".bz2", ".7z"})
             if (lower.endsWith(ending) && name.length() > ending.length())
                 return name.substring(0, name.length() - ending.length());
         return name;
@@ -314,6 +329,11 @@ final class Archives {
         if (format == null) throw new IOException("Not a supported archive");
         if (!destination.isDirectory() && !destination.mkdirs())
             throw new IOException("Could not create " + destination.getName());
+        if (format == Format.SEVENZ) {
+            label(p, archive.getName());
+            NativeArchives.sevenZip(archive, destination);
+            return;
+        }
         if (p != null) p.total = Math.max(1, archive.length());
         final InputStream raw = new Counting(new BufferedInputStream(new FileInputStream(archive), 32768), p);
         try {
@@ -327,6 +347,26 @@ final class Archives {
                 case TGZ:
                     extractTar(new GZIPInputStream(raw), destination, p);
                     break;
+                case TBZ2: {
+                    final InputStream bz = NativeArchives.bz2Stream(archive);
+                    try {
+                        extractTar(bz, destination, p);
+                    } finally {
+                        bz.close();
+                    }
+                    break;
+                }
+                case BZ2: {
+                    final String name = baseName(archive);
+                    label(p, name);
+                    final InputStream bz = NativeArchives.bz2Stream(archive);
+                    try {
+                        writeStream(bz, safeTarget(destination, name), -1, p);
+                    } finally {
+                        bz.close();
+                    }
+                    break;
+                }
                 default: {
                     final String name = baseName(archive);
                     label(p, name);

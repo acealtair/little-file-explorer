@@ -1,0 +1,71 @@
+package com.martinmimigames.simplefileexplorer;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+
+/** formats handled by the native library (bz2 and 7z); everything stays usable if it cannot load */
+final class NativeArchives {
+    private NativeArchives() {}
+
+    private static final boolean LOADED;
+
+    static {
+        boolean ok;
+        try {
+            System.loadLibrary("archives");
+            ok = true;
+        } catch (Throwable t) {
+            ok = false;
+        }
+        LOADED = ok;
+    }
+
+    static boolean available() {
+        return LOADED;
+    }
+
+    static native long bz2Open(String path);
+
+    static native int bz2Read(long handle, byte[] buf, int off, int len);
+
+    static native void bz2Close(long handle);
+
+    static native int sevenZipExtract(String archive, String destination);
+
+    static void sevenZip(final File archive, final File destination) throws IOException {
+        if (sevenZipExtract(archive.getAbsolutePath(), destination.getAbsolutePath()) != 0)
+            throw new IOException("Could not extract the 7z archive");
+    }
+
+    static InputStream bz2Stream(final File file) throws IOException {
+        final long handle = bz2Open(file.getAbsolutePath());
+        if (handle == 0) throw new IOException("Not a valid bz2 file");
+        return new InputStream() {
+            private boolean closed;
+
+            @Override
+            public int read() throws IOException {
+                final byte[] one = new byte[1];
+                final int n = read(one, 0, 1);
+                return n <= 0 ? -1 : one[0] & 0xff;
+            }
+
+            @Override
+            public int read(final byte[] b, final int off, final int len) throws IOException {
+                if (closed || len == 0) return closed ? -1 : 0;
+                final int n = bz2Read(handle, b, off, len);
+                if (n == -2) throw new IOException("Damaged bz2 data");
+                return n;
+            }
+
+            @Override
+            public void close() {
+                if (!closed) {
+                    closed = true;
+                    bz2Close(handle);
+                }
+            }
+        };
+    }
+}
