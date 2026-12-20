@@ -104,7 +104,7 @@ public class TextEditorActivity extends Activity {
         final LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(0, 0, dp(12), 0);
+        bar.setPadding(0, 0, dp(4), 0);
         bar.setBackgroundColor((foreground & 0x00FFFFFF) | 0x18000000);
 
         final android.widget.ImageView close = new android.widget.ImageView(this);
@@ -115,16 +115,29 @@ public class TextEditorActivity extends Activity {
         close.setOnClickListener(v -> onBackPressed());
         bar.addView(close, new LinearLayout.LayoutParams(dp(52), dp(52)));
 
-        // the file name is also the save button
         title = new TextView(this);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         title.setTextColor(foreground);
         title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setClickable(true);
-        title.setOnClickListener(v -> save(null));
         bar.addView(title, new LinearLayout.LayoutParams(0, dp(52), 1f));
+        if (editable) {
+            final android.widget.ImageView saveIcon = new android.widget.ImageView(this);
+            saveIcon.setImageDrawable(new com.martinmimigames.simplefileexplorer.view.IconDrawable(
+                    com.martinmimigames.simplefileexplorer.view.IconDrawable.SAVE, foreground));
+            saveIcon.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+            saveIcon.setPadding(dp(14), dp(14), dp(14), dp(14));
+            saveIcon.setOnClickListener(v -> save(null));
+            bar.addView(saveIcon, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        } else {
+            final TextView readOnly = new TextView(this);
+            readOnly.setText("RO");
+            readOnly.setTextColor(0xFFE04040);
+            readOnly.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            readOnly.setGravity(Gravity.CENTER);
+            bar.addView(readOnly, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        }
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -175,7 +188,7 @@ public class TextEditorActivity extends Activity {
     }
 
     private void updateTitle() {
-        title.setText((modified ? "* " : "") + name + (editable ? "" : "  (read-only)"));
+        title.setText((modified ? "* " : "") + name);
     }
 
     private InputStream open() throws IOException {

@@ -30,6 +30,7 @@ public class IconDrawable extends Drawable {
     public static final int INVERT = 14;
     public static final int TRIANGLE_UP = 15;
     public static final int TRIANGLE_DOWN = 16;
+    public static final int SAVE = 17;
 
     private final int type;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -152,6 +153,11 @@ public class IconDrawable extends Drawable {
             case SEARCH:
                 canvas.drawCircle(px(0.44f), py(0.44f), size * 0.24f, paint);
                 line(canvas, 0.62f, 0.62f, 0.84f, 0.84f);
+                break;
+            case SAVE:
+                box(canvas, 0.2f, 0.2f, 0.8f, 0.8f);
+                box(canvas, 0.34f, 0.2f, 0.62f, 0.4f);
+                box(canvas, 0.3f, 0.56f, 0.7f, 0.8f);
                 break;
             case MENU:
                 line(canvas, 0.2f, 0.3f, 0.8f, 0.3f);
