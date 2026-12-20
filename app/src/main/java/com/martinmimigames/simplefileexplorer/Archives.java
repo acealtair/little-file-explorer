@@ -32,7 +32,8 @@ final class Archives {
         TBZ2(".tar.bz2", "tar.bz2", false),
         SEVENZ(".7z", "7z", false),
         XZ(".xz", "xz", false),
-        TXZ(".tar.xz", "tar.xz", false);
+        TXZ(".tar.xz", "tar.xz", false),
+        ISO(".iso", "iso", false);
 
         final String extension;
         final String label;
@@ -58,6 +59,7 @@ final class Archives {
         if (name.endsWith(".tar")) return Format.TAR;
         if (name.endsWith(".zip")) return Format.ZIP;
         if (name.endsWith(".gz")) return Format.GZ;
+        if (name.endsWith(".iso")) return Format.ISO;
         if (NativeArchives.available()) {
             if (name.endsWith(".tar.bz2") || name.endsWith(".tbz2") || name.endsWith(".tbz")) return Format.TBZ2;
             if (name.endsWith(".tar.xz") || name.endsWith(".txz")) return Format.TXZ;
@@ -72,7 +74,7 @@ final class Archives {
     static String baseName(final File archive) {
         final String name = archive.getName();
         final String lower = name.toLowerCase(Locale.ROOT);
-        for (String ending : new String[]{".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tbz", ".tar.xz", ".txz", ".tar", ".zip", ".gz", ".bz2", ".xz", ".7z"})
+        for (String ending : new String[]{".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tbz", ".tar.xz", ".txz", ".tar", ".zip", ".gz", ".bz2", ".xz", ".7z", ".iso"})
             if (lower.endsWith(ending) && name.length() > ending.length())
                 return name.substring(0, name.length() - ending.length());
         return name;
@@ -96,15 +98,15 @@ final class Archives {
         return candidate;
     }
 
-    private static void check(final Progress p) {
+    static void check(final Progress p) {
         if (p != null && p.cancelled) throw new CancellationException();
     }
 
-    private static void label(final Progress p, final String text) {
+    static void label(final Progress p, final String text) {
         if (p != null) p.label = text;
     }
 
-    private static void advance(final Progress p, final long amount) {
+    static void advance(final Progress p, final long amount) {
         if (p != null) p.advance(amount);
     }
 
@@ -333,6 +335,10 @@ final class Archives {
         if (format == null) throw new IOException("Not a supported archive");
         if (!destination.isDirectory() && !destination.mkdirs())
             throw new IOException("Could not create " + destination.getName());
+        if (format == Format.ISO) {
+            Iso.extract(archive, destination, p);
+            return;
+        }
         if (format == Format.SEVENZ) {
             label(p, archive.getName());
             NativeArchives.sevenZip(archive, destination);
@@ -394,7 +400,7 @@ final class Archives {
         }
     }
 
-    private static File safeTarget(final File destination, final String name) throws IOException {
+    static File safeTarget(final File destination, final String name) throws IOException {
         final File out = new File(destination, name);
         final String base = destination.getCanonicalPath();
         final String path = out.getCanonicalPath();
