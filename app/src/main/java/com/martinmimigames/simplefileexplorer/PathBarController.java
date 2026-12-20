@@ -58,6 +58,26 @@ final class PathBarController {
     void build(String path) {
         LinearLayout bar = activity.findViewById(R.id.path_segments);
         bar.removeAllViews();
+        if (activity.archive != null) {
+            // inside an archive the archive is the root: /folder/file
+            final File root = activity.archive.work;
+            final View top = makePart("/");
+            top.setOnClickListener(v -> activity.listItem(root));
+            bar.addView(top);
+            StringBuilder rel = new StringBuilder();
+            for (String part : (path == null ? "" : path).split("/")) {
+                if (part.isEmpty()) continue;
+                rel.append('/').append(part);
+                final File target = new File(root, rel.toString());
+                addSeparator(bar);
+                final View segment = makePart(part);
+                segment.setOnClickListener(v -> activity.listItem(target));
+                bar.addView(segment);
+            }
+            final View end = activity.findViewById(R.id.path_scroll);
+            end.post(() -> ((HorizontalScrollView) end).fullScroll(View.FOCUS_RIGHT));
+            return;
+        }
         View home = makePart("Home");
         home.setOnClickListener(v -> activity.showHome());
         bar.addView(home);

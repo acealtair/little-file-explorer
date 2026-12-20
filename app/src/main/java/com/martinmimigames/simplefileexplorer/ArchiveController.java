@@ -386,6 +386,7 @@ final class ArchiveController {
     /** the path to show for a folder: unpacked cache folders are shown as archive/inner/path */
     String toVirtual(final String real) {
         if (real == null) return null;
+        if (activity.archive != null) return activity.archive.virtual(real);
         final String root = cacheRoot().getPath() + "/";
         if (!real.startsWith(root)) return real;
         final String afterRoot = real.substring(root.length());

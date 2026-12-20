@@ -100,6 +100,17 @@ final class MenuController {
 
         ((android.widget.EditText) activity.findViewById(R.id.path_input)).setOnEditorActionListener((tv, actionId, event) -> {
             File target = new File(tv.getText().toString().trim());
+            if (activity.archive != null) {
+                final File inside = activity.archive.resolve(tv.getText().toString().trim());
+                if (inside == null || !inside.isDirectory()) {
+                    Utils.showShort(activity, "Not a folder");
+                } else {
+                    tv.setVisibility(View.GONE);
+                    activity.findViewById(R.id.path_scroll).setVisibility(View.VISIBLE);
+                    activity.listItem(inside);
+                }
+                return true;
+            }
             if (activity.archives.isInsideArchive(target)
                     || (target.isDirectory() && activity.folderAccessible(target))
                     || (activity.rootEnabled && target.getPath().startsWith("/"))) {

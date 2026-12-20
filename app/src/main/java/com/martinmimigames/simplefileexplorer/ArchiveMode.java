@@ -45,7 +45,10 @@ final class ArchiveMode {
         }
         format = Archives.detect(source);
         if (format == null) return false;
-        editable = format.writable && "file".equals(uri.getScheme()) && source.canWrite();
+        final File parent = source.getParentFile();
+        // a format we can write is still read-only when the archive or its folder cannot be written
+        editable = format.writable && "file".equals(uri.getScheme()) && source.canWrite()
+                && parent != null && parent.canWrite();
         work = new File(a.getCacheDir(), "manager/" + Long.toHexString(System.nanoTime()));
         return work.mkdirs();
     }
@@ -85,6 +88,25 @@ final class ArchiveMode {
         return out;
     }
 
+    /** the path shown for a folder of the working copy: the archive itself is "/" */
+    String virtual(final String real) {
+        final String root = work.getPath();
+        if (!real.startsWith(root)) return real;
+        final String rel = real.substring(root.length());
+        return rel.isEmpty() ? "/" : rel;
+    }
+
+    /** a typed path inside the archive (leading slash = archive root), or null when it leaves the archive */
+    File resolve(final String typed) {
+        try {
+            final File target = new File(work, typed.startsWith("/") ? typed.substring(1) : typed).getCanonicalFile();
+            final String root = work.getCanonicalPath();
+            return target.getPath().equals(root) || target.getPath().startsWith(root + "/") ? target : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     String title() {
         return (modified ? "*" : "") + source.getName();
     }
@@ -98,7 +120,6 @@ final class ArchiveMode {
         final int c = a.foregroundColor();
         a.setIcon(R.id.sidebar_button, IconDrawable.CLOSE, c);
         a.findViewById(R.id.sidebar_button).setOnClickListener(v -> exit());
-        a.findViewById(R.id.path_bar).setVisibility(View.GONE);
         final int slot;
         if (editable) {
             slot = R.id.archive_save;

@@ -715,7 +715,9 @@ public class MainActivity extends Activity {
     }
 
     String titleFor(final String shown) {
-        return archive == null ? shown : archive.title();
+        if (archive == null) return shown;
+        archive.checkModified();
+        return archive.title();
     }
 
     void setSidebarVisible(final boolean visible) {
