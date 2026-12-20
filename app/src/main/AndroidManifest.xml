@@ -76,5 +76,26 @@
       </intent-filter>
     </activity>
 
+    <activity
+      a:name=".TextEditorActivity"
+      a:label="Text Editor"
+      a:exported="true"
+      a:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action a:name="android.intent.action.VIEW" />
+        <action a:name="android.intent.action.EDIT" />
+
+        <category a:name="android.intent.category.DEFAULT" />
+
+        <data a:scheme="content" />
+        <data a:scheme="file" />
+        <data a:mimeType="text/*" />
+        <data a:mimeType="application/json" />
+        <data a:mimeType="application/xml" />
+        <data a:mimeType="application/javascript" />
+        <data a:mimeType="application/x-sh" />
+      </intent-filter>
+    </activity>
+
   </application>
 </manifest>

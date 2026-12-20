@@ -5,6 +5,7 @@ import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
+import android.net.Uri;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
@@ -617,10 +618,25 @@ public class MainActivity extends Activity {
         return line;
     }
 
+    private static final String[] TEXT_ENDINGS = {"txt", "md", "log", "json", "xml", "ini", "cfg", "conf",
+            "properties", "yml", "yaml", "csv", "html", "htm", "css", "js", "java", "kt", "py", "sh", "c", "cpp",
+            "h", "hpp", "lua", "toml", "gradle", "bat", "smali", "rc", "prop", "tsv", "srt", "lrc"};
+
+    static boolean isTextFile(final File file) {
+        final String n = file.getName();
+        final int dot = n.lastIndexOf('.');
+        if (dot < 0) return false;
+        final String ending = n.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+        for (String known : TEXT_ENDINGS) if (known.equals(ending)) return true;
+        return false;
+    }
+
     /** opens a file: archives are shown like folders, everything else goes to an app */
     void openFile(final File file) {
         if (!fopen.isRequestDocument && Archives.detect(file) != null) archives.browse(file);
-        else fopen.open(file);
+        else if (!fopen.isRequestDocument && isTextFile(file)) {
+            startActivity(new Intent(this, TextEditorActivity.class).setData(Uri.fromFile(file)));
+        } else fopen.open(file);
     }
 
     /** gives a text field made in code the same underline look the layouts get on Basic themes */
