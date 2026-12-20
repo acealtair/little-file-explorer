@@ -42,11 +42,13 @@ public class TextEditorActivity extends Activity {
     private boolean loading = true;
     private boolean bom;
     private final java.util.ArrayList<String> pages = new java.util.ArrayList<>();
-    private int page;
-    private com.martinmimigames.simplefileexplorer.view.TextScrollbar scrollbar;
+    /** whether the page was followed by a newline in the file (the newline is not shown in the page) */
+    private final java.util.ArrayList<Boolean> newlineAfter = new java.util.ArrayList<>();
+    private android.widget.ListView listView;
+    private PageAdapter adapter;
+    private int textColor;
     private String lineEnd = "\n";
 
-    private EditText edit;
     private TextView title;
     private String name = "Untitled";
 
@@ -101,6 +103,7 @@ public class TextEditorActivity extends Activity {
     private void buildUi() {
         final int foreground = color(R.attr.foreground, color(android.R.attr.textColorPrimary, 0xFFEEEEEE));
         final int background = color(R.attr.background, color(android.R.attr.colorBackground, 0xFF202020));
+        textColor = foreground;
 
         final LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -146,83 +149,89 @@ public class TextEditorActivity extends Activity {
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        edit = new EditText(this);
-        edit.setBackgroundColor(0);
-        edit.setGravity(Gravity.TOP | Gravity.LEFT);
-        edit.setTypeface(Typeface.MONOSPACE);
-        edit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        edit.setTextColor(foreground);
-        edit.setHintTextColor((foreground & 0x00FFFFFF) | 0x66000000);
-        edit.setPadding(dp(12), dp(8), dp(12), dp(8));
-        edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        edit.setHorizontallyScrolling(false);
-        if (!editable) {
-            edit.setKeyListener(null); // read-only files cannot be changed
-            edit.setCursorVisible(false);
-            if (Build.VERSION.SDK_INT >= 11) edit.setTextIsSelectable(true);
-        }
-        edit.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
+        // the file is a list of pages, so scrolling is one continuous list and only visible pages are laid out
+        listView = new android.widget.ListView(this);
+        listView.setDivider(null);
+        listView.setCacheColorHint(0);
+        listView.setItemsCanFocus(true);
+        listView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        adapter = new PageAdapter();
+        listView.setAdapter(adapter);
 
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                if (!loading && !modified) {
-                    modified = true;
-                    updateTitle();
-                }
-            }
-        });
         final android.widget.FrameLayout body = new android.widget.FrameLayout(this);
-        body.addView(edit, new android.widget.FrameLayout.LayoutParams(
+        body.addView(listView, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        scrollbar = new com.martinmimigames.simplefileexplorer.view.TextScrollbar(this);
-        scrollbar.setPager(new com.martinmimigames.simplefileexplorer.view.TextScrollbar.Pager() {
-            @Override
-            public int count() {
-                return pages.size();
-            }
-
-            @Override
-            public int current() {
-                return page;
-            }
-
-            @Override
-            public void go(int target, float inner) {
-                showPage(target, inner);
-            }
-        });
+        final com.martinmimigames.simplefileexplorer.view.PersistentScrollbar scrollbar =
+                new com.martinmimigames.simplefileexplorer.view.PersistentScrollbar(this);
         body.addView(scrollbar, new android.widget.FrameLayout.LayoutParams(
                 dp(20), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT));
-        scrollbar.attachTo(edit);
-        // dragging past the end (or start) of a page turns to the next (or previous) one
-        edit.setOnTouchListener(new View.OnTouchListener() {
-            private float downY;
-
-            @Override
-            public boolean onTouch(View v, android.view.MotionEvent event) {
-                if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) downY = event.getY();
-                if (event.getAction() == android.view.MotionEvent.ACTION_UP && pages.size() > 1) {
-                    final float moved = downY - event.getY();
-                    final int total = edit.getLayout() == null ? 0 : edit.getLayout().getHeight()
-                            + edit.getCompoundPaddingTop() + edit.getCompoundPaddingBottom();
-                    final int max = Math.max(0, total - edit.getHeight());
-                    if (moved > dp(60) && edit.getScrollY() >= max - 2 && page < pages.size() - 1) showPage(page + 1, 0f);
-                    else if (moved < -dp(60) && edit.getScrollY() <= 2 && page > 0) showPage(page - 1, 1f);
-                }
-                return false;
-            }
-        });
+        scrollbar.attachTo(listView);
         root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         updateTitle();
+    }
+
+    private final class PageAdapter extends android.widget.BaseAdapter {
+        @Override
+        public int getCount() {
+            return pages.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return pages.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(final int position, View convert, ViewGroup parent) {
+            final TextView view;
+            if (convert != null) {
+                view = (TextView) convert;
+            } else if (editable) {
+                final EditText input = new EditText(TextEditorActivity.this);
+                input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                        | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                input.addTextChangedListener(new TextWatcher() {
+                    @Override
+                    public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                    }
+
+                    @Override
+                    public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    }
+
+                    @Override
+                    public void afterTextChanged(Editable s) {
+                        if (input.getTag() == null) return; // being filled in, not edited
+                        final int at = (Integer) input.getTag();
+                        if (at < pages.size()) pages.set(at, s.toString());
+                        if (!modified) {
+                            modified = true;
+                            updateTitle();
+                        }
+                    }
+                });
+                view = input;
+            } else {
+                view = new TextView(TextEditorActivity.this);
+                if (Build.VERSION.SDK_INT >= 11) view.setTextIsSelectable(true);
+            }
+            view.setBackgroundColor(0);
+            view.setTypeface(Typeface.MONOSPACE);
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            view.setTextColor(textColor);
+            view.setPadding(dp(12), dp(2), dp(24), dp(2));
+            view.setGravity(Gravity.TOP | Gravity.LEFT);
+            view.setTag(null); // fill in without counting it as an edit
+            view.setText(pages.get(position));
+            view.setTag(position);
+            return view;
+        }
     }
 
     private void updateTitle() {
@@ -236,33 +245,10 @@ public class TextEditorActivity extends Activity {
         return in;
     }
 
-    /** puts the text on screen without counting it as an edit */
-    private void showPage(final int target, final float inner) {
-        if (target < 0 || target >= pages.size()) return;
-        if (target != page || edit.getText().length() == 0) {
-            if (!loading) pages.set(page, edit.getText().toString());
-            page = target;
-            loading = true;
-            edit.setText(pages.get(page));
-            loading = false;
-        }
-        final android.view.ViewTreeObserver observer = edit.getViewTreeObserver();
-        observer.addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
-            @Override
-            public void onGlobalLayout() {
-                edit.getViewTreeObserver().removeGlobalOnLayoutListener(this);
-                if (edit.getLayout() == null) return;
-                final int total = edit.getLayout().getHeight() + edit.getCompoundPaddingTop() + edit.getCompoundPaddingBottom();
-                edit.scrollTo(0, (int) (Math.max(0, total - edit.getHeight()) * inner));
-                scrollbar.postInvalidate();
-            }
-        });
-        edit.requestLayout();
-    }
-
     private void load() {
         new Thread(() -> {
-            final java.util.ArrayList<String> loaded = new java.util.ArrayList<>();
+            final java.util.ArrayList<String> loadedPages = new java.util.ArrayList<>();
+            final java.util.ArrayList<Boolean> loadedNewlines = new java.util.ArrayList<>();
             String problem = null;
             try {
                 final InputStream in = open();
@@ -290,11 +276,17 @@ public class TextEditorActivity extends Activity {
                             to = cut > from ? cut : to; // no newline in a whole page: cut anywhere
                         }
                         String part = new String(data, from, to - from, "UTF-8");
-                        if (loaded.isEmpty() && part.contains("\r\n")) lineEnd = "\r\n";
-                        loaded.add(part.replace("\r\n", "\n"));
+                        if (loadedPages.isEmpty() && part.contains("\r\n")) lineEnd = "\r\n";
+                        part = part.replace("\r\n", "\n");
+                        final boolean newline = part.endsWith("\n");
+                        loadedPages.add(newline ? part.substring(0, part.length() - 1) : part);
+                        loadedNewlines.add(newline);
                         from = to;
                     }
-                    if (loaded.isEmpty()) loaded.add("");
+                    if (loadedPages.isEmpty()) {
+                        loadedPages.add("");
+                        loadedNewlines.add(false);
+                    }
                 } finally {
                     in.close();
                 }
@@ -310,12 +302,11 @@ public class TextEditorActivity extends Activity {
                     return;
                 }
                 pages.clear();
-                pages.addAll(loaded);
-                page = 0;
-                loading = true;
-                edit.setText(pages.get(0));
+                pages.addAll(loadedPages);
+                newlineAfter.clear();
+                newlineAfter.addAll(loadedNewlines);
                 loading = false;
-                scrollbar.postInvalidate();
+                adapter.notifyDataSetChanged();
             });
         }).start();
     }
@@ -323,8 +314,8 @@ public class TextEditorActivity extends Activity {
     /** writes the whole file back; then runs after (on the screen thread) when it worked */
     private void save(final Runnable after) {
         if (!editable || loading) return;
-        pages.set(page, edit.getText().toString());
         final java.util.ArrayList<String> snapshot = new java.util.ArrayList<>(pages);
+        final java.util.ArrayList<Boolean> newlines = new java.util.ArrayList<>(newlineAfter);
         new Thread(() -> {
             String problem = null;
             try {
@@ -334,8 +325,10 @@ public class TextEditorActivity extends Activity {
                 if (out == null) throw new IOException("Could not open the file for writing");
                 try {
                     if (bom) out.write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
-                    for (String part : snapshot) {
-                        out.write((("\n".equals(lineEnd)) ? part : part.replace("\n", lineEnd)).getBytes("UTF-8"));
+                    for (int i = 0; i < snapshot.size(); i++) {
+                        String part = snapshot.get(i) + (newlines.get(i) ? "\n" : "");
+                        if (!"\n".equals(lineEnd)) part = part.replace("\n", lineEnd);
+                        out.write(part.getBytes("UTF-8"));
                     }
                 } finally {
                     out.close();
