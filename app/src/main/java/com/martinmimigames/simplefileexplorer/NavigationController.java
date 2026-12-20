@@ -47,7 +47,7 @@ final class NavigationController {
             activity.recentsController.show(record);
             return;
         }
-        if (activity.archives.intercept(folder, record)) return;
+        if (!activity.archives.isArchiveMode() && activity.archives.intercept(folder, record)) return;
         if (record) pushHistory(folder.getPath());
         final boolean pathChanged = !folder.getPath().equals(activity.currentState.filePath);
         final int requestId = activity.directoryRequestId.incrementAndGet();
@@ -59,16 +59,18 @@ final class NavigationController {
             if (pathChanged) ((TextView) activity.findViewById(R.id.filter)).setText("");
             activity.findViewById(R.id.home_scroll).setVisibility(View.GONE);
             activity.findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
-            activity.findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
+            activity.findViewById(R.id.path_bar).setVisibility(activity.archives.isArchiveMode() ? View.GONE : View.VISIBLE);
             activity.applyFolderChrome();
-            activity.findViewById(R.id.search_button).setVisibility(View.VISIBLE);
+            activity.findViewById(R.id.search_button).setVisibility(activity.archives.isArchiveMode()
+                    ? (activity.archives.isArchiveWritable() ? View.VISIBLE : View.GONE) : View.VISIBLE);
             activity.directoryAdapter.setEntries(new ArrayList<>());
             activity.directoryStatus.setText("");
             activity.directoryStatus.setVisibility(View.GONE);
             final File shownFile = new File(activity.archives.toVirtual(folder.getPath()));
             String shownName = shownFile.getName().isEmpty() ? shownFile.getPath() : shownFile.getName();
-            ((TextView) activity.findViewById(R.id.title)).setText(shownName);
-            activity.buildPathBar(folder.getPath());
+            ((TextView) activity.findViewById(R.id.title)).setText(
+                    activity.archives.isArchiveMode() ? activity.archives.sessionName() : shownName);
+            if (!activity.archives.isArchiveMode()) activity.buildPathBar(folder.getPath());
         });
         activity.executor.execute(() -> activity.updateDirectoryView(folder, requestId));
     }

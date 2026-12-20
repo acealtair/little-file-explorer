@@ -30,7 +30,7 @@ final class FileItemClickController implements View.OnClickListener, View.OnLong
 
     @Override
     public boolean onLongClick(View view) {
-        if (activity.fopen.isRequestDocument) return true;
+        if (activity.fopen.isRequestDocument || (activity.archives.isArchiveMode() && !activity.archives.isArchiveWritable())) return true;
         if (activity.currentState.mode == AppState.Mode.IDLE
                 || activity.currentState.mode == AppState.Mode.SELECT) {
             activity.currentState.changeTo(AppState.Mode.SELECT);

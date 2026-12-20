@@ -226,186 +226,150 @@ final class ArchiveController {
         return new File(holderFor(archive), archive.getName());
     }
 
-    /** Tapping an archive: opens its top level, shown as Home/Main Storage/test.zip */
+    /** Opens an archive as a standalone editor-style screen. */
     void browse(final File archive) {
-        if (MainActivity.RECENTS_PATH.equals(activity.currentState.filePath)) fromRecents.add(archive.getPath());
-        else fromRecents.remove(archive.getPath());
-        open(archive, "", true);
-    }
-
-    /** shows a folder inside an archive, unpacking the archive into the cache first when needed */
-    private void open(final File archive, final String inner, final boolean record) {
-        final File holder = holderFor(archive);
-        final File folder = unpackedFolder(archive);
-        final File marker = new File(holder, ".done");
-        final Runnable show = () -> {
-            final File target = inner.isEmpty() ? folder : new File(folder, inner);
-            if (target.isDirectory()) activity.listItem(target, record);
-            else Utils.showShort(activity, "Not a folder");
-        };
-        if (marker.exists() && folder.isDirectory()) {
-            show.run();
+        if (archive == null || Archives.detect(archive) == null) {
+            Utils.showShort(activity, "Not a supported archive");
             return;
         }
+        final File holder = holderFor(archive);
+        final File folder = new File(holder, "contents");
+        final boolean incoming = archive.getPath().startsWith(
+                new File(activity.getCacheDir(), "incoming").getPath() + File.separator);
+        final Archives.Format detected = Archives.detect(archive);
+        final File parent = archive.getParentFile();
+        final boolean writable = archive.canWrite() && parent != null && parent.canWrite()
+                && !incoming && Archives.canRewrite(detected);
         Operations.run(activity, "Opening " + archive.getName(), false, progress -> {
             if (holder.exists()) FileOperation.delete(holder);
             try {
                 Archives.extract(archive, folder, progress);
-                if (!progress.cancelled) {
-                    final java.io.FileOutputStream source = new java.io.FileOutputStream(new File(holder, ".source"));
-                    try {
-                        source.write(archive.getPath().getBytes("UTF-8"));
-                    } finally {
-                        source.close();
-                    }
-                    marker.createNewFile();
-                }
-            } finally {
                 if (progress.cancelled) FileOperation.delete(holder);
+            } catch (Exception e) {
+                FileOperation.delete(holder);
+                throw e;
             }
         }, ok -> {
-            if (ok) show.run();
+            if (ok && folder.isDirectory()) {
+                if (!writable) makeReadOnly(folder);
+                activity.enterArchiveView(archive, folder, writable);
+            }
             else if (holder.exists()) FileOperation.delete(holder);
         });
     }
 
-    /**
-     * A path that goes through an archive file, such as /storage/emulated/0/test.zip/folder1, is opened by
-     * unpacking that archive. Returns true when it took care of the navigation.
-     */
-    boolean intercept(final File requested, final boolean record) {
-        File existing = requested;
-        while (existing != null && !existing.exists()) existing = existing.getParentFile();
-        if (existing == null || !existing.isFile() || Archives.detect(existing) == null) return false;
-        String inner = requested.getPath().substring(existing.getPath().length());
-        while (inner.startsWith("/")) inner = inner.substring(1);
-        open(existing, inner, record);
-        return true;
+    private static void makeReadOnly(final File file) {
+        if (file.isDirectory()) {
+            final File[] children = file.listFiles();
+            if (children != null) for (File child : children) makeReadOnly(child);
+        }
+        if (file.isFile()) file.setReadOnly();
     }
 
-    /** true for a path that goes through an archive file, even one that is not unpacked yet */
-    boolean isInsideArchive(final File requested) {
-        File existing = requested;
-        while (existing != null && !existing.exists()) existing = existing.getParentFile();
-        return existing != null && existing.isFile() && Archives.detect(existing) != null;
+    private File sessionArchive;
+    private File sessionRoot;
+    private boolean sessionWritable;
+    private boolean sessionSaving;
+
+    boolean isArchiveMode() { return sessionArchive != null && sessionRoot != null; }
+    boolean isArchiveWritable() { return isArchiveMode() && sessionWritable; }
+    File sessionRoot() { return sessionRoot; }
+    String sessionName() { return sessionArchive == null ? "Archive" : sessionArchive.getName(); }
+
+    void beginSession(final File archive, final File root, final boolean writable) {
+        sessionArchive = archive;
+        sessionRoot = root;
+        sessionWritable = writable;
+        sessionSaving = false;
     }
 
-    private final java.util.HashSet<String> fromRecents = new java.util.HashSet<>();
-
-    /** the archive path when this (shown) path is inside an archive that was opened from Recents */
-    String recentsOrigin(final String shown) {
-        if (shown == null || fromRecents.isEmpty()) return null;
-        for (String archive : fromRecents)
-            if (shown.equals(archive) || shown.startsWith(archive + "/")) return archive;
-        return null;
+    void endSession() {
+        sessionArchive = null;
+        sessionRoot = null;
+        sessionWritable = false;
+        sessionSaving = false;
     }
 
-    /** true for folders of the unpacked cache (no root listing, no permission strings there) */
-    boolean isCache(final File folder) {
-        return folder.getPath().startsWith(cacheRoot().getPath() + "/");
-    }
-
-    private static long newest(final File file) {
-        long latest = file.lastModified();
-        final File[] children = file.listFiles();
-        if (children != null) for (File child : children) latest = Math.max(latest, newest(child));
-        return latest;
-    }
-
-    /** writes changes made inside an unpacked archive back into the archive file, right away */
-    synchronized void syncIfNeeded(final File inside) {
-        if (!isCache(inside)) return;
-        final String afterRoot = inside.getPath().substring(cacheRoot().getPath().length() + 1);
-        final int slash = afterRoot.indexOf('/');
-        syncHolder(new File(cacheRoot(), slash < 0 ? afterRoot : afterRoot.substring(0, slash)));
-    }
-
-    void syncOpenArchives() {
-        activity.executor.execute(() -> {
-            final File[] holders = cacheRoot().listFiles();
-            if (holders == null) return;
-            for (File holder : holders) synchronized (this) {
-                syncHolder(holder);
+    /** Rebuilds the archive only when Save is explicitly pressed. */
+    void saveSession() {
+        if (!isArchiveMode() || !sessionWritable || sessionSaving) return;
+        final File archive = sessionArchive;
+        final File root = sessionRoot;
+        final Archives.Format format = Archives.detect(archive);
+        if (format == null) {
+            Utils.showShort(activity, "Unsupported archive format");
+            return;
+        }
+        final File[] children = root.listFiles();
+        if (children == null) {
+            Utils.showShort(activity, "Could not read archive contents");
+            return;
+        }
+        java.util.Arrays.sort(children);
+        final ArrayList<File> sources = new ArrayList<>();
+        for (File child : children) sources.add(child);
+        if (!Archives.canRewrite(format)) {
+            Utils.showShort(activity, "This archive format is read-only");
+            return;
+        }
+        final File parent = archive.getParentFile();
+        if (parent == null) {
+            Utils.showShort(activity, "Cannot replace this archive");
+            return;
+        }
+        sessionSaving = true;
+        Operations.run(activity, "Saving " + archive.getName(), false, progress -> {
+            final File temp = File.createTempFile("lfe-archive-", ".tmp", parent);
+            final File backup;
+            try {
+                backup = File.createTempFile("lfe-archive-", ".bak", parent);
+            } catch (java.io.IOException e) {
+                temp.delete();
+                throw e;
+            }
+            if (!backup.delete()) {
+                temp.delete();
+                throw new java.io.IOException("Could not prepare a safe backup");
+            }
+            boolean originalMoved = false;
+            try {
+                progress.total = Math.max(1, Archives.workOf(sources));
+                Archives.compress(sources, temp, format, 6, progress);
+                if (progress.cancelled) return;
+                if (!archive.renameTo(backup))
+                    throw new java.io.IOException("Could not protect the original archive");
+                originalMoved = true;
+                if (!temp.renameTo(archive))
+                    throw new java.io.IOException("Could not install the saved archive");
+                originalMoved = false;
+            } finally {
+                if (temp.exists()) temp.delete();
+                if (originalMoved && !archive.exists()) {
+                    if (!backup.renameTo(archive))
+                        throw new java.io.IOException("Save failed and the original remains at " + backup.getName());
+                } else if (backup.exists() && archive.exists()) {
+                    backup.delete();
+                }
+            }
+        }, ok -> {
+            sessionSaving = false;
+            if (ok) {
+                sessionArchive.setLastModified(System.currentTimeMillis());
+                Utils.showShort(activity, "Saved");
             }
         });
     }
 
-    private void syncHolder(final File holder) {
-        final File marker = new File(holder, ".done");
-        final File sourceFile = new File(holder, ".source");
-        if (!marker.exists() || !sourceFile.exists()) return;
-        try {
-            final java.io.FileInputStream in = new java.io.FileInputStream(sourceFile);
-            final String source;
-            try {
-                final byte[] data = new byte[(int) sourceFile.length()];
-                int have = 0;
-                while (have < data.length) {
-                    final int n = in.read(data, have, data.length - have);
-                    if (n < 0) break;
-                    have += n;
-                }
-                source = new String(data, 0, have, "UTF-8");
-            } finally {
-                in.close();
-            }
-            final File archive = new File(source);
-            final File root = new File(holder, archive.getName());
-            if (!root.isDirectory() || newest(root) <= marker.lastModified()) return;
-            final Archives.Format format = Archives.detect(archive);
-            if (format == null) return;
-            final File[] children = root.listFiles();
-            final ArrayList<File> items = new ArrayList<>();
-            if (children != null) for (File child : children) items.add(child);
-            final File temp = new File(archive.getParentFile(), archive.getName() + ".tmp");
-            Archives.compress(items, temp, format == Archives.Format.GZ && items.size() != 1 ? Archives.Format.TGZ : format, null);
-            if (!temp.renameTo(archive)) {
-                temp.delete();
-                throw new java.io.IOException("could not replace the archive");
-            }
-            marker.setLastModified(System.currentTimeMillis());
-        } catch (java.io.IOException | RuntimeException e) {
-            activity.runOnUiThread(() -> Utils.showShort(activity, "Could not save changes to the archive"));
-        }
+    /** Archive contents are no longer exposed as virtual filesystem paths. */
+    boolean intercept(final File requested, final boolean record) { return false; }
+    boolean isInsideArchive(final File requested) { return false; }
+    String recentsOrigin(final String shown) { return null; }
+    boolean isCache(final File folder) {
+        return folder != null && folder.getPath().startsWith(cacheRoot().getPath() + File.separator);
     }
-
-    private final java.util.HashMap<String, String> sources = new java.util.HashMap<>();
-
-    /** the path to show for a folder: unpacked cache folders are shown as archive/inner/path */
-    String toVirtual(final String real) {
-        if (real == null) return null;
-        final String root = cacheRoot().getPath() + "/";
-        if (!real.startsWith(root)) return real;
-        final String afterRoot = real.substring(root.length());
-        final int slash = afterRoot.indexOf('/');
-        final String key = slash < 0 ? afterRoot : afterRoot.substring(0, slash);
-        String source = sources.get(key);
-        if (source == null) {
-            try {
-                final File file = new File(new File(cacheRoot(), key), ".source");
-                final java.io.FileInputStream in = new java.io.FileInputStream(file);
-                try {
-                    final byte[] data = new byte[(int) file.length()];
-                    int have = 0;
-                    while (have < data.length) {
-                        final int n = in.read(data, have, data.length - have);
-                        if (n < 0) break;
-                        have += n;
-                    }
-                    source = new String(data, 0, have, "UTF-8");
-                } finally {
-                    in.close();
-                }
-                sources.put(key, source);
-            } catch (java.io.IOException e) {
-                return real;
-            }
-        }
-        final String name = new File(source).getName();
-        final String after = slash < 0 ? "" : afterRoot.substring(slash + 1);
-        if (!after.equals(name) && !after.startsWith(name + "/")) return real;
-        return source + after.substring(name.length());
-    }
+    void syncIfNeeded(final File inside) { /* Explicit Save only. */ }
+    void syncOpenArchives() { /* Explicit Save only. */ }
+    String toVirtual(final String real) { return real; }
 
     /** Another app asked us to view an archive (VIEW intent with a file or content address). */
     void openFromIntent(final android.content.Intent intent) {

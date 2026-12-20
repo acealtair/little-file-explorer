@@ -81,6 +81,9 @@ public class MainActivity extends Activity {
     final PathBarController pathBarController;
     final MenuController menuController;
     final ArchiveController archives;
+    private TextView archiveStatus;
+    private String archiveReturnPath;
+    private ArrayList<String> archiveReturnHistory;
     final PasteController pasteController;
     final RecentsController recentsController;
     final NavigationController navigationController;
@@ -270,7 +273,7 @@ public class MainActivity extends Activity {
         final TextView button = findViewById(R.id.root_mode_button);
         final TextView title = findViewById(R.id.title);
         final String path = currentState.filePath;
-        if (!rootEnabled || path == null || RECENTS_PATH.equals(path)) {
+        if (archives.isArchiveMode() || !rootEnabled || path == null || RECENTS_PATH.equals(path)) {
             button.setVisibility(View.GONE);
             title.setPadding(dp(6), 0, dp(6), 0);
             return;
@@ -392,7 +395,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        archives.syncOpenArchives();
     }
 
     @Override
@@ -416,7 +418,7 @@ public class MainActivity extends Activity {
 
         var saveEditor = preferences.getSharedPreferences().edit();
         saveEditor.putBoolean(Preferences.TOGGLE_HIDDEN_KEY, allowHiddenFileDisplay);
-        saveEditor.putString(Preferences.FILE_PATH_KEY, currentState.filePath);
+        saveEditor.putString(Preferences.FILE_PATH_KEY, archives.isArchiveMode() ? archiveReturnPath : currentState.filePath);
 
         saveEditor.putInt(Preferences.SORT_MODE_KEY, currentState.sortMode);
         saveEditor.putBoolean(Preferences.FOLDERS_FIRST_KEY, currentState.foldersFirst);
@@ -503,6 +505,21 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (archives.isArchiveMode()) {
+            if (findViewById(R.id.select_bar).getVisibility() == View.VISIBLE) {
+                currentState.changeTo(AppState.Mode.IDLE);
+                return;
+            }
+            if (currentState.filePath != null && !currentState.filePath.equals(archives.sessionRoot().getPath())) {
+                File parent = new File(currentState.filePath).getParentFile();
+                if (parent != null && parent.getPath().startsWith(archives.sessionRoot().getPath())) {
+                    listItem(parent, false);
+                    return;
+                }
+            }
+            exitArchiveView();
+            return;
+        }
         if (tabController.isSidebarOpen()) {
             setSidebarVisible(false);
             return;
@@ -628,11 +645,16 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    /** opens a file: archives are shown like folders, everything else goes to an app */
+    /** Opens supported archives in the dedicated archive session view. */
     void openFile(final File file) {
-        if (!fopen.isRequestDocument && Archives.detect(file) != null) archives.browse(file);
+        if (archives.isArchiveMode() && Archives.detect(file) != null) {
+            Utils.showShort(this, "Nested archive viewing is not supported yet");
+        } else if (!fopen.isRequestDocument && Archives.detect(file) != null) archives.browse(file);
         else if (!fopen.isRequestDocument && isTextFile(file)) {
-            startActivity(new Intent(this, TextEditorActivity.class).setData(Uri.fromFile(file)));
+            final Intent editor = new Intent(this, TextEditorActivity.class).setData(Uri.fromFile(file));
+            if (archives.isArchiveMode() && !archives.isArchiveWritable())
+                editor.putExtra(TextEditorActivity.EXTRA_READ_ONLY, true);
+            startActivity(editor);
         } else fopen.open(file);
     }
 
@@ -700,6 +722,7 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchTouchEvent(final MotionEvent ev) {
+        if (archives.isArchiveMode()) return super.dispatchTouchEvent(ev);
         final int touch = tabController.handleTouchEvent(ev);
         if (touch == TabController.TOUCH_DRAG_START) {
             // the drawer took over this gesture: cancel whatever view was under the finger
@@ -711,6 +734,75 @@ public class MainActivity extends Activity {
         }
         if (touch == TabController.TOUCH_DRAG) return true;
         return super.dispatchTouchEvent(ev);
+    }
+
+    void enterArchiveView(final File archive, final File root, final boolean writable) {
+        archiveReturnPath = currentState.filePath;
+        archiveReturnHistory = new ArrayList<>(history);
+        synchronized (history) { history.clear(); }
+        archives.beginSession(archive, root, writable);
+        closeSearch();
+        if (archiveStatus == null) {
+            archiveStatus = new TextView(this);
+            archiveStatus.setText("Read only!");
+            archiveStatus.setTextColor(0xFFFF3030);
+            archiveStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            archiveStatus.setTypeface(null, android.graphics.Typeface.BOLD);
+            archiveStatus.setPadding(dp(12), dp(7), dp(12), dp(7));
+            ((LinearLayout) findViewById(R.id.list_scroll)).addView(
+                    archiveStatus, 0, new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        archiveStatus.setVisibility(writable ? View.GONE : View.VISIBLE);
+        findViewById(R.id.path_bar).setVisibility(View.GONE);
+        findViewById(R.id.sidebar_button).setVisibility(View.VISIBLE);
+        findViewById(R.id.search_button).setVisibility(writable ? View.VISIBLE : View.GONE);
+        setIcon(R.id.sidebar_button, IconDrawable.CLOSE, foregroundColor());
+        setIcon(R.id.search_button, IconDrawable.SAVE, foregroundColor());
+        findViewById(R.id.sidebar_button).setOnClickListener(v -> exitArchiveView());
+        findViewById(R.id.search_button).setOnClickListener(v -> archives.saveSession());
+        ((TextView) findViewById(R.id.title)).setText(archive.getName());
+        currentState.changeTo(AppState.Mode.IDLE);
+        listItem(root, false);
+    }
+
+    void exitArchiveView() {
+        if (!archives.isArchiveMode()) return;
+        currentState.changeTo(AppState.Mode.IDLE);
+        final File root = archives.sessionRoot();
+        final String returnPath = archiveReturnPath;
+        archives.endSession();
+        if (root != null && root.getParentFile() != null)
+            executor.execute(() -> FileOperation.delete(root.getParentFile()));
+        synchronized (history) {
+            history.clear();
+            if (archiveReturnHistory != null) history.addAll(archiveReturnHistory);
+        }
+        archiveReturnHistory = null;
+        archiveReturnPath = null;
+        if (archiveStatus != null) {
+            ((ViewGroup) archiveStatus.getParent()).removeView(archiveStatus);
+            archiveStatus = null;
+        }
+        setIcon(R.id.sidebar_button, IconDrawable.MENU, foregroundColor());
+        setIcon(R.id.search_button, IconDrawable.SEARCH, foregroundColor());
+        findViewById(R.id.sidebar_button).setOnClickListener(v ->
+                setSidebarVisible(!tabController.isSidebarOpen()));
+        findViewById(R.id.search_button).setOnClickListener(v -> {
+            EditText filterBox = findViewById(R.id.filter);
+            if (filterBox.getVisibility() == View.VISIBLE) closeSearch();
+            else {
+                findViewById(R.id.title).setVisibility(View.GONE);
+                filterBox.setVisibility(View.VISIBLE);
+                fadeIn(filterBox);
+                filterBox.requestFocus();
+                setIcon(R.id.search_button, IconDrawable.CLOSE, foregroundColor());
+            }
+        });
+        findViewById(R.id.path_bar).setVisibility(returnPath == null ? View.GONE : View.VISIBLE);
+        if (RECENTS_PATH.equals(returnPath)) showRecents(false);
+        else if (returnPath != null && new File(returnPath).isDirectory()) listItem(new File(returnPath), false);
+        else showHome(false);
     }
 
     void showHome() {

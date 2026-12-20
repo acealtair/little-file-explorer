@@ -31,6 +31,7 @@ import java.io.OutputStream;
 
 /** A plain text editor. Other apps can open it with VIEW or EDIT; read-only files cannot be changed. */
 public class TextEditorActivity extends Activity {
+    static final String EXTRA_READ_ONLY = "archive_read_only";
     private static final int MAX_BYTES = 16 * 1024 * 1024;
     /** the file is held in pages of about this many bytes, cut at line ends, so only one page is ever laid out */
     private static final int PAGE_BYTES = 48 * 1024;
@@ -71,7 +72,8 @@ public class TextEditorActivity extends Activity {
         if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
             file = new File(uri.getPath());
             name = file.getName();
-            editable = file.isFile() && file.canWrite();
+            editable = file.isFile() && file.canWrite()
+                    && !intent.getBooleanExtra(EXTRA_READ_ONLY, false);
         } else {
             name = uri.getLastPathSegment() == null ? name : uri.getLastPathSegment();
             editable = intent != null && (Intent.ACTION_EDIT.equals(intent.getAction())

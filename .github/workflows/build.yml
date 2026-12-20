@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, file-manager-foundation]
+    branches: [main, file-manager-foundation, archive-viewer]
   workflow_dispatch:
 
 jobs:

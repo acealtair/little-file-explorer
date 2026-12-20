@@ -25,7 +25,6 @@ final class DirectoryController {
             }
         }
 
-        activity.archives.syncIfNeeded(folder);
         java.util.HashMap<String, String> permissions = null;
         if (activity.rootEnabled && !activity.archives.isCache(folder)) {
             // one root listing gives the permission strings, and the whole list where the app itself is locked out
@@ -111,9 +110,10 @@ final class DirectoryController {
             }
             activity.findViewById(R.id.home_scroll).setVisibility(View.GONE);
             activity.findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
-            activity.findViewById(R.id.path_bar).setVisibility(View.VISIBLE);
+            activity.findViewById(R.id.path_bar).setVisibility(activity.archives.isArchiveMode() ? View.GONE : View.VISIBLE);
             activity.applyFolderChrome();
-            activity.findViewById(R.id.search_button).setVisibility(View.VISIBLE);
+            activity.findViewById(R.id.search_button).setVisibility(activity.archives.isArchiveMode()
+                    ? (activity.archives.isArchiveWritable() ? View.VISIBLE : View.GONE) : View.VISIBLE);
             activity.directoryAdapter.setPermissions(permissions);
             activity.directoryAdapter.setEntries(new ArrayList<>());
             activity.directoryStatus.setText("");
@@ -122,8 +122,9 @@ final class DirectoryController {
             final String path = folder.getPath();
             final File shownFile = new File(activity.archives.toVirtual(path));
             final String shownName = shownFile.getName().isEmpty() ? shownFile.getPath() : shownFile.getName();
-            ((TextView) activity.findViewById(R.id.title)).setText(shownName);
-            activity.buildPathBar(path);
+            ((TextView) activity.findViewById(R.id.title)).setText(
+                    activity.archives.isArchiveMode() ? activity.archives.sessionName() : shownName);
+            if (!activity.archives.isArchiveMode()) activity.buildPathBar(path);
             activity.updateRootMode();
 
             activity.setViewVisibility(MainActivity.ONGOING_OPERATION_ID, View.GONE);

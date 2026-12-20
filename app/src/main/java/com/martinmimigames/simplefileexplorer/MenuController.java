@@ -202,14 +202,16 @@ final class MenuController {
         dialog.setTitle("Menu");
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
-        activity.addListRow(box, menuRow("New Folder", () -> {
-            dialog.dismiss();
-            activity.dialogs.createDirectoryDialog.show();
-        }));
-        activity.addListRow(box, menuRow("New Item", () -> {
-            dialog.dismiss();
-            activity.dialogs.createItemDialog.show();
-        }));
+        if (!activity.archives.isArchiveMode() || activity.archives.isArchiveWritable()) {
+            activity.addListRow(box, menuRow("New Folder", () -> {
+                dialog.dismiss();
+                activity.dialogs.createDirectoryDialog.show();
+            }));
+            activity.addListRow(box, menuRow("New Item", () -> {
+                dialog.dismiss();
+                activity.dialogs.createItemDialog.show();
+            }));
+        }
         activity.addListRow(box, toggleRow("Show Hidden", activity.allowHiddenFileDisplay, value -> {
             activity.allowHiddenFileDisplay = value;
             refreshList();

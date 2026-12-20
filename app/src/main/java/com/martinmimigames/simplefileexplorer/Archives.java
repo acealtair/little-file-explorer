@@ -49,6 +49,11 @@ final class Archives {
         return null;
     }
 
+    /** Whether this implementation can safely rebuild this format after editing its contents. */
+    static boolean canRewrite(final Format format) {
+        return format == Format.ZIP || format == Format.TAR || format == Format.TGZ;
+    }
+
     /** the archive's name without its archive ending: photos.tar.gz becomes photos */
     static String baseName(final File archive) {
         final String name = archive.getName();
