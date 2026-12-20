@@ -25,7 +25,6 @@ final class Archives {
 
     enum Format {
         ZIP(".zip", "zip"),
-        ZIP_FAST(".zip", "zip (no compression)"),
         TAR(".tar", "tar"),
         TGZ(".tar.gz", "tar.gz"),
         GZ(".gz", "gz (one file only)");
@@ -100,15 +99,20 @@ final class Archives {
 
     static void compress(final List<File> sources, final File out, final Format format, final Progress p)
             throws IOException {
+        compress(sources, out, format, 6, p);
+    }
+
+    /** level 0 stores without compressing, 9 squeezes the most; tar has no compression of its own */
+    static void compress(final List<File> sources, final File out, final Format format, final int level,
+                         final Progress p) throws IOException {
         boolean finished = false;
         try {
             final OutputStream raw = new BufferedOutputStream(new FileOutputStream(out), 32768);
             switch (format) {
-                case ZIP:
-                case ZIP_FAST: {
+                case ZIP: {
                     final ZipOutputStream zip = new ZipOutputStream(raw);
                     try {
-                        if (format == Format.ZIP_FAST) zip.setLevel(0);
+                        zip.setLevel(level);
                         for (File source : sources) addZip(zip, source, source.getName(), p);
                     } finally {
                         zip.close();
@@ -118,7 +122,7 @@ final class Archives {
                 case GZ: {
                     if (sources.size() != 1 || !sources.get(0).isFile())
                         throw new IOException("gz holds exactly one file, use tar.gz for more");
-                    final GZIPOutputStream gzip = new GZIPOutputStream(raw);
+                    final GZIPOutputStream gzip = gzipAt(raw, level);
                     try {
                         label(p, sources.get(0).getName());
                         pumpFile(sources.get(0), gzip, p);
@@ -128,7 +132,7 @@ final class Archives {
                     break;
                 }
                 default: {
-                    final OutputStream stream = format == Format.TGZ ? new GZIPOutputStream(raw) : raw;
+                    final OutputStream stream = format == Format.TGZ ? gzipAt(raw, level) : raw;
                     try {
                         for (File source : sources) addTar(stream, source, source.getName(), p);
                         stream.write(new byte[1024]); // two empty blocks end a tar file
@@ -141,6 +145,14 @@ final class Archives {
         } finally {
             if (!finished) out.delete();
         }
+    }
+
+    private static GZIPOutputStream gzipAt(final OutputStream raw, final int level) throws IOException {
+        return new GZIPOutputStream(raw) {
+            {
+                def.setLevel(level);
+            }
+        };
     }
 
     private static void pumpFile(final File file, final OutputStream out, final Progress p) throws IOException {

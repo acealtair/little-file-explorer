@@ -19,8 +19,10 @@ final class ArchiveController {
         this.activity = activity;
     }
 
+    private Runnable formatChanged;
+
     private static final Archives.Format[] CHOICES = {
-            Archives.Format.ZIP, Archives.Format.ZIP_FAST, Archives.Format.TAR, Archives.Format.TGZ, Archives.Format.GZ};
+            Archives.Format.ZIP, Archives.Format.TAR, Archives.Format.TGZ, Archives.Format.GZ};
 
     /** Compress popup: a name, a format, then Cancel and Compress side by side. */
     void showCompressDialog(final ArrayList<File> files) {
@@ -42,7 +44,10 @@ final class ArchiveController {
         format.setPadding(activity.dp(10), 0, activity.dp(10), 0);
         final Runnable showFormat = () -> format.setText("[" + CHOICES[choice[0]].extension + "]");
         showFormat.run();
-        format.setOnClickListener(v -> showFormatList(choice, showFormat));
+        format.setOnClickListener(v -> showFormatList(choice, () -> {
+            showFormat.run();
+            if (formatChanged != null) formatChanged.run();
+        }));
 
         final LinearLayout line = new LinearLayout(activity);
         line.setOrientation(LinearLayout.HORIZONTAL);
@@ -51,6 +56,39 @@ final class ArchiveController {
         line.addView(format, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         box.addView(line);
+
+        final int[] level = {6};
+        final TextView effortLabel = new TextView(activity);
+        effortLabel.setPadding(activity.dp(7), activity.dp(8), activity.dp(7), 0);
+        final android.widget.SeekBar effort = new android.widget.SeekBar(activity);
+        effort.setMax(9);
+        effort.setProgress(6);
+        final Runnable showEffort = () -> {
+            final boolean tar = CHOICES[choice[0]] == Archives.Format.TAR;
+            effort.setEnabled(!tar);
+            effortLabel.setText(tar ? "Compression: none (tar stores files as they are)"
+                    : "Compression: " + level[0] + (level[0] == 0 ? " (store only)" : level[0] == 9 ? " (smallest, slowest)" : ""));
+        };
+        effort.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar bar, int value, boolean user) {
+                level[0] = value;
+                showEffort.run();
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar bar) {
+            }
+        });
+        formatChanged = showEffort;
+        showEffort.run();
+        box.addView(effortLabel);
+        box.addView(effort, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         box.addView(activity.newDivider());
 
         final TextView cancel = activity.newListRow("Cancel");
@@ -68,7 +106,7 @@ final class ArchiveController {
                 return;
             }
             dialog.dismiss();
-            compress(files, typed, kind);
+            compress(files, typed, kind, level[0]);
         });
         box.addView(activity.newRowPair(cancel, start));
         dialog.setContentView(box);
@@ -101,14 +139,14 @@ final class ArchiveController {
         return file.isFile() && dot > 0 ? name.substring(0, dot) : name;
     }
 
-    private void compress(final ArrayList<File> files, final String name, final Archives.Format kind) {
+    private void compress(final ArrayList<File> files, final String name, final Archives.Format kind, final int level) {
         final File parent = files.get(0).getParentFile();
         if (parent == null) return;
         final File out = Archives.freeFile(parent, name, kind.extension);
         activity.currentState.changeTo(AppState.Mode.IDLE);
         Operations.run(activity, "Compressing", false, progress -> {
             progress.total = Math.max(1, Archives.workOf(files));
-            Archives.compress(files, out, kind, progress);
+            Archives.compress(files, out, kind, level, progress);
         }, ok -> {
             if (ok) ToastHelper.showShort(activity, "Created " + out.getName());
             if (activity.currentState.filePath != null) activity.listItem(activity.currentState.filePath);
