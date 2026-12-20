@@ -31,7 +31,9 @@ import java.io.OutputStream;
 
 /** A plain text editor. Other apps can open it with VIEW or EDIT; read-only files cannot be changed. */
 public class TextEditorActivity extends Activity {
-    private static final int MAX_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_BYTES = 16 * 1024 * 1024;
+    /** the file is held in pages of about this many bytes, cut at line ends, so only one page is ever laid out */
+    private static final int PAGE_BYTES = 48 * 1024;
 
     private File file;
     private Uri uri;
@@ -39,6 +41,9 @@ public class TextEditorActivity extends Activity {
     private boolean modified;
     private boolean loading = true;
     private boolean bom;
+    private final java.util.ArrayList<String> pages = new java.util.ArrayList<>();
+    private int page;
+    private com.martinmimigames.simplefileexplorer.view.TextScrollbar scrollbar;
     private String lineEnd = "\n";
 
     private EditText edit;
@@ -177,11 +182,44 @@ public class TextEditorActivity extends Activity {
         final android.widget.FrameLayout body = new android.widget.FrameLayout(this);
         body.addView(edit, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        final com.martinmimigames.simplefileexplorer.view.TextScrollbar scrollbar =
-                new com.martinmimigames.simplefileexplorer.view.TextScrollbar(this);
+        scrollbar = new com.martinmimigames.simplefileexplorer.view.TextScrollbar(this);
+        scrollbar.setPager(new com.martinmimigames.simplefileexplorer.view.TextScrollbar.Pager() {
+            @Override
+            public int count() {
+                return pages.size();
+            }
+
+            @Override
+            public int current() {
+                return page;
+            }
+
+            @Override
+            public void go(int target, float inner) {
+                showPage(target, inner);
+            }
+        });
         body.addView(scrollbar, new android.widget.FrameLayout.LayoutParams(
                 dp(20), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT));
         scrollbar.attachTo(edit);
+        // dragging past the end (or start) of a page turns to the next (or previous) one
+        edit.setOnTouchListener(new View.OnTouchListener() {
+            private float downY;
+
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent event) {
+                if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) downY = event.getY();
+                if (event.getAction() == android.view.MotionEvent.ACTION_UP && pages.size() > 1) {
+                    final float moved = downY - event.getY();
+                    final int total = edit.getLayout() == null ? 0 : edit.getLayout().getHeight()
+                            + edit.getCompoundPaddingTop() + edit.getCompoundPaddingBottom();
+                    final int max = Math.max(0, total - edit.getHeight());
+                    if (moved > dp(60) && edit.getScrollY() >= max - 2 && page < pages.size() - 1) showPage(page + 1, 0f);
+                    else if (moved < -dp(60) && edit.getScrollY() <= 2 && page > 0) showPage(page - 1, 1f);
+                }
+                return false;
+            }
+        });
         root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         updateTitle();
@@ -198,19 +236,43 @@ public class TextEditorActivity extends Activity {
         return in;
     }
 
+    /** puts the text on screen without counting it as an edit */
+    private void showPage(final int target, final float inner) {
+        if (target < 0 || target >= pages.size()) return;
+        if (target != page || edit.getText().length() == 0) {
+            if (!loading) pages.set(page, edit.getText().toString());
+            page = target;
+            loading = true;
+            edit.setText(pages.get(page));
+            loading = false;
+        }
+        final android.view.ViewTreeObserver observer = edit.getViewTreeObserver();
+        observer.addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override
+            public void onGlobalLayout() {
+                edit.getViewTreeObserver().removeGlobalOnLayoutListener(this);
+                if (edit.getLayout() == null) return;
+                final int total = edit.getLayout().getHeight() + edit.getCompoundPaddingTop() + edit.getCompoundPaddingBottom();
+                edit.scrollTo(0, (int) (Math.max(0, total - edit.getHeight()) * inner));
+                scrollbar.postInvalidate();
+            }
+        });
+        edit.requestLayout();
+    }
+
     private void load() {
         new Thread(() -> {
-            String text = null;
+            final java.util.ArrayList<String> loaded = new java.util.ArrayList<>();
             String problem = null;
             try {
                 final InputStream in = open();
                 try {
                     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                    final byte[] buf = new byte[16384];
+                    final byte[] buf = new byte[65536];
                     int len;
                     while ((len = in.read(buf)) > 0) {
                         bytes.write(buf, 0, len);
-                        if (bytes.size() > MAX_BYTES) throw new IOException("File is too large to edit (over 2 MB)");
+                        if (bytes.size() > MAX_BYTES) throw new IOException("File is too large to edit (over 16 MB)");
                     }
                     final byte[] data = bytes.toByteArray();
                     int start = 0;
@@ -218,14 +280,28 @@ public class TextEditorActivity extends Activity {
                         bom = true;
                         start = 3;
                     }
-                    text = new String(data, start, data.length - start, "UTF-8");
+                    // cut into pages at line ends (a newline byte never appears inside a UTF-8 character)
+                    int from = start;
+                    while (from < data.length) {
+                        int to = Math.min(data.length, from + PAGE_BYTES);
+                        if (to < data.length) {
+                            int cut = to;
+                            while (cut > from && data[cut - 1] != '\n') cut--;
+                            to = cut > from ? cut : to; // no newline in a whole page: cut anywhere
+                        }
+                        String part = new String(data, from, to - from, "UTF-8");
+                        if (loaded.isEmpty() && part.contains("\r\n")) lineEnd = "\r\n";
+                        loaded.add(part.replace("\r\n", "\n"));
+                        from = to;
+                    }
+                    if (loaded.isEmpty()) loaded.add("");
                 } finally {
                     in.close();
                 }
-            } catch (IOException | RuntimeException e) {
-                problem = e.getMessage() == null ? "Could not read the file" : e.getMessage();
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                problem = e instanceof OutOfMemoryError ? "Not enough memory for this file"
+                        : (e.getMessage() == null ? "Could not read the file" : e.getMessage());
             }
-            final String loaded = text;
             final String error = problem;
             runOnUiThread(() -> {
                 if (error != null) {
@@ -233,33 +309,34 @@ public class TextEditorActivity extends Activity {
                     finish();
                     return;
                 }
-                String shown = loaded;
-                if (shown.contains("\r\n")) {
-                    lineEnd = "\r\n";
-                    shown = shown.replace("\r\n", "\n");
-                }
-                edit.setText(shown);
+                pages.clear();
+                pages.addAll(loaded);
+                page = 0;
+                loading = true;
+                edit.setText(pages.get(0));
                 loading = false;
+                scrollbar.postInvalidate();
             });
         }).start();
     }
 
-    /** writes the text back; then runs after (on the screen thread) when it worked */
+    /** writes the whole file back; then runs after (on the screen thread) when it worked */
     private void save(final Runnable after) {
-        if (!editable) return;
-        String text = edit.getText().toString();
-        if (!"\n".equals(lineEnd)) text = text.replace("\n", lineEnd);
-        final String content = text;
+        if (!editable || loading) return;
+        pages.set(page, edit.getText().toString());
+        final java.util.ArrayList<String> snapshot = new java.util.ArrayList<>(pages);
         new Thread(() -> {
             String problem = null;
             try {
                 final OutputStream out = file != null
-                        ? new FileOutputStream(file)
+                        ? new java.io.BufferedOutputStream(new FileOutputStream(file), 65536)
                         : getContentResolver().openOutputStream(uri, "wt");
                 if (out == null) throw new IOException("Could not open the file for writing");
                 try {
                     if (bom) out.write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
-                    out.write(content.getBytes("UTF-8"));
+                    for (String part : snapshot) {
+                        out.write((("\n".equals(lineEnd)) ? part : part.replace("\n", lineEnd)).getBytes("UTF-8"));
+                    }
                 } finally {
                     out.close();
                 }

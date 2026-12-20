@@ -12,6 +12,22 @@ import android.widget.EditText;
 
 /** The list's draggable scrollbar, for a text field. */
 public final class TextScrollbar extends View {
+    /** a file held as pages: the bar then spans the whole file, not just the page on screen */
+    public interface Pager {
+        int count();
+
+        int current();
+
+        /** show page, scrolled to inner (0 = top, 1 = bottom) */
+        void go(int page, float inner);
+    }
+
+    private Pager pager;
+
+    public void setPager(Pager pager) {
+        this.pager = pager;
+    }
+
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF thumbRect = new RectF();
     private final int normalWidth;
@@ -54,11 +70,18 @@ public final class TextScrollbar extends View {
             final int height = getHeight();
             final int total = total();
             final int viewport = text.getHeight();
-            if (height > 0 && viewport > 0 && total > viewport) {
-                thumbHeight = Math.max(minimumThumb, Math.min(height, height * viewport / total));
-                final int max = total - viewport;
-                final int offset = Math.max(0, Math.min(max, text.getScrollY()));
-                thumbTop = (int) ((long) (height - thumbHeight) * offset / max);
+            final int pages = pager == null ? 1 : Math.max(1, pager.count());
+            if (height > 0 && viewport > 0 && (total > viewport || pages > 1)) {
+                final int max = Math.max(1, total - viewport);
+                final float inner = Math.max(0f, Math.min(1f, text.getScrollY() / (float) max));
+                if (pages > 1) {
+                    thumbHeight = Math.max(minimumThumb, Math.min(height, height / pages));
+                    final float position = (pager.current() + inner) / pages;
+                    thumbTop = (int) ((height - thumbHeight) * position);
+                } else {
+                    thumbHeight = Math.max(minimumThumb, Math.min(height, height * viewport / total));
+                    thumbTop = (int) ((long) (height - thumbHeight) * Math.round(inner * max) / max);
+                }
             }
         }
         invalidate();
@@ -82,11 +105,17 @@ public final class TextScrollbar extends View {
 
     private void moveTo(int touchY) {
         final int travel = getHeight() - thumbHeight;
-        final int max = total() - text.getHeight();
-        if (travel <= 0 || max <= 0) return;
+        if (travel <= 0) return;
         final int top = Math.max(0, Math.min(travel, touchY - grabOffset));
         thumbTop = top;
-        text.scrollTo(0, (int) ((long) max * top / travel));
+        if (pager != null && pager.count() > 1) {
+            final float position = top / (float) travel * pager.count();
+            final int page = Math.min(pager.count() - 1, (int) position);
+            pager.go(page, position - page);
+        } else {
+            final int max = total() - text.getHeight();
+            if (max > 0) text.scrollTo(0, (int) ((long) max * top / travel));
+        }
         invalidate();
     }
 
