@@ -31,6 +31,12 @@ final class NativeArchives {
 
     static native void bz2Close(long handle);
 
+    static native long xzOpen(String path);
+
+    static native int xzRead(long handle, byte[] buf, int off, int len);
+
+    static native void xzClose(long handle);
+
     static native int sevenZipExtract(String archive, String destination);
 
     static void sevenZip(final File archive, final File destination) throws IOException {
@@ -39,8 +45,16 @@ final class NativeArchives {
     }
 
     static InputStream bz2Stream(final File file) throws IOException {
-        final long handle = bz2Open(file.getAbsolutePath());
-        if (handle == 0) throw new IOException("Not a valid bz2 file");
+        return stream(file, false);
+    }
+
+    static InputStream xzStream(final File file) throws IOException {
+        return stream(file, true);
+    }
+
+    private static InputStream stream(final File file, final boolean xz) throws IOException {
+        final long handle = xz ? xzOpen(file.getAbsolutePath()) : bz2Open(file.getAbsolutePath());
+        if (handle == 0) throw new IOException("Could not open " + file.getName());
         return new InputStream() {
             private boolean closed;
 
@@ -54,8 +68,8 @@ final class NativeArchives {
             @Override
             public int read(final byte[] b, final int off, final int len) throws IOException {
                 if (closed || len == 0) return closed ? -1 : 0;
-                final int n = bz2Read(handle, b, off, len);
-                if (n == -2) throw new IOException("Damaged bz2 data");
+                final int n = xz ? xzRead(handle, b, off, len) : bz2Read(handle, b, off, len);
+                if (n == -2) throw new IOException("Damaged compressed data");
                 return n;
             }
 
@@ -63,7 +77,8 @@ final class NativeArchives {
             public void close() {
                 if (!closed) {
                     closed = true;
-                    bz2Close(handle);
+                    if (xz) xzClose(handle);
+                    else bz2Close(handle);
                 }
             }
         };

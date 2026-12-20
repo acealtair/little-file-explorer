@@ -301,6 +301,15 @@ final class ArchiveController {
     }
 
     /** true for folders of the unpacked cache (no root listing, no permission strings there) */
+    /** true inside an unpacked archive whose format cannot be written back (7z, bz2, xz ...) */
+    boolean isReadOnly(final File folder) {
+        if (folder == null || !isCache(folder)) return false;
+        File archive = new File(toVirtual(folder.getPath()));
+        while (archive != null && !archive.isFile()) archive = archive.getParentFile();
+        final Archives.Format format = archive == null ? null : Archives.detect(archive);
+        return format != null && !format.writable;
+    }
+
     boolean isCache(final File folder) {
         return folder.getPath().startsWith(cacheRoot().getPath() + "/");
     }

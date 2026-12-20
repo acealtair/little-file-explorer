@@ -24,6 +24,10 @@ final class PasteController {
                 Utils.showShort(activity, "Open a folder to paste into");
                 return;
             }
+            if (activity.archives.isReadOnly(new File(activity.currentState.filePath))) {
+                Utils.showShort(activity, "Read Only!");
+                return;
+            }
             final File[] selectedFiles = activity.getSelectedFiles();
             final String dst = activity.currentState.filePath;
             final boolean moving = cut;

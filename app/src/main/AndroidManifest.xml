@@ -57,6 +57,7 @@
         <data a:mimeType="application/x-tar" />
         <data a:mimeType="application/gzip" />
         <data a:mimeType="application/x-gzip" />
+        <data a:mimeType="application/x-xz" />
         <data a:mimeType="application/x-bzip2" />
         <data a:mimeType="application/x-7z-compressed" />
         <data a:mimeType="application/x-compressed-tar" />

@@ -3,6 +3,10 @@
 #include <stdio.h>
 #include <unistd.h>
 #include "bzip2/bzlib.h"
+#include "7zAlloc.h"
+#include "7zCrc.h"
+#include "Xz.h"
+#include "XzCrc64.h"
 
 int sevenzip_main(int numargs, char *args[]);
 
@@ -69,4 +73,77 @@ JNIEXPORT jint JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchive
     (*env)->ReleaseStringUTFChars(env, archive, a);
     (*env)->ReleaseStringUTFChars(env, dest, d);
     return r;
+}
+
+static void *xzMalloc(ISzAllocPtr p, size_t n) { return malloc(n); }
+static void xzFree(ISzAllocPtr p, void *a) { free(a); }
+static const ISzAlloc xzAlloc = { xzMalloc, xzFree };
+
+typedef struct {
+    FILE *f;
+    CXzUnpacker u;
+    Byte in[16384];
+    size_t inPos, inLen;
+    int done, eof;
+} Xzs;
+
+JNIEXPORT jlong JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_xzOpen
+(JNIEnv *env, jclass c, jstring path) {
+    const char *p = (*env)->GetStringUTFChars(env, path, 0);
+    Xzs *z = (Xzs *) calloc(1, sizeof(Xzs));
+    if (z) {
+        z->f = fopen(p, "rb");
+        if (!z->f) {
+            free(z);
+            z = NULL;
+        } else {
+            CrcGenerateTable();
+            Crc64GenerateTable();
+            XzUnpacker_Construct(&z->u, &xzAlloc);
+            XzUnpacker_Init(&z->u);
+        }
+    }
+    (*env)->ReleaseStringUTFChars(env, path, p);
+    return (jlong) (long) z;
+}
+
+JNIEXPORT jint JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_xzRead
+(JNIEnv *env, jclass c, jlong h, jbyteArray arr, jint off, jint len) {
+    Xzs *z = (Xzs *) (long) h;
+    jbyte *buf;
+    size_t got = 0;
+    int bad = 0;
+    if (!z || z->done) return -1;
+    buf = (*env)->GetByteArrayElements(env, arr, 0);
+    while (got == 0 && !z->done && !bad) {
+        SizeT dl = (SizeT) len, sl;
+        ECoderStatus st;
+        SRes r;
+        if (z->inPos == z->inLen && !z->eof) {
+            z->inLen = fread(z->in, 1, sizeof(z->in), z->f);
+            z->inPos = 0;
+            if (z->inLen == 0) z->eof = 1;
+        }
+        sl = (SizeT) (z->inLen - z->inPos);
+        r = XzUnpacker_Code(&z->u, (Byte *) buf + off, &dl, z->in + z->inPos, &sl, z->eof,
+                            CODER_FINISH_ANY, &st);
+        z->inPos += sl;
+        got = dl;
+        if (r != SZ_OK) bad = 1;
+        else if (st == CODER_STATUS_FINISHED_WITH_MARK || XzUnpacker_IsStreamWasFinished(&z->u)) z->done = 1;
+        else if (z->eof && dl == 0 && sl == 0) bad = 1;
+    }
+    (*env)->ReleaseByteArrayElements(env, arr, buf, 0);
+    if (bad && got == 0) return -2;
+    if (got == 0) return -1;
+    return (jint) got;
+}
+
+JNIEXPORT void JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_xzClose
+(JNIEnv *env, jclass c, jlong h) {
+    Xzs *z = (Xzs *) (long) h;
+    if (!z) return;
+    XzUnpacker_Free(&z->u);
+    fclose(z->f);
+    free(z);
 }

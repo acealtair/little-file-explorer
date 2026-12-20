@@ -197,6 +197,15 @@ final class MenuController {
         activity.findViewById(R.id.op_more).setOnClickListener(v -> showMoreDialog());
     }
 
+    private boolean readOnlyHere() {
+        final String here = activity.currentState.filePath;
+        if (here != null && activity.archives.isReadOnly(new File(here))) {
+            Utils.showShort(activity, "Read Only!");
+            return true;
+        }
+        return false;
+    }
+
     void showListMenu() {
         Dialog dialog = new PopupDialog(activity);
         dialog.setTitle("Menu");
@@ -204,10 +213,12 @@ final class MenuController {
         box.setOrientation(LinearLayout.VERTICAL);
         activity.addListRow(box, menuRow("New Folder", () -> {
             dialog.dismiss();
+            if (readOnlyHere()) return;
             activity.dialogs.createDirectoryDialog.show();
         }));
         activity.addListRow(box, menuRow("New Item", () -> {
             dialog.dismiss();
+            if (readOnlyHere()) return;
             activity.dialogs.createItemDialog.show();
         }));
         activity.addListRow(box, toggleRow("Show Hidden", activity.allowHiddenFileDisplay, value -> {

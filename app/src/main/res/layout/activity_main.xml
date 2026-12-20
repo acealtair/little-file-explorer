@@ -225,6 +225,20 @@
       a:textSize="14sp"
       a:visibility="gone"/>
 
+    <TextView
+      a:id="@+id/readonly_banner"
+      a:layout_width="match_parent"
+      a:layout_height="wrap_content"
+      a:paddingLeft="12dp"
+      a:paddingRight="12dp"
+      a:paddingTop="6dp"
+      a:paddingBottom="6dp"
+      a:text="Read Only!"
+      a:textColor="#E53935"
+      a:textStyle="bold"
+      a:textSize="14sp"
+      a:visibility="gone"/>
+
     <FrameLayout
       a:layout_width="match_parent"
       a:layout_height="0dp"

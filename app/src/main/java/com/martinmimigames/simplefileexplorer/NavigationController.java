@@ -44,6 +44,7 @@ final class NavigationController {
 
     void listItem(File folder, boolean record) {
         if (MainActivity.RECENTS_PATH.equals(folder.getPath())) {
+            activity.findViewById(R.id.readonly_banner).setVisibility(View.GONE);
             activity.recentsController.show(record);
             return;
         }
@@ -65,6 +66,8 @@ final class NavigationController {
             activity.directoryAdapter.setEntries(new ArrayList<>());
             activity.directoryStatus.setText("");
             activity.directoryStatus.setVisibility(View.GONE);
+            activity.findViewById(R.id.readonly_banner).setVisibility(
+                    activity.archives.isReadOnly(folder) ? View.VISIBLE : View.GONE);
             final File shownFile = new File(activity.archives.toVirtual(folder.getPath()));
             String shownName = shownFile.getName().isEmpty() ? shownFile.getPath() : shownFile.getName();
             ((TextView) activity.findViewById(R.id.title)).setText(shownName);
@@ -79,6 +82,7 @@ final class NavigationController {
         activity.runOnUiThread(() -> {
             activity.currentState.changeTo(AppState.Mode.IDLE);
             activity.currentState.filePath = null;
+            activity.findViewById(R.id.readonly_banner).setVisibility(View.GONE);
             activity.currentState.parent = null;
             ((TextView) activity.findViewById(R.id.title)).setText("Files");
             activity.findViewById(R.id.path_bar).setVisibility(View.GONE);

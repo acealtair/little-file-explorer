@@ -30,7 +30,9 @@ final class Archives {
         GZ(".gz", "gz (one file only)"),
         BZ2(".bz2", "bz2", false),
         TBZ2(".tar.bz2", "tar.bz2", false),
-        SEVENZ(".7z", "7z", false);
+        SEVENZ(".7z", "7z", false),
+        XZ(".xz", "xz", false),
+        TXZ(".tar.xz", "tar.xz", false);
 
         final String extension;
         final String label;
@@ -58,6 +60,8 @@ final class Archives {
         if (name.endsWith(".gz")) return Format.GZ;
         if (NativeArchives.available()) {
             if (name.endsWith(".tar.bz2") || name.endsWith(".tbz2") || name.endsWith(".tbz")) return Format.TBZ2;
+            if (name.endsWith(".tar.xz") || name.endsWith(".txz")) return Format.TXZ;
+            if (name.endsWith(".xz")) return Format.XZ;
             if (name.endsWith(".bz2")) return Format.BZ2;
             if (name.endsWith(".7z")) return Format.SEVENZ;
         }
@@ -68,7 +72,7 @@ final class Archives {
     static String baseName(final File archive) {
         final String name = archive.getName();
         final String lower = name.toLowerCase(Locale.ROOT);
-        for (String ending : new String[]{".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tbz", ".tar", ".zip", ".gz", ".bz2", ".7z"})
+        for (String ending : new String[]{".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tbz", ".tar.xz", ".txz", ".tar", ".zip", ".gz", ".bz2", ".xz", ".7z"})
             if (lower.endsWith(ending) && name.length() > ending.length())
                 return name.substring(0, name.length() - ending.length());
         return name;
@@ -356,10 +360,21 @@ final class Archives {
                     }
                     break;
                 }
+                case TXZ: {
+                    final InputStream xz = NativeArchives.xzStream(archive);
+                    try {
+                        extractTar(xz, destination, p);
+                    } finally {
+                        xz.close();
+                    }
+                    break;
+                }
+                case XZ:
                 case BZ2: {
                     final String name = baseName(archive);
                     label(p, name);
-                    final InputStream bz = NativeArchives.bz2Stream(archive);
+                    final InputStream bz = format == Format.XZ ? NativeArchives.xzStream(archive)
+                            : NativeArchives.bz2Stream(archive);
                     try {
                         writeStream(bz, safeTarget(destination, name), -1, p);
                     } finally {
