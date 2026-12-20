@@ -152,6 +152,8 @@ public class TextEditorActivity extends Activity {
         // the file is a list of pages, so scrolling is one continuous list and only visible pages are laid out
         listView = new android.widget.ListView(this);
         listView.setDivider(null);
+        listView.setVerticalScrollBarEnabled(false); // the draggable bar below is the only scrollbar
+        listView.setFastScrollEnabled(false);
         listView.setCacheColorHint(0);
         listView.setItemsCanFocus(true);
         listView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
