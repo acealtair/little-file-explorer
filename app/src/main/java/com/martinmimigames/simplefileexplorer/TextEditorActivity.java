@@ -43,7 +43,6 @@ public class TextEditorActivity extends Activity {
 
     private EditText edit;
     private TextView title;
-    private TextView save;
     private String name = "Untitled";
 
     private int dp(int value) {
@@ -105,28 +104,27 @@ public class TextEditorActivity extends Activity {
         final LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(12), 0, dp(4), 0);
+        bar.setPadding(0, 0, dp(12), 0);
         bar.setBackgroundColor((foreground & 0x00FFFFFF) | 0x18000000);
 
+        final android.widget.ImageView close = new android.widget.ImageView(this);
+        close.setImageDrawable(new com.martinmimigames.simplefileexplorer.view.IconDrawable(
+                com.martinmimigames.simplefileexplorer.view.IconDrawable.CLOSE, foreground));
+        close.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        close.setPadding(dp(14), dp(14), dp(14), dp(14));
+        close.setOnClickListener(v -> onBackPressed());
+        bar.addView(close, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
+        // the file name is also the save button
         title = new TextView(this);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         title.setTextColor(foreground);
-        bar.addView(title, new LinearLayout.LayoutParams(0, dp(52), 1f));
         title.setGravity(Gravity.CENTER_VERTICAL);
-
-        final TextView wrap = barButton("Wrap", foreground);
-        wrap.setOnClickListener(v -> {
-            final boolean wrapped = edit.getTag() == null;
-            edit.setTag(wrapped ? Boolean.TRUE : null);
-            edit.setHorizontallyScrolling(wrapped);
-        });
-        bar.addView(wrap);
-
-        save = barButton("Save", foreground);
-        save.setOnClickListener(v -> save(null));
-        bar.addView(save);
+        title.setClickable(true);
+        title.setOnClickListener(v -> save(null));
+        bar.addView(title, new LinearLayout.LayoutParams(0, dp(52), 1f));
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -145,7 +143,6 @@ public class TextEditorActivity extends Activity {
             edit.setKeyListener(null); // read-only files cannot be changed
             edit.setCursorVisible(false);
             if (Build.VERSION.SDK_INT >= 11) edit.setTextIsSelectable(true);
-            save.setVisibility(View.GONE);
         }
         edit.addTextChangedListener(new TextWatcher() {
             @Override
@@ -164,21 +161,17 @@ public class TextEditorActivity extends Activity {
                 }
             }
         });
-        root.addView(edit, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        final android.widget.FrameLayout body = new android.widget.FrameLayout(this);
+        body.addView(edit, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        final com.martinmimigames.simplefileexplorer.view.TextScrollbar scrollbar =
+                new com.martinmimigames.simplefileexplorer.view.TextScrollbar(this);
+        body.addView(scrollbar, new android.widget.FrameLayout.LayoutParams(
+                dp(20), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT));
+        scrollbar.attachTo(edit);
+        root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         updateTitle();
-    }
-
-    private TextView barButton(String text, int foreground) {
-        final TextView button = new TextView(this);
-        button.setText(text);
-        button.setTextColor(foreground);
-        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(12), 0, dp(12), 0);
-        button.setClickable(true);
-        button.setMinimumHeight(dp(52));
-        return button;
     }
 
     private void updateTitle() {
