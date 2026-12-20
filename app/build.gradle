@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId "com.martinmimigames.simplefileexplorer"
-        minSdk 1
+        minSdk 3
         //noinspection ExpiredTargetSdkVersion
         targetSdk 29
     }
