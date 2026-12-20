@@ -72,6 +72,8 @@ public class MainActivity extends Activity {
     boolean wallpaperEnabled;
     boolean roundedCorners = true;
     volatile boolean hapticsEnabled = true;
+    volatile boolean thumbnailsEnabled = true;
+    Thumbnails thumbnails;
     final FileIconProvider iconProvider;
     final DialogManager dialogs;
     final SelectionManager selectionManager;
@@ -155,6 +157,8 @@ public class MainActivity extends Activity {
         wallpaperEnabled = save.getBoolean(Preferences.WALLPAPER_KEY, false);
         roundedCorners = save.getBoolean(Preferences.ROUNDED_KEY, true);
         hapticsEnabled = save.getBoolean(Preferences.HAPTICS_KEY, true);
+        thumbnailsEnabled = save.getBoolean(Preferences.THUMBNAILS_KEY, true);
+        thumbnails = new Thumbnails(this);
         RootShell.enabled = rootEnabled;
         archives.cleanCache();
 
@@ -194,8 +198,13 @@ public class MainActivity extends Activity {
         operationStatus = findViewById(R.id.operation_status);
         operationStatus.setId(ONGOING_OPERATION_ID);
         directoryAdapter = new DirectoryAdapter(this, itemClickController, itemClickController,
-                (file, count) -> iconProvider.pixelImage(file.isDirectory() ?
-                        (count != null && count > 0 ? R.drawable.folder_full : R.drawable.folder_empty) : iconProvider.iconFor(file), 40).getDrawable());
+                (file, count) -> {
+                    final android.graphics.drawable.Drawable preview =
+                            thumbnailsEnabled && !file.isDirectory() ? thumbnails.get(file) : null;
+                    if (preview != null) return preview;
+                    return iconProvider.pixelImage(file.isDirectory() ?
+                            (count != null && count > 0 ? R.drawable.folder_full : R.drawable.folder_empty) : iconProvider.iconFor(file), 40).getDrawable();
+                });
         directoryAdapter.setBookmarks(new ArrayList<>(bookmarks));
         mainListView.setAdapter(directoryAdapter);
         ((com.martinmimigames.simplefileexplorer.view.PersistentScrollbar) findViewById(R.id.list_scrollbar)).attachTo(mainListView);
@@ -444,6 +453,7 @@ public class MainActivity extends Activity {
         saveEditor.putBoolean(Preferences.WALLPAPER_KEY, wallpaperEnabled);
         saveEditor.putBoolean(Preferences.ROUNDED_KEY, roundedCorners);
         saveEditor.putBoolean(Preferences.HAPTICS_KEY, hapticsEnabled);
+        saveEditor.putBoolean(Preferences.THUMBNAILS_KEY, thumbnailsEnabled);
         putTabs(saveEditor);
         putBookmarks(saveEditor);
 
@@ -651,7 +661,9 @@ public class MainActivity extends Activity {
     void openFile(final File file) {
         if (!fopen.isRequestDocument && Archives.detect(file) != null)
             startActivity(new Intent(this, ArchiveActivity.class).setData(Uri.fromFile(file)));
-        else if (!fopen.isRequestDocument && isTextFile(file)) {
+        else if (!fopen.isRequestDocument && ImageViewerActivity.isImage(file)) {
+            startActivity(new Intent(this, ImageViewerActivity.class).setData(Uri.fromFile(file)));
+        } else if (!fopen.isRequestDocument && isTextFile(file)) {
             startActivity(new Intent(this, TextEditorActivity.class).setData(Uri.fromFile(file)));
         } else fopen.open(file);
     }

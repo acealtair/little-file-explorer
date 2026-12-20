@@ -151,6 +151,10 @@ final class MenuController {
             activity.roundedCorners = value;
             activity.homePage.build();
         }));
+        activity.addListRow(list, toggleRow("Thumbnails (images, apk icons)", activity.thumbnailsEnabled, value -> {
+            activity.thumbnailsEnabled = value;
+            activity.directoryAdapter.notifyDataSetChanged();
+        }));
         activity.addListRow(list, toggleRow("Haptic feedback", activity.hapticsEnabled, value -> {
             activity.hapticsEnabled = value;
             Haptics.tick(activity);

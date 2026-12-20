@@ -1,0 +1,343 @@
+package com.martinmimigames.simplefileexplorer;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.os.Build;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
+import android.view.VelocityTracker;
+import android.view.View;
+
+/**
+ * Shows one image at a time on black with the neighbours next to it: swipe to change, pinch or double
+ * tap to zoom. A page holds a reduced copy sized for the screen; when zoomed in, a sharp copy of just
+ * the visible part is fetched from the host (level of detail).
+ */
+final class ImageStage extends View {
+    static final class Page {
+        Bitmap bmp;
+        int fullW, fullH;
+        boolean detailOk;
+    }
+
+    interface Host {
+        Page page(int index);
+
+        void tapped();
+
+        void indexChanged(int index);
+
+        void wantDetail(int index, Rect region, int sample);
+    }
+
+    private final Host host;
+    private int count;
+    private int index;
+    private float scale, tx, ty, dragX;
+    private boolean fitted;
+    private boolean pinching;
+    private boolean animating;
+    private Bitmap detail;
+    private Rect detailRect;
+    private int detailIndex = -1;
+    private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Matrix matrix = new Matrix();
+    private final GestureDetector taps;
+    private ScaleGestureDetector pinch;
+    private VelocityTracker velocity;
+    private float lastX, lastY;
+
+    ImageStage(final Context context, final Host host) {
+        super(context);
+        this.host = host;
+        setBackgroundColor(0xFF000000);
+        taps = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onSingleTapConfirmed(final MotionEvent e) {
+                host.tapped();
+                return true;
+            }
+
+            @Override
+            public boolean onDoubleTap(final MotionEvent e) {
+                final Page p = host.page(index);
+                if (p == null) return true;
+                final float fit = fit(p);
+                if (scale > fit * 1.05f) {
+                    reset();
+                } else {
+                    zoomAround(e.getX(), e.getY(), Math.min(Math.max(fit * 2.5f, 1f), maxScale(p)));
+                }
+                invalidate();
+                return true;
+            }
+        });
+        if (Build.VERSION.SDK_INT >= 8) {
+            pinch = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                @Override
+                public boolean onScale(final ScaleGestureDetector d) {
+                    final Page p = host.page(index);
+                    if (p == null) return true;
+                    zoomAround(d.getFocusX(), d.getFocusY(), scale * d.getScaleFactor());
+                    invalidate();
+                    return true;
+                }
+            });
+        }
+    }
+
+    void setCount(final int count) {
+        this.count = count;
+    }
+
+    int index() {
+        return index;
+    }
+
+    void show(final int i) {
+        index = i;
+        dragX = 0;
+        clearDetail();
+        fitted = false;
+        reset();
+        host.indexChanged(i);
+        invalidate();
+    }
+
+    /** a page finished loading; the current one starts at fit size */
+    void pageLoaded(final int i) {
+        if (i == index && !fitted) reset();
+        invalidate();
+    }
+
+    void setDetail(final int i, final Bitmap bitmap, final Rect rect) {
+        if (i != index) return;
+        detail = bitmap;
+        detailRect = rect;
+        detailIndex = i;
+        invalidate();
+    }
+
+    private void clearDetail() {
+        detail = null;
+        detailRect = null;
+        detailIndex = -1;
+    }
+
+    private float fit(final Page p) {
+        return Math.min((float) getWidth() / p.fullW, (float) getHeight() / p.fullH);
+    }
+
+    private float maxScale(final Page p) {
+        return Math.max(fit(p) * 4f, 3f);
+    }
+
+    private void reset() {
+        final Page p = host.page(index);
+        if (p == null || getWidth() == 0) return;
+        scale = fit(p);
+        tx = (getWidth() - p.fullW * scale) / 2f;
+        ty = (getHeight() - p.fullH * scale) / 2f;
+        fitted = true;
+        clearDetail();
+    }
+
+    @Override
+    protected void onSizeChanged(final int w, final int h, final int oldw, final int oldh) {
+        fitted = false;
+        reset();
+    }
+
+    private void zoomAround(final float fx, final float fy, final float wanted) {
+        final Page p = host.page(index);
+        if (p == null) return;
+        final float next = Math.max(fit(p), Math.min(maxScale(p), wanted));
+        final float f = next / scale;
+        tx = fx - (fx - tx) * f;
+        ty = fy - (fy - ty) * f;
+        scale = next;
+        tx = clampX(tx);
+        ty = clampY(ty);
+        scheduleDetail();
+    }
+
+    private float clampX(final float t) {
+        final Page p = host.page(index);
+        if (p == null) return t;
+        final float w = p.fullW * scale;
+        if (w <= getWidth()) return (getWidth() - w) / 2f;
+        return Math.max(getWidth() - w, Math.min(0f, t));
+    }
+
+    private float clampY(final float t) {
+        final Page p = host.page(index);
+        if (p == null) return t;
+        final float h = p.fullH * scale;
+        if (h <= getHeight()) return (getHeight() - h) / 2f;
+        return Math.max(getHeight() - h, Math.min(0f, t));
+    }
+
+    private final Runnable detailRunnable = new Runnable() {
+        @Override
+        public void run() {
+            final Page p = host.page(index);
+            if (p == null || !p.detailOk || getWidth() == 0) return;
+            final float base = (float) p.bmp.getWidth() / p.fullW;
+            if (scale <= base * 1.15f) return;
+            final Rect region = new Rect(
+                    Math.max(0, (int) (-tx / scale)), Math.max(0, (int) (-ty / scale)),
+                    Math.min(p.fullW, (int) Math.ceil((getWidth() - tx) / scale)),
+                    Math.min(p.fullH, (int) Math.ceil((getHeight() - ty) / scale)));
+            if (region.width() < 2 || region.height() < 2) return;
+            int sample = 1;
+            while (sample * 2 <= 1f / scale) sample *= 2;
+            host.wantDetail(index, region, sample);
+        }
+    };
+
+    private void scheduleDetail() {
+        removeCallbacks(detailRunnable);
+        postDelayed(detailRunnable, 220);
+    }
+
+    @Override
+    protected void onDraw(final Canvas canvas) {
+        for (int d = -1; d <= 1; d++) {
+            final int i = index + d;
+            if (i < 0 || i >= count) continue;
+            final Page p = host.page(i);
+            if (p == null || p.bmp == null) continue;
+            final float off = d * getWidth() + dragX;
+            if (off >= getWidth() || off <= -getWidth()) continue;
+            final float s, x, y;
+            if (d == 0) {
+                s = scale;
+                x = tx;
+                y = ty;
+            } else {
+                s = fit(p);
+                x = (getWidth() - p.fullW * s) / 2f;
+                y = (getHeight() - p.fullH * s) / 2f;
+            }
+            matrix.reset();
+            matrix.postScale((float) p.fullW / p.bmp.getWidth() * s, (float) p.fullH / p.bmp.getHeight() * s);
+            matrix.postTranslate(x + off, y);
+            canvas.drawBitmap(p.bmp, matrix, paint);
+            if (d == 0 && detail != null && detailIndex == index && detailRect != null) {
+                matrix.reset();
+                matrix.postScale(detailRect.width() / (float) detail.getWidth() * s,
+                        detailRect.height() / (float) detail.getHeight() * s);
+                matrix.postTranslate(x + detailRect.left * s + off, y + detailRect.top * s);
+                canvas.drawBitmap(detail, matrix, paint);
+            }
+        }
+    }
+
+    @Override
+    public boolean onTouchEvent(final MotionEvent e) {
+        if (animating) return true;
+        taps.onTouchEvent(e);
+        if (pinch != null) pinch.onTouchEvent(e);
+        if (velocity == null) velocity = VelocityTracker.obtain();
+        velocity.addMovement(e);
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                lastX = e.getX();
+                lastY = e.getY();
+                pinching = false;
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                pinching = true;
+                break;
+            case MotionEvent.ACTION_POINTER_UP: {
+                // carry on with the finger that stays
+                final int keep = e.getActionIndex() == 0 ? 1 : 0;
+                lastX = e.getX(keep);
+                lastY = e.getY(keep);
+                break;
+            }
+            case MotionEvent.ACTION_MOVE:
+                if (pinching || e.getPointerCount() > 1) {
+                    lastX = e.getX(0);
+                    lastY = e.getY(0);
+                    break;
+                }
+                drag(e.getX() - lastX, e.getY() - lastY);
+                lastX = e.getX();
+                lastY = e.getY();
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL: {
+                velocity.computeCurrentVelocity(1000);
+                final float vx = velocity.getXVelocity();
+                velocity.recycle();
+                velocity = null;
+                if (!pinching) release(vx);
+                pinching = false;
+                scheduleDetail();
+                break;
+            }
+            default:
+        }
+        return true;
+    }
+
+    private void drag(final float dx, final float dy) {
+        final Page p = host.page(index);
+        float rest = dx;
+        if (dragX != 0) {
+            final float next = dragX + rest;
+            if (dragX * next < 0) {
+                rest = next;
+                dragX = 0;
+            } else {
+                dragX = next;
+                rest = 0;
+            }
+        }
+        if (rest != 0 && p != null) {
+            final float wanted = tx + rest;
+            tx = clampX(wanted);
+            dragX += wanted - tx;
+        } else if (rest != 0) {
+            dragX += rest;
+        }
+        ty = clampY(ty + dy);
+        // no neighbour on that side: let the image resist
+        if ((dragX > 0 && index == 0) || (dragX < 0 && index == count - 1)) dragX = Math.signum(dragX) * Math.min(Math.abs(dragX), getWidth() / 6f);
+        invalidate();
+    }
+
+    private void release(final float velocityX) {
+        int target = 0;
+        if ((dragX < -getWidth() / 4f || velocityX < -900f && dragX < 0) && index < count - 1) target = 1;
+        else if ((dragX > getWidth() / 4f || velocityX > 900f && dragX > 0) && index > 0) target = -1;
+        final float from = dragX;
+        final float to = -target * (float) getWidth();
+        final long start = System.currentTimeMillis();
+        final int step = target;
+        animating = true;
+        post(new Runnable() {
+            @Override
+            public void run() {
+                final float t = Math.min(1f, (System.currentTimeMillis() - start) / 180f);
+                final float eased = 1f - (1f - t) * (1f - t);
+                dragX = from + (to - from) * eased;
+                invalidate();
+                if (t < 1f) {
+                    postDelayed(this, 12);
+                } else {
+                    animating = false;
+                    dragX = 0;
+                    if (step != 0) show(index + step);
+                    else invalidate();
+                }
+            }
+        });
+    }
+}

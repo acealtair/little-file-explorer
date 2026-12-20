@@ -51,4 +51,41 @@ public final class Utils {
         }
         return text == null ? "" : text.toString();
     }
+
+    /** copies the data behind a content address into the cache so it can be read like a file */
+    static java.io.File copyToCache(final android.content.Context context, final android.net.Uri uri)
+            throws java.io.IOException {
+        String name = uri.getLastPathSegment() == null ? "file" : uri.getLastPathSegment();
+        final int slash = name.lastIndexOf('/');
+        if (slash >= 0) name = name.substring(slash + 1);
+        try {
+            final android.database.Cursor c = context.getContentResolver().query(uri, new String[]{"_display_name"}, null, null, null);
+            if (c != null) {
+                try {
+                    if (c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
+                } finally {
+                    c.close();
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        final java.io.File dir = new java.io.File(context.getCacheDir(), "incoming");
+        dir.mkdirs();
+        final java.io.File out = new java.io.File(dir, name);
+        final java.io.InputStream in = context.getContentResolver().openInputStream(uri);
+        if (in == null) throw new java.io.IOException("no data");
+        try {
+            final java.io.OutputStream os = new java.io.FileOutputStream(out);
+            try {
+                final byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            } finally {
+                os.close();
+            }
+        } finally {
+            in.close();
+        }
+        return out;
+    }
 }
