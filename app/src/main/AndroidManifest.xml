@@ -43,6 +43,12 @@
         <category a:name="android.intent.category.DEFAULT" />
         <category a:name="android.intent.category.OPENABLE" />
       </intent-filter>
+    </activity>
+
+    <activity
+      a:name=".ArchiveActivity"
+      a:label="Archive Manager"
+      a:exported="true">
       <intent-filter>
         <!-- other apps (and "open with") can show archives with our viewer -->
         <action a:name="android.intent.action.VIEW" />

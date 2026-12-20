@@ -630,7 +630,8 @@ public class MainActivity extends Activity {
 
     /** opens a file: archives are shown like folders, everything else goes to an app */
     void openFile(final File file) {
-        if (!fopen.isRequestDocument && Archives.detect(file) != null) archives.browse(file);
+        if (!fopen.isRequestDocument && Archives.detect(file) != null)
+            startActivity(new Intent(this, ArchiveActivity.class).setData(Uri.fromFile(file)));
         else if (!fopen.isRequestDocument && isTextFile(file)) {
             startActivity(new Intent(this, TextEditorActivity.class).setData(Uri.fromFile(file)));
         } else fopen.open(file);
