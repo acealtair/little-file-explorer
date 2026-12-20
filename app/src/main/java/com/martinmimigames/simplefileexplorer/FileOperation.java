@@ -3,7 +3,6 @@ package com.martinmimigames.simplefileexplorer;
 import android.content.Context;
 import android.os.Build;
 import android.os.Environment;
-import mg.utils.notify.ToastHelper;
 
 import java.io.*;
 import java.math.BigInteger;
@@ -327,7 +326,7 @@ public class FileOperation {
             }
             return new BigInteger(1, digest.digest()).toString(16);
         } catch (NoSuchAlgorithmException e) {
-            ToastHelper.showShort(context, "No md5 support from device");
+            Utils.showShort(context, "No md5 support from device");
         } catch (FileNotFoundException e) {
             // should not happen,
             // file must exist before invoking this method

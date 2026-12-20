@@ -18,7 +18,6 @@ import android.widget.TextView;
 import java.io.File;
 import java.util.List;
 
-import mg.utils.notify.ToastHelper;
 
 /**
  * Own "open with" flow, so nothing is assumed: a file type has no app until the user
@@ -102,7 +101,7 @@ final class AppPicker {
         for (ResolveInfo other : pm.queryIntentActivities(intent, 0))
             if (!other.activityInfo.packageName.equals(activity.getPackageName())) apps.add(other);
         if (apps.isEmpty()) {
-            ToastHelper.showShort(activity, "No app can open this file");
+            Utils.showShort(activity, "No app can open this file");
             return;
         }
 
@@ -198,7 +197,7 @@ final class AppPicker {
             } else if (Archives.detect(file) != null) {
                 activity.archives.browse(file);
             } else {
-                ToastHelper.showShort(activity, "Not a supported archive");
+                Utils.showShort(activity, "Not a supported archive");
             }
             return;
         }

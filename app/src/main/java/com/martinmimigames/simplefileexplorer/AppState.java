@@ -8,7 +8,6 @@ import android.view.View;
 
 import java.io.File;
 
-import mg.utils.helper.MainThread;
 
 final class AppState {
     private final MainActivity activity;
@@ -114,7 +113,7 @@ final class AppState {
 
     public void changeTo(byte state) {
             mode = state;
-            MainThread.run(() -> {
+            Utils.runOnMain(() -> {
                 switch (state) {
                     case Mode.SELECT -> enterSelect();
                     case Mode.PASTE -> enterPaste();

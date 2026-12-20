@@ -72,7 +72,7 @@ final class SelectionManager {
     void selectBetweenLastTwo() {
         int count = activity.currentSelectedFiles.size();
         if (count < 2) {
-            mg.utils.notify.ToastHelper.showShort(activity, "Select two items first");
+            Utils.showShort(activity, "Select two items first");
             return;
         }
         File first = activity.currentSelectedFiles.get(count - 2);

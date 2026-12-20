@@ -107,7 +107,7 @@ final class MenuController {
                 activity.findViewById(R.id.path_scroll).setVisibility(View.VISIBLE);
                 activity.listItem(target);
             } else {
-                mg.utils.notify.ToastHelper.showShort(activity, "Not a folder");
+                Utils.showShort(activity, "Not a folder");
             }
             return true;
         });
@@ -153,7 +153,7 @@ final class MenuController {
         final TextView reset = activity.newListRow("Reset default apps");
         reset.setOnClickListener(v -> {
             final int cleared = activity.fopen.clearDefaultApps();
-            mg.utils.notify.ToastHelper.showShort(activity,
+            Utils.showShort(activity,
                     cleared == 0 ? "No default apps were set" : "Default apps cleared");
         });
         activity.addListRow(list, reset);
@@ -391,7 +391,7 @@ final class MenuController {
             activity.executor.execute(() -> {
                 final boolean ok = RootShell.chmod(files, chosen, deep);
                 activity.runOnUiThread(() -> {
-                    mg.utils.notify.ToastHelper.showShort(activity, ok ? "Permissions changed" : "Could not change permissions");
+                    Utils.showShort(activity, ok ? "Permissions changed" : "Could not change permissions");
                     activity.currentState.changeTo(AppState.Mode.IDLE);
                     refreshList();
                 });

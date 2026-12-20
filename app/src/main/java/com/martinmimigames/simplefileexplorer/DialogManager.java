@@ -5,8 +5,6 @@ import android.view.View;
 import android.widget.EditText;
 import com.martinmimigames.simplefileexplorer.layout.DeleteConfirmationDialogContainer;
 import com.martinmimigames.simplefileexplorer.layout.DetailsDialogContainer;
-import mg.utils.clipboard.v1.ClipBoard;
-import mg.utils.notify.ToastHelper;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.concurrent.Future;
@@ -69,14 +67,14 @@ final class DialogManager {
             activity.runOnUiThread(() -> {
                 detailsContainer.md5.setText("MD5: " + md5hash);
                 detailsContainer.copyMd5.setOnClickListener((b2) -> {
-                    ClipBoard.copyText(activity, md5hash);
-                    ToastHelper.showShort(activity, "copied");
+                    Utils.copyText(activity, md5hash);
+                    Utils.showShort(activity, "copied");
                 });
                 detailsContainer.checkMd5.setOnClickListener((b2) -> {
-                    if (ClipBoard.getClipboardText(activity).equalsIgnoreCase(md5hash)) {
-                        ToastHelper.showShort(activity, "MD5 match");
+                    if (Utils.getClipboardText(activity).equalsIgnoreCase(md5hash)) {
+                        Utils.showShort(activity, "MD5 match");
                     } else {
-                        ToastHelper.showShort(activity, "MD5 mismatch");
+                        Utils.showShort(activity, "MD5 mismatch");
                     }
                 });
             });
@@ -160,7 +158,7 @@ final class DialogManager {
                 for (File file : doomed) {
                     if (progress.cancelled) break;
                     if (!FileOperation.delete(file) && !progress.cancelled)
-                        ToastHelper.showShort(activity, "Failed to delete " + file.getName());
+                        Utils.showShort(activity, "Failed to delete " + file.getName());
                 }
             }, ok -> {
                 if (ok) Haptics.two(activity);
@@ -187,17 +185,17 @@ final class DialogManager {
             EditText namer = createDirectoryDialog.findViewById(R.id.new_directory_name);
             var name = namer.getText().toString().trim();
             if (name.length() == 0 || name.contains("/")) {
-                ToastHelper.showShort(activity, "Invalid name");
+                Utils.showShort(activity, "Invalid name");
                 return;
             }
             namer.setText("");
             var folder = new File(activity.currentState.filePath, name);
             if (!FileOperation.exists(folder)) {
                 if (!FileOperation.makeFolder(folder))
-                    ToastHelper.showShort(activity, "Could not create folder");
+                    Utils.showShort(activity, "Could not create folder");
                 activity.listItem(activity.currentState.filePath);
             } else {
-                ToastHelper.showShort(activity, "Folder already exists");
+                Utils.showShort(activity, "Folder already exists");
             }
             createDirectoryDialog.dismiss();
         });
@@ -218,16 +216,16 @@ final class DialogManager {
             EditText namer = createItemDialog.findViewById(R.id.new_directory_name);
             var name = namer.getText().toString().trim();
             if (name.length() == 0 || name.contains("/")) {
-                ToastHelper.showShort(activity, "Invalid name");
+                Utils.showShort(activity, "Invalid name");
                 return;
             }
             var item = new File(activity.currentState.filePath, name);
             if (FileOperation.exists(item)) {
-                ToastHelper.showShort(activity, "Already exists");
+                Utils.showShort(activity, "Already exists");
                 return;
             }
             if (!FileOperation.makeFile(item)) {
-                ToastHelper.showShort(activity, "Could not create item");
+                Utils.showShort(activity, "Could not create item");
                 return;
             }
             namer.setText("");

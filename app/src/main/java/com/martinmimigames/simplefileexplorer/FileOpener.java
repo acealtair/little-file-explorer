@@ -73,7 +73,7 @@ class FileOpener {
         try {
             activity.startActivity(intent);
         } catch (android.content.ActivityNotFoundException e) {
-            mg.utils.notify.ToastHelper.showShort(activity, "No app can open this file");
+            Utils.showShort(activity, "No app can open this file");
         }
     }
 

@@ -10,7 +10,6 @@ import android.widget.TextView;
 import java.io.File;
 import java.util.ArrayList;
 
-import mg.utils.notify.ToastHelper;
 
 /** Compress, extract, and opening an archive like a folder. */
 final class ArchiveController {
@@ -116,12 +115,12 @@ final class ArchiveController {
         start.setOnClickListener(v -> {
             final String typed = name.getText().toString().trim();
             if (typed.isEmpty() || typed.contains("/")) {
-                ToastHelper.showShort(activity, "Enter a name without /");
+                Utils.showShort(activity, "Enter a name without /");
                 return;
             }
             final Archives.Format kind = CHOICES[choice[0]];
             if (kind == Archives.Format.GZ && (files.size() != 1 || !files.get(0).isFile())) {
-                ToastHelper.showShort(activity, "gz holds one file only, pick tar.gz or zip");
+                Utils.showShort(activity, "gz holds one file only, pick tar.gz or zip");
                 return;
             }
             dialog.dismiss();
@@ -187,7 +186,7 @@ final class ArchiveController {
             progress.total = Math.max(1, Archives.workOf(files));
             Archives.compress(files, out, kind, level, progress);
         }, ok -> {
-            if (ok) ToastHelper.showShort(activity, "Created " + out.getName());
+            if (ok) Utils.showShort(activity, "Created " + out.getName());
             if (activity.currentState.filePath != null) activity.listItem(activity.currentState.filePath);
         });
     }
@@ -207,7 +206,7 @@ final class ArchiveController {
             }
             if (progress.cancelled) FileOperation.delete(target);
         }, ok -> {
-            if (ok) ToastHelper.showShort(activity, "Extracted to " + target.getName());
+            if (ok) Utils.showShort(activity, "Extracted to " + target.getName());
             if (activity.currentState.filePath != null) activity.listItem(activity.currentState.filePath);
         });
     }
@@ -242,7 +241,7 @@ final class ArchiveController {
         final Runnable show = () -> {
             final File target = inner.isEmpty() ? folder : new File(folder, inner);
             if (target.isDirectory()) activity.listItem(target, record);
-            else ToastHelper.showShort(activity, "Not a folder");
+            else Utils.showShort(activity, "Not a folder");
         };
         if (marker.exists() && folder.isDirectory()) {
             show.run();
@@ -366,7 +365,7 @@ final class ArchiveController {
             }
             marker.setLastModified(System.currentTimeMillis());
         } catch (java.io.IOException | RuntimeException e) {
-            activity.runOnUiThread(() -> ToastHelper.showShort(activity, "Could not save changes to the archive"));
+            activity.runOnUiThread(() -> Utils.showShort(activity, "Could not save changes to the archive"));
         }
     }
 
@@ -415,7 +414,7 @@ final class ArchiveController {
         if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
             final File file = new File(uri.getPath());
             if (Archives.detect(file) != null) browse(file);
-            else ToastHelper.showShort(activity, "Not a supported archive");
+            else Utils.showShort(activity, "Not a supported archive");
             return;
         }
         // content address: keep a copy in the cache, then open that like any archive
@@ -466,7 +465,7 @@ final class ArchiveController {
             received = null;
             if (ok && copy != null) {
                 if (Archives.detect(copy) != null) browse(copy);
-                else ToastHelper.showShort(activity, "Not a supported archive");
+                else Utils.showShort(activity, "Not a supported archive");
             }
         });
     }

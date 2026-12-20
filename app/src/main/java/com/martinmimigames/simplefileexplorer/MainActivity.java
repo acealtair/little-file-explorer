@@ -31,9 +31,6 @@ import com.martinmimigames.simplefileexplorer.layout.DeleteConfirmationDialogCon
 import com.martinmimigames.simplefileexplorer.layout.DetailsDialogContainer;
 import com.martinmimigames.simplefileexplorer.view.IconDrawable;
 import com.martinmimigames.simplefileexplorer.view.ItemView;
-import mg.utils.clipboard.v1.ClipBoard;
-import mg.utils.helper.MainThread;
-import mg.utils.notify.ToastHelper;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -243,13 +240,13 @@ public class MainActivity extends Activity {
             afterRootChange();
             return;
         }
-        ToastHelper.showShort(this, "Asking for root...");
+        Utils.showShort(this, "Asking for root...");
         executor.execute(() -> {
             final boolean granted = RootShell.check();
             runOnUiThread(() -> {
                 if (isFinishing()) return;
                 if (!granted) {
-                    ToastHelper.showShort(this, "Root was not granted");
+                    Utils.showShort(this, "Root was not granted");
                     return;
                 }
                 rootEnabled = true;
@@ -292,7 +289,7 @@ public class MainActivity extends Activity {
                 button.setOnClickListener(v -> executor.execute(() -> {
                     final boolean ok = RootShell.remount(mount.point, !mount.writable);
                     runOnUiThread(() -> {
-                        if (!ok) ToastHelper.showShort(this, "Could not remount " + mount.point);
+                        if (!ok) Utils.showShort(this, "Could not remount " + mount.point);
                         else Haptics.one(this);
                         updateRootMode();
                     });
@@ -382,7 +379,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.HONEYCOMB) {
             recreate();
         } else {
-            ToastHelper.showShort(this, "relaunch app to apply");
+            Utils.showShort(this, "relaunch app to apply");
         }
     }
 
@@ -868,8 +865,8 @@ public class MainActivity extends Activity {
      * Copies the selected file's file path and place in clipboard.
      */
     void copyFilePath() {
-        ClipBoard.copyText(this, currentSelectedFiles.get(0).getAbsolutePath());
-        ToastHelper.showShort(this, "copied");
+        Utils.copyText(this, currentSelectedFiles.get(0).getAbsolutePath());
+        Utils.showShort(this, "copied");
         currentState.changeTo(AppState.Mode.IDLE);
     }
 

@@ -11,7 +11,6 @@ import android.widget.TextView;
 
 import java.util.concurrent.CancellationException;
 
-import mg.utils.notify.ToastHelper;
 
 /** Runs copy, move, delete, compress and extract behind a popup with a progress bar and a Cancel button. */
 final class Operations {
@@ -120,8 +119,8 @@ final class Operations {
                 } catch (RuntimeException ignored) {
                     // the screen was closed while this ran
                 }
-                if (progress.cancelled) ToastHelper.showShort(activity, "Cancelled");
-                else if (error != null) ToastHelper.showShort(activity, "Failed: " + error);
+                if (progress.cancelled) Utils.showShort(activity, "Cancelled");
+                else if (error != null) Utils.showShort(activity, "Failed: " + error);
                 if (done != null && !activity.isFinishing()) done.finished(success);
             });
         });

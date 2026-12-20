@@ -21,7 +21,7 @@ final class PasteController {
         activity.findViewById(R.id.paste_paste).setOnClickListener(v -> {
             if (activity.currentState.filePath == null
                     || MainActivity.RECENTS_PATH.equals(activity.currentState.filePath)) {
-                mg.utils.notify.ToastHelper.showShort(activity, "Open a folder to paste into");
+                Utils.showShort(activity, "Open a folder to paste into");
                 return;
             }
             final File[] selectedFiles = activity.getSelectedFiles();
