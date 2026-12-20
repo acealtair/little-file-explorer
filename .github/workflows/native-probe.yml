@@ -1,0 +1,30 @@
+name: native-probe
+
+# Checks which Android NDK can build libraries for armeabi (v5/v6), armeabi-v7a and arm64-v8a at low API levels.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download NDK r10e
+        run: |
+          curl -fL -o ndk.zip https://dl.google.com/android/repository/android-ndk-r10e-linux-x86_64.zip
+          unzip -q ndk.zip
+          ls android-ndk-r10e | head -20
+          ls android-ndk-r10e/platforms | head -30
+          ls android-ndk-r10e/toolchains
+
+      - name: Build a test library for each ABI
+        run: |
+          mkdir -p jni && cd jni
+          cat > hello.c <<'EOC'
+          #include <jni.h>
+          jint JNI_OnLoad(JavaVM* vm, void* reserved) { return JNI_VERSION_1_2; }
+          EOC
+          printf 'APP_ABI := armeabi armeabi-v7a arm64-v8a\nAPP_PLATFORM := android-3\n' > Application.mk
+          printf 'include $(CLEAR_VARS)\nLOCAL_PATH := $(call my-dir)\nLOCAL_MODULE := hello\nLOCAL_SRC_FILES := hello.c\ninclude $(BUILD_SHARED_LIBRARY)\n' > Android.mk
+          sed -i '1i LOCAL_PATH := $(call my-dir)' Android.mk || true
+          ../android-ndk-r10e/ndk-build NDK_PROJECT_PATH=.. NDK_APPLICATION_MK=Application.mk -C .. 2>&1 | tail -30
+          find .. -name "libhello.so" -exec file {} \;
