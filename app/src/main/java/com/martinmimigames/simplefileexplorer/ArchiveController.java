@@ -1,6 +1,7 @@
 package com.martinmimigames.simplefileexplorer;
 
 import android.app.Dialog;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -44,7 +45,7 @@ final class ArchiveController {
         format.setPadding(activity.dp(10), 0, activity.dp(10), 0);
         final Runnable showFormat = () -> format.setText("[" + CHOICES[choice[0]].extension + "]");
         showFormat.run();
-        format.setOnClickListener(v -> showFormatList(choice, () -> {
+        format.setOnClickListener(v -> showFormatList(format, choice, () -> {
             showFormat.run();
             if (formatChanged != null) formatChanged.run();
         }));
@@ -60,32 +61,50 @@ final class ArchiveController {
         final int[] level = {6};
         final TextView effortLabel = new TextView(activity);
         effortLabel.setPadding(activity.dp(7), activity.dp(8), activity.dp(7), 0);
-        final android.widget.SeekBar effort = new android.widget.SeekBar(activity);
-        effort.setMax(9);
-        effort.setProgress(6);
-        final Runnable showEffort = () -> {
+        final android.view.View effort;
+        final Operations.IntSink moveTo;
+        final boolean native_ = activity.currentState.theme == AppState.Theme.NATIVE;
+        if (native_) {
+            final android.widget.SeekBar platform = new android.widget.SeekBar(activity);
+            platform.setMax(9);
+            platform.setProgress(6);
+            platform.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(android.widget.SeekBar bar, int value, boolean user) {
+                    if (user) {
+                        level[0] = value;
+                        formatChanged.run();
+                    }
+                }
+
+                @Override
+                public void onStartTrackingTouch(android.widget.SeekBar bar) {
+                }
+
+                @Override
+                public void onStopTrackingTouch(android.widget.SeekBar bar) {
+                }
+            });
+            effort = platform;
+            moveTo = platform::setProgress;
+        } else {
+            final com.martinmimigames.simplefileexplorer.view.FlatSeekBar flat =
+                    new com.martinmimigames.simplefileexplorer.view.FlatSeekBar(activity, activity.foregroundColor());
+            flat.setValue(6);
+            flat.setListener(value -> {
+                level[0] = value;
+                formatChanged.run();
+            });
+            effort = flat;
+            moveTo = flat::setValue;
+        }
+        formatChanged = () -> {
             final boolean tar = CHOICES[choice[0]] == Archives.Format.TAR;
             effort.setEnabled(!tar);
-            effortLabel.setText(tar ? "Compression: none (tar stores files as they are)"
-                    : "Compression: " + level[0] + (level[0] == 0 ? " (store only)" : level[0] == 9 ? " (smallest, slowest)" : ""));
+            moveTo.accept(tar ? 0 : level[0]);
+            effortLabel.setText("Compression: " + (tar ? "none" : String.valueOf(level[0])));
         };
-        effort.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(android.widget.SeekBar bar, int value, boolean user) {
-                level[0] = value;
-                showEffort.run();
-            }
-
-            @Override
-            public void onStartTrackingTouch(android.widget.SeekBar bar) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(android.widget.SeekBar bar) {
-            }
-        });
-        formatChanged = showEffort;
-        showEffort.run();
+        formatChanged.run();
         box.addView(effortLabel);
         box.addView(effort, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -113,24 +132,39 @@ final class ArchiveController {
         dialog.show();
     }
 
-    /** the small list of formats, opened from the extension button */
-    private void showFormatList(final int[] choice, final Runnable showFormat) {
-        final Dialog list = new PopupDialog(activity);
-        list.setTitle("Format");
+    /** the small list of formats, dropping down from the extension button */
+    private void showFormatList(final View anchor, final int[] choice, final Runnable changed) {
         final LinearLayout rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
+        final android.widget.PopupWindow window = new android.widget.PopupWindow(
+                rows, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
         for (int i = 0; i < CHOICES.length; i++) {
             final int index = i;
-            final TextView row = activity.newListRow(CHOICES[i].label + "  (" + CHOICES[i].extension + ")");
+            final TextView row = activity.newListRow(CHOICES[i].extension);
+            row.setPadding(activity.dp(18), 0, activity.dp(18), 0);
             row.setOnClickListener(v -> {
                 choice[0] = index;
-                showFormat.run();
-                list.dismiss();
+                changed.run();
+                window.dismiss();
             });
             activity.addListRow(rows, row);
         }
-        list.setContentView(rows);
-        list.show();
+        final android.util.TypedValue color = new android.util.TypedValue();
+        int fill = 0xFF303030;
+        if (activity.getTheme().resolveAttribute(R.attr.background, color, true)
+                && color.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                && color.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) fill = color.data | 0xFF000000;
+        else if (activity.getTheme().resolveAttribute(android.R.attr.colorBackground, color, true)
+                && color.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                && color.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) fill = color.data | 0xFF000000;
+        final android.graphics.drawable.GradientDrawable back = new android.graphics.drawable.GradientDrawable();
+        back.setColor(fill);
+        back.setStroke(1, (activity.foregroundColor() & 0x00FFFFFF) | 0x55000000);
+        back.setCornerRadius(activity.roundedCorners && activity.currentState.theme != AppState.Theme.NATIVE
+                ? activity.dp(8) : 0);
+        window.setBackgroundDrawable(back);
+        window.setOutsideTouchable(true);
+        window.showAsDropDown(anchor);
     }
 
     private static String stripExtension(final File file) {
