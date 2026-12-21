@@ -83,7 +83,9 @@ final class AppState {
         }
 
         void enterIdle() {
-            activity.setViewVisibility(R.id.paste_operation, View.GONE);
+            // a copied or cut set waits in the paste bar until it is pasted or cancelled
+            activity.setViewVisibility(R.id.paste_operation,
+                    activity.pasteController.clipboard.isEmpty() ? View.GONE : View.VISIBLE);
             activity.setViewVisibility(R.id.select_operation, View.GONE);
             activity.setViewVisibility(R.id.select_bar, View.GONE);
             activity.currentSelectedFiles.clear();
@@ -100,6 +102,8 @@ final class AppState {
             activity.setViewVisibility(R.id.select_operation, View.GONE);
             activity.setViewVisibility(R.id.select_bar, View.GONE);
             activity.setViewVisibility(R.id.paste_operation, View.VISIBLE);
+            activity.currentSelectedFiles.clear();
+            activity.directoryAdapter.clearSelection();
         }
 
         void enterOpenFile() {

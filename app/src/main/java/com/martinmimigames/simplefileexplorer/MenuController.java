@@ -219,11 +219,11 @@ final class MenuController {
         });
 
         activity.findViewById(R.id.select_cut).setOnClickListener(v -> {
-            activity.pasteController.setCut(true);
+            activity.pasteController.take(true);
             activity.currentState.changeTo(AppState.Mode.PASTE);
         });
         activity.findViewById(R.id.select_copy).setOnClickListener(v -> {
-            activity.pasteController.setCut(false);
+            activity.pasteController.take(false);
             activity.currentState.changeTo(AppState.Mode.PASTE);
         });
         activity.findViewById(R.id.select_delete).setOnClickListener(v -> {

@@ -143,6 +143,7 @@ final class DirectoryController {
             ArrayList<File> entries = new ArrayList<>(Arrays.asList(items));
             activity.activeRenderRequest = requestId;
             activity.directoryAdapter.setEntries(entries);
+            activity.restoreScroll(activity.currentState.filePath);
             if (entries.isEmpty()) addDialog("Empty folder!", 16);
             filter();
             ArrayList<File> folders = new ArrayList<>();

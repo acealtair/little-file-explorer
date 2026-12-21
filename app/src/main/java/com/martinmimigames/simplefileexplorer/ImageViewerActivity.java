@@ -84,8 +84,16 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             return;
         }
         // the other pictures in the same folder (an image from another app is shown alone)
+        final String[] given = getIntent().getStringArrayExtra("files");
+        if (given != null) {
+            // opened from Recents: the pictures of that list, in its order
+            for (final String path : given) {
+                final File f = new File(path);
+                if (f.isFile()) files.add(f);
+            }
+        }
         final File dir = opened.getParentFile();
-        if (dir != null && !opened.getPath().startsWith(getCacheDir().getPath())) {
+        if (given == null && dir != null && !opened.getPath().startsWith(getCacheDir().getPath())) {
             File[] list = dir.listFiles();
             if (list != null) {
                 // same order as the folder shows them
@@ -96,7 +104,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             }
         }
         int start = -1;
-        for (int i = 0; i < files.size(); i++) if (files.get(i).getName().equals(opened.getName())) start = i;
+        for (int i = 0; i < files.size(); i++) if (files.get(i).equals(opened) || given == null && files.get(i).getName().equals(opened.getName())) start = i;
         if (start < 0) {
             files.add(opened);
             start = files.size() - 1;

@@ -13,8 +13,18 @@ final class PasteController {
         this.activity = activity;
     }
 
+    /** what was copied or cut; it stays while the person moves between folders, Recents, Home and viewers */
+    final java.util.ArrayList<File> clipboard = new java.util.ArrayList<>();
+
     void setCut(boolean cut) {
         this.cut = cut;
+    }
+
+    /** takes the current selection onto the clipboard */
+    void take(final boolean cutting) {
+        cut = cutting;
+        clipboard.clear();
+        clipboard.addAll(activity.currentSelectedFiles);
     }
 
     void setup() {
@@ -28,9 +38,10 @@ final class PasteController {
                 Utils.showShort(activity, "Read Only!");
                 return;
             }
-            final File[] selectedFiles = activity.getSelectedFiles();
+            final File[] selectedFiles = clipboard.toArray(new File[0]);
             final String dst = activity.currentState.filePath;
             final boolean moving = cut;
+            clipboard.clear();
             activity.currentState.changeTo(AppState.Mode.IDLE);
             Operations.run(activity, moving ? "Moving" : "Copying", false, progress -> {
                 long total = 0;
@@ -46,6 +57,9 @@ final class PasteController {
             }, ok -> activity.listItem(activity.currentState.filePath));
         });
         activity.findViewById(R.id.paste_cancel)
-                .setOnClickListener(v -> activity.currentState.changeTo(AppState.Mode.IDLE));
+                .setOnClickListener(v -> {
+                    clipboard.clear();
+                    activity.currentState.changeTo(AppState.Mode.IDLE);
+                });
     }
 }

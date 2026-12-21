@@ -46,6 +46,7 @@ final class RecentsController {
                 if (requestId != activity.directoryRequestId.get() || activity.isFinishing()) return;
                 activity.activeRenderRequest = requestId;
                 activity.directoryAdapter.setEntries(found);
+                activity.restoreScroll(MainActivity.RECENTS_PATH);
                 activity.directoryAdapter.setFilter(
                         ((TextView) activity.findViewById(R.id.filter)).getText().toString());
                 if (found.isEmpty()) {

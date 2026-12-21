@@ -438,6 +438,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        if (currentState.filePath != null && mainListView != null && mainListView.getChildCount() > 0) {
+            savedScrollPath = currentState.filePath;
+            savedScrollPos = mainListView.getFirstVisiblePosition();
+            savedScrollTop = mainListView.getChildAt(0).getTop();
+        }
         currentState.changeTo(AppState.Mode.IDLE);
         if (archive != null) return; // the archive viewer keeps no settings, tabs or paths
 
@@ -657,19 +662,40 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    /** the viewer shows the pictures of the folder; from Recents it shows the pictures of Recents instead */
+    private Intent imageIntent(final File file) {
+        final Intent intent = new Intent(this, ImageViewerActivity.class).setData(Uri.fromFile(file));
+        if (RECENTS_PATH.equals(currentState.filePath)) {
+            final ArrayList<String> paths = new ArrayList<>();
+            for (final File f : directoryAdapter.getEntries()) if (ImageViewerActivity.isImage(f)) paths.add(f.getPath());
+            intent.putExtra("files", paths.toArray(new String[0]));
+        }
+        return intent;
+    }
+
+    private String savedScrollPath;
+    private int savedScrollPos, savedScrollTop;
+
+    /** puts the list back where it was when the screen was left, once its entries are in */
+    void restoreScroll(final String path) {
+        if (path == null || !path.equals(savedScrollPath)) return;
+        savedScrollPath = null;
+        mainListView.post(() -> mainListView.setSelectionFromTop(savedScrollPos, savedScrollTop));
+    }
+
     /** opens a file: archives are shown like folders, everything else goes to an app */
     void openFile(final File file) {
         if (!fopen.isRequestDocument && Archives.detect(file) != null)
             startActivity(new Intent(this, ArchiveActivity.class).setData(Uri.fromFile(file)));
         else if (!fopen.isRequestDocument && ImageViewerActivity.isImage(file)) {
-            startActivity(new Intent(this, ImageViewerActivity.class).setData(Uri.fromFile(file)));
+            startActivity(imageIntent(file));
         } else if (!fopen.isRequestDocument && isTextFile(file)) {
             startActivity(new Intent(this, TextEditorActivity.class).setData(Uri.fromFile(file)));
         } else if (!fopen.isRequestDocument && Sniff.vagueName(file)) {
             // no usable name: go by what is inside
             switch (Sniff.kind(file)) {
                 case Sniff.IMAGE:
-                    startActivity(new Intent(this, ImageViewerActivity.class).setData(Uri.fromFile(file)));
+                    startActivity(imageIntent(file));
                     break;
                 case Sniff.ARCHIVE:
                     startActivity(new Intent(this, ArchiveActivity.class).setData(Uri.fromFile(file)));
