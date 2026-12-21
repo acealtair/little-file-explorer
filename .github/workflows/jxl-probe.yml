@@ -23,25 +23,7 @@ jobs:
           SR=$NDK/platforms/android-3/arch-arm
           GX=$NDK/sources/cxx-stl/gnu-libstdc++/4.9
           F="--target=armv5te-linux-androideabi -march=armv5te -mfloat-abi=soft --sysroot=$SR -fPIC -O2 -isystem $GX/include -isystem $GX/libs/armeabi/include -DHWY_COMPILE_ONLY_EMU128 -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS -include $PWD/shim.h"
-          cat > $PWD/shim.h <<'H'
-#include <stdint.h>
-#include <inttypes.h>
-#ifndef PRIu64
-#define PRIu64 "llu"
-#endif
-#ifndef PRId64
-#define PRId64 "lld"
-#endif
-#ifndef PRIx64
-#define PRIx64 "llx"
-#endif
-#ifndef PRIu32
-#define PRIu32 "u"
-#endif
-#ifndef SIZE_MAX
-#define SIZE_MAX ((size_t)-1)
-#endif
-H
+          printf '%s\n' '#include <stdint.h>' '#include <inttypes.h>' '#ifndef PRIu64' '#define PRIu64 "llu"' '#endif' '#ifndef PRId64' '#define PRId64 "lld"' '#endif' '#ifndef PRIx64' '#define PRIx64 "llx"' '#endif' '#ifndef PRIu32' '#define PRIu32 "u"' '#endif' '#ifndef SIZE_MAX' '#define SIZE_MAX ((size_t)-1)' '#endif' > $PWD/shim.h
           mkdir build && cd build
           cmake ../libjxl -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=arm \
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
