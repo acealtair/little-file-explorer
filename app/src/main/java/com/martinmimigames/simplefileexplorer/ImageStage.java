@@ -271,8 +271,8 @@ final class ImageStage extends View {
 
     @Override
     public boolean onTouchEvent(final MotionEvent e) {
-        if (animating) return true;
         taps.onTouchEvent(e);
+        if (animating) return true;
         if (pinch != null) pinch.onTouchEvent(e);
         if (velocity == null) velocity = VelocityTracker.obtain();
         velocity.addMovement(e);
@@ -348,6 +348,7 @@ final class ImageStage extends View {
         int target = 0;
         if ((dragX < -getWidth() / 4f || velocityX < -900f && dragX < 0) && index < count - 1) target = 1;
         else if ((dragX > getWidth() / 4f || velocityX > 900f && dragX > 0) && index > 0) target = -1;
+        if (target == 0 && dragX == 0) return;
         final float from = dragX;
         final float to = -target * (float) getWidth();
         final long start = System.currentTimeMillis();
