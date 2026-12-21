@@ -109,7 +109,10 @@ final class ImageStage extends View {
         }
     }
 
-    boolean swipeAnimation = true;
+    /** 0 none, 1 slide, 2 fade, 3 zoom, 4 depth, 5 cube, 6 flip, 7 fan, 8 parallax, 9 shrink, 10 accordion, 11 zoom through, 12 tilt, 13 bounce */
+    int transition = 1;
+    private final android.graphics.Camera camera = new android.graphics.Camera();
+    private final Matrix fxMatrix = new Matrix();
     private int glideId;
 
     /** moves from one zoom state to another over a short moment (a touch cancels it) */
@@ -256,42 +259,85 @@ final class ImageStage extends View {
 
     @Override
     protected void onDraw(final Canvas canvas) {
-        for (int d = -1; d <= 1; d++) {
+        final int w = getWidth(), h = getHeight();
+        final int[] order = {-1, 1, 0}; // the page in the middle goes on top
+        for (int d : order) {
             final int i = index + d;
             if (i < 0 || i >= count) continue;
             final Page p = host.page(i);
             if (p == null) continue;
-            final float off = d * getWidth() + dragX;
+            final float f = d + dragX / w; // 0: centered, +-1: one screen away
+            if (Math.abs(f) >= 1f) continue;
+            final float a = Math.abs(f);
+            // how this page is moved, scaled, faded and turned for the chosen transition
+            float off = f * w, sc = 1f, scX = 1f, alpha = 1f, rotY = 0f, rotZ = 0f, pivotY = h / 2f;
+            switch (transition) {
+                case 2: off = 0; alpha = 1 - a; break; // fade
+                case 3: sc = 1 - 0.25f * a; alpha = 1 - 0.5f * a; break; // zoom
+                case 4: // depth: the one leaving slides, the next waits underneath
+                    if (d == 0) { off = dragX; } else { off = 0; sc = 0.85f + 0.15f * (1 - a); alpha = 1 - a; }
+                    break;
+                case 5: rotY = -f * 70f; sc = 1 - 0.15f * a; break; // cube
+                case 6: off = 0; rotY = -f * 180f; if (a > 0.5f) continue; break; // flip
+                case 7: rotZ = f * 18f; pivotY = h * 1.15f; break; // fan
+                case 8: // parallax
+                    if (d == 0) off = dragX; else off = (d * w + dragX) * 0.5f;
+                    break;
+                case 9: sc = 1 - 0.35f * a; alpha = 1 - 0.5f * a; break; // shrink
+                case 10: scX = 1 - 0.6f * a; break; // accordion
+                case 11: // zoom through
+                    off = 0;
+                    sc = d == 0 ? 1 + 0.5f * a : 0.7f + 0.3f * (1 - a);
+                    alpha = 1 - a;
+                    break;
+                case 12: rotY = -f * 25f; sc = 1 - 0.1f * a; break; // tilt
+                default: break; // none, slide, bounce
+            }
+            final float cx = w / 2f + off;
+            canvas.save();
+            if (sc != 1f || scX != 1f) canvas.scale(sc * scX, sc, cx, h / 2f);
+            if (rotZ != 0f) canvas.rotate(rotZ, cx, pivotY);
+            if (rotY != 0f) {
+                camera.save();
+                camera.rotateY(rotY);
+                camera.getMatrix(fxMatrix);
+                camera.restore();
+                fxMatrix.preTranslate(-cx, -h / 2f);
+                fxMatrix.postTranslate(cx, h / 2f);
+                canvas.concat(fxMatrix);
+            }
+            paint.setAlpha((int) (255 * alpha));
             if (p.failed) {
                 textPaint.setColor(0xFFBBBBBB);
+                textPaint.setAlpha((int) (255 * alpha));
                 textPaint.setTextAlign(Paint.Align.CENTER);
                 textPaint.setTextSize(getResources().getDisplayMetrics().density * 16);
-                canvas.drawText("Cannot show this file as an image", getWidth() / 2f + off, getHeight() / 2f, textPaint);
-                continue;
-            }
-            if (p.bmp == null) continue;
-            if (off >= getWidth() || off <= -getWidth()) continue;
-            final float s, x, y;
-            if (d == 0) {
-                s = scale;
-                x = tx;
-                y = ty;
-            } else {
-                s = fit(p);
-                x = (getWidth() - p.fullW * s) / 2f;
-                y = (getHeight() - p.fullH * s) / 2f;
-            }
-            matrix.reset();
-            matrix.postScale((float) p.fullW / p.bmp.getWidth() * s, (float) p.fullH / p.bmp.getHeight() * s);
-            matrix.postTranslate(x + off, y);
-            canvas.drawBitmap(p.bmp, matrix, paint);
-            if (d == 0 && detail != null && detailIndex == index && detailRect != null) {
+                canvas.drawText("Cannot show this file as an image", cx, h / 2f, textPaint);
+            } else if (p.bmp != null) {
+                final float s, x, y;
+                if (d == 0) {
+                    s = scale;
+                    x = tx;
+                    y = ty;
+                } else {
+                    s = fit(p);
+                    x = (w - p.fullW * s) / 2f;
+                    y = (h - p.fullH * s) / 2f;
+                }
                 matrix.reset();
-                matrix.postScale(detailRect.width() / (float) detail.getWidth() * s,
-                        detailRect.height() / (float) detail.getHeight() * s);
-                matrix.postTranslate(x + detailRect.left * s + off, y + detailRect.top * s);
-                canvas.drawBitmap(detail, matrix, paint);
+                matrix.postScale((float) p.fullW / p.bmp.getWidth() * s, (float) p.fullH / p.bmp.getHeight() * s);
+                matrix.postTranslate(x + off, y);
+                canvas.drawBitmap(p.bmp, matrix, paint);
+                if (d == 0 && detail != null && detailIndex == index && detailRect != null) {
+                    matrix.reset();
+                    matrix.postScale(detailRect.width() / (float) detail.getWidth() * s,
+                            detailRect.height() / (float) detail.getHeight() * s);
+                    matrix.postTranslate(x + detailRect.left * s + off, y + detailRect.top * s);
+                    canvas.drawBitmap(detail, matrix, paint);
+                }
             }
+            canvas.restore();
+            paint.setAlpha(255);
         }
     }
 
@@ -384,8 +430,8 @@ final class ImageStage extends View {
         post(new Runnable() {
             @Override
             public void run() {
-                final float t = Math.min(1f, (System.currentTimeMillis() - start) / (swipeAnimation ? 180f : 1f));
-                final float eased = 1f - (1f - t) * (1f - t);
+                final float t = Math.min(1f, (System.currentTimeMillis() - start) / (transition == 0 ? 1f : 180f));
+                final float eased = transition == 13 ? (t - 1f) * (t - 1f) * (3f * (t - 1f) + 2f) + 1f : 1f - (1f - t) * (1f - t);
                 dragX = from + (to - from) * eased;
                 invalidate();
                 if (t < 1f) {

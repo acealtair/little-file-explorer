@@ -151,7 +151,14 @@ final class MenuController {
             activity.roundedCorners = value;
             activity.homePage.build();
         }));
-        activity.addListRow(list, toggleRow("Image viewer swipe animation", activity.galleryAnimation, value -> activity.galleryAnimation = value));
+        final String[] transitions = {"None", "Slide", "Fade", "Zoom", "Depth", "Cube", "Flip", "Fan", "Parallax", "Shrink",
+                "Accordion", "Zoom through", "Tilt", "Bounce"};
+        final TextView transitionRow = activity.newListRow("Image viewer transition: " + transitions[activity.galleryTransition % transitions.length]);
+        transitionRow.setOnClickListener(v -> {
+            activity.galleryTransition = (activity.galleryTransition + 1) % transitions.length;
+            transitionRow.setText("Image viewer transition: " + transitions[activity.galleryTransition]);
+        });
+        activity.addListRow(list, transitionRow);
         activity.addListRow(list, toggleRow("Thumbnails (images, apk icons)", activity.thumbnailsEnabled, value -> {
             activity.thumbnailsEnabled = value;
             activity.directoryAdapter.notifyDataSetChanged();

@@ -261,7 +261,9 @@ public class TextEditorActivity extends Activity {
             view.setPadding(dp(12), dp(2), dp(24), dp(2));
             view.setGravity(Gravity.TOP | Gravity.LEFT);
             view.setTag(null); // fill in without counting it as an edit
-            view.setText(pages.get(position));
+            // a view that already shows this text keeps it, so the cursor stays where it was tapped
+            final String wanted = pages.get(position);
+            if (!wanted.contentEquals(view.getText())) view.setText(wanted);
             view.setTag(position);
             return view;
         }

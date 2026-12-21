@@ -114,7 +114,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             start = files.size() - 1;
         }
         buildUi();
-        stage.swipeAnimation = getIntent().getBooleanExtra("swipeAnimation", getSharedPreferences(getPackageName(), MODE_PRIVATE).getBoolean(Preferences.GALLERY_ANIM_KEY, true));
+        stage.transition = getIntent().getIntExtra("transition", getSharedPreferences(getPackageName(), MODE_PRIVATE).getInt(Preferences.GALLERY_ANIM_KEY, 1));
         SystemBars.color(this, 0xFF000000, 0xFF000000);
         stage.setCount(files.size());
         final int first = start;

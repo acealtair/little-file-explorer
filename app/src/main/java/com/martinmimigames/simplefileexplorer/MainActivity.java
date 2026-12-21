@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
     boolean roundedCorners = true;
     volatile boolean hapticsEnabled = true;
     volatile boolean thumbnailsEnabled = true;
-    volatile boolean galleryAnimation = true;
+    volatile int galleryTransition = 1;
     Thumbnails thumbnails;
     final FileIconProvider iconProvider;
     final DialogManager dialogs;
@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
         roundedCorners = save.getBoolean(Preferences.ROUNDED_KEY, true);
         hapticsEnabled = save.getBoolean(Preferences.HAPTICS_KEY, true);
         thumbnailsEnabled = save.getBoolean(Preferences.THUMBNAILS_KEY, true);
-        galleryAnimation = save.getBoolean(Preferences.GALLERY_ANIM_KEY, true);
+        galleryTransition = save.getInt(Preferences.GALLERY_ANIM_KEY, 1);
         thumbnails = new Thumbnails(this);
         RootShell.enabled = rootEnabled;
         archives.cleanCache();
@@ -465,7 +465,7 @@ public class MainActivity extends Activity {
         saveEditor.putBoolean(Preferences.ROUNDED_KEY, roundedCorners);
         saveEditor.putBoolean(Preferences.HAPTICS_KEY, hapticsEnabled);
         saveEditor.putBoolean(Preferences.THUMBNAILS_KEY, thumbnailsEnabled);
-        saveEditor.putBoolean(Preferences.GALLERY_ANIM_KEY, galleryAnimation);
+        saveEditor.putInt(Preferences.GALLERY_ANIM_KEY, galleryTransition);
         putTabs(saveEditor);
         putBookmarks(saveEditor);
 
@@ -696,7 +696,7 @@ public class MainActivity extends Activity {
         }
         // the order the folder shows right now, not what was last saved
         intent.putExtra("sort", currentState.sortMode);
-        intent.putExtra("swipeAnimation", galleryAnimation);
+        intent.putExtra("transition", galleryTransition);
         return intent;
     }
 
