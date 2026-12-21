@@ -130,3 +130,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_martinmimigames_simplefileexplorer_N
 
 /* the CPU-feature probe of the vector library; plain code is used everywhere, so report nothing */
 extern "C" unsigned long getauxval(unsigned long) { return 0; }
+
+/* the library was compiled with sized deallocation, which this old C++ runtime does not provide */
+void operator delete(void *p, size_t) noexcept { ::operator delete(p); }
+void operator delete[](void *p, size_t) noexcept { ::operator delete[](p); }
