@@ -182,17 +182,19 @@ final class TabController {
         final Tab tab = tabs.get(index);
         final Dialog dialog = new PopupDialog(activity);
         dialog.setTitle("Rename tab");
-        final LinearLayout box = new LinearLayout(activity);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(activity.dp(12), activity.dp(8), activity.dp(12), activity.dp(8));
-        final EditText input = new EditText(activity);
-        input.setSingleLine(true);
+        dialog.setContentView(R.layout.rename_confirmation);
+        final EditText input = dialog.findViewById(R.id.new_name);
+        input.setHint("empty = folder name");
         input.setText(tabTitle(tab, index == currentTab));
         input.selectAll();
-        input.setHint("empty = folder name");
-        box.addView(input, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        final Button ok = new Button(activity);
-        ok.setText("OK");
+        dialog.findViewById(R.id.rename_error).setVisibility(View.GONE);
+        final TextView cancel = dialog.findViewById(R.id.rename_cancel);
+        final TextView ok = dialog.findViewById(R.id.rename_rename);
+        activity.styleAsPairRow(cancel);
+        activity.styleAsPairRow(ok);
+        activity.styleAsRow(cancel);
+        activity.styleAsRow(ok);
+        cancel.setOnClickListener(v -> dialog.dismiss());
         ok.setOnClickListener(v -> {
             final String name = input.getText().toString().trim();
             tab.name = name.isEmpty() ? null : name;
@@ -200,8 +202,6 @@ final class TabController {
             persistTabs();
             buildTabList();
         });
-        box.addView(ok, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        dialog.setContentView(box);
         dialog.show();
     }
 

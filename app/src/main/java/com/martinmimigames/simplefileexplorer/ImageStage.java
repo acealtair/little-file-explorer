@@ -84,12 +84,13 @@ final class ImageStage extends View {
                 final Page p = cur();
                 if (p == null) return true;
                 final float fit = fit(p);
+                final float s0 = scale, x0 = tx, y0 = ty;
                 if (scale > fit * 1.05f) {
                     reset();
                 } else {
                     zoomAround(e.getX(), e.getY(), Math.min(Math.max(fit * 2.5f, 1f), maxScale(p)));
                 }
-                invalidate();
+                glide(s0, x0, y0, scale, tx, ty);
                 return true;
             }
         });
@@ -106,6 +107,30 @@ final class ImageStage extends View {
             });
             if (Build.VERSION.SDK_INT >= 19) pinch.setQuickScaleEnabled(false);
         }
+    }
+
+    private int glideId;
+
+    /** moves from one zoom state to another over a short moment (a touch cancels it) */
+    private void glide(final float s0, final float x0, final float y0, final float s1, final float x1, final float y1) {
+        final int id = ++glideId;
+        final long start = System.currentTimeMillis();
+        scale = s0;
+        tx = x0;
+        ty = y0;
+        post(new Runnable() {
+            @Override
+            public void run() {
+                if (id != glideId) return;
+                final float t = Math.min(1f, (System.currentTimeMillis() - start) / 220f);
+                final float k = 1f - (1f - t) * (1f - t) * (1f - t);
+                scale = s0 + (s1 - s0) * k;
+                tx = x0 + (x1 - x0) * k;
+                ty = y0 + (y1 - y0) * k;
+                invalidate();
+                if (t < 1f) postDelayed(this, 12);
+            }
+        });
     }
 
     void setCount(final int count) {
@@ -278,6 +303,7 @@ final class ImageStage extends View {
         velocity.addMovement(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                glideId++;
                 lastX = e.getX();
                 lastY = e.getY();
                 pinching = false;

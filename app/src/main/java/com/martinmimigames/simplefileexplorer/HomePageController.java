@@ -235,6 +235,7 @@ final class HomePageController {
                 return true;
             });
         }
+        if (tile.bookmark && activity.thumbnailsEnabled && tile.target.isFile()) showThumbnail(tile, 0);
         if (tile.bookmark) {
             // bookmark ribbon in the corner, like the one in the file list
             final FrameLayout frame = new FrameLayout(activity);
@@ -249,6 +250,20 @@ final class HomePageController {
             return frame;
         }
         return view;
+    }
+
+    /** a bookmarked picture or apk shows its preview instead of the generic icon (not the Recents tile) */
+    private void showThumbnail(final HomeTile tile, final int attempt) {
+        final android.graphics.drawable.Drawable preview = activity.thumbnails.get(tile.target);
+        if (preview != null) {
+            if (tile.iconView != null) {
+                tile.iconView.setImageDrawable(preview);
+                tile.iconView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                tile.iconView.setLayoutParams(new LinearLayout.LayoutParams(activity.dp(56), activity.dp(56)));
+            }
+            return;
+        }
+        if (attempt < 20 && tile.iconView != null) tile.iconView.postDelayed(() -> showThumbnail(tile, attempt + 1), 500);
     }
 
     private void showRemoveBookmarkDialog(final File file) {

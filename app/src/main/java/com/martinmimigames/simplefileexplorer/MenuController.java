@@ -160,6 +160,30 @@ final class MenuController {
             Haptics.tick(activity);
         }));
 
+        final int[] stops = {3, 7, 14, 28, 90};
+        final LinearLayout recents = new LinearLayout(activity);
+        recents.setOrientation(LinearLayout.VERTICAL);
+        recents.setPadding(activity.dp(16), activity.dp(8), activity.dp(16), activity.dp(8));
+        final TextView recentsLabel = new TextView(activity);
+        recentsLabel.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
+        recents.addView(recentsLabel);
+        final android.widget.SeekBar bar = new android.widget.SeekBar(activity);
+        bar.setMax(stops.length - 1);
+        int at = 1;
+        for (int i = 0; i < stops.length; i++) if (stops[i] == activity.recentsDays) at = i;
+        bar.setProgress(at);
+        recentsLabel.setText("Recents: last " + stops[at] + " days");
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar b, int progress, boolean fromUser) {
+                activity.recentsDays = stops[progress];
+                recentsLabel.setText("Recents: last " + stops[progress] + " days");
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar b) { activity.homePage.build(); }
+        });
+        recents.addView(bar);
+        activity.addListRow(list, recents);
+
         rootRow = activity.newListRow("");
         rootRow.setOnClickListener(v -> activity.toggleRoot());
         activity.addListRow(list, rootRow);

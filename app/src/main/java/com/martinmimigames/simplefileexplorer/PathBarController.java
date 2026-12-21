@@ -62,7 +62,7 @@ final class PathBarController {
         if (activity.archive != null) {
             // inside an archive the archive is the root: /folder/file
             final File root = activity.archive.work;
-            final View top = makePart("/");
+            final View top = makePart(activity.archive.source != null ? activity.archive.source.getName() : "/");
             top.setOnClickListener(v -> activity.listItem(root));
             bar.addView(top);
             StringBuilder rel = new StringBuilder();

@@ -49,7 +49,13 @@ final class RecentsScanner {
                     final String path = cursor.getString(0);
                     if (path == null || skip(path, showHidden)) continue;
                     final File file = new File(path);
-                    if (file.isFile()) out.add(new Entry(file, cursor.getLong(1) * 1000L));
+                    if (!file.isFile()) continue;
+                    // some phones store date_added in milliseconds, and a rescan stamps old files with today
+                    long added = cursor.getLong(1);
+                    if (added < 100000000000L) added *= 1000L;
+                    final long modified = file.lastModified();
+                    if (modified < 31536000000L) continue; // no real date: it is not a new file
+                    out.add(new Entry(file, Math.min(added, modified)));
                 }
             } finally {
                 cursor.close();
@@ -69,6 +75,7 @@ final class RecentsScanner {
         }
         if (found == null) found = walkStorages(context, cutoffMs, showHidden);
 
+        for (int i = found.size() - 1; i >= 0; i--) if (found.get(i).time < cutoffMs) found.remove(i);
         Collections.sort(found, new Comparator<Entry>() {
             @Override
             public int compare(Entry a, Entry b) {
