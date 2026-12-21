@@ -1,0 +1,37 @@
+name: JXL probe (throwaway)
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Old NDK toolchain (API 3, gnustl)
+        run: |
+          curl -sL -o ndk.zip https://dl.google.com/android/repository/android-ndk-r10e-linux-x86_64.zip
+          unzip -q ndk.zip
+          export ANDROID_NDK_ROOT=$PWD/android-ndk-r10e
+          ./android-ndk-r10e/build/tools/make-standalone-toolchain.sh --ndk-dir=$PWD/android-ndk-r10e --toolchain=arm-linux-androideabi-4.9 --platform=android-3 --arch=arm --stl=gnustl --install-dir=$PWD/tc
+          $PWD/tc/bin/arm-linux-androideabi-g++ --version | head -1
+      - name: Fetch libjxl 0.8.2 with its dependencies
+        run: |
+          git clone --depth 1 --branch v0.8.2 --recurse-submodules --shallow-submodules https://github.com/libjxl/libjxl.git || git clone --depth 1 --branch v0.8.2 https://github.com/libjxl/libjxl.git
+          cd libjxl && ls third_party/highway third_party/brotli third_party/skcms | head -20
+      - name: Configure for ARMv5 (continue on failure)
+        continue-on-error: true
+        run: |
+          mkdir build && cd build
+          TC=$PWD/../tc/bin/arm-linux-androideabi
+          cmake ../libjxl -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=arm \
+            -DCMAKE_C_COMPILER=${TC}-gcc -DCMAKE_CXX_COMPILER=${TC}-g++ \
+            -DCMAKE_C_FLAGS="-march=armv5te -mfloat-abi=soft -fPIC -O2" \
+            -DCMAKE_CXX_FLAGS="-march=armv5te -mfloat-abi=soft -fPIC -O2" \
+            -DBUILD_TESTING=OFF -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
+            -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF \
+            -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_VIEWERS=OFF -DJPEGXL_ENABLE_JPEGLI=OFF \
+            -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_FORCE_SYSTEM_BROTLI=OFF -DJPEGXL_STATIC=ON -DJPEGXL_ENABLE_SKCMS=ON \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 2>&1 | tail -40
+      - name: Build decoder (continue on failure)
+        continue-on-error: true
+        run: |
+          cd build
+          make -j4 jxl_dec 2>&1 | grep -E "error|Error|\*\*\*" | head -30
+          find . -name "*.a" -exec ls -l {} \;
