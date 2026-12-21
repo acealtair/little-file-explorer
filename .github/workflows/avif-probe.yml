@@ -1,0 +1,30 @@
+name: AVIF probe (throwaway)
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Old NDK toolchain targeting API 3
+        run: |
+          curl -sL -o ndk.zip https://dl.google.com/android/repository/android-ndk-r10e-linux-x86_64.zip
+          unzip -q ndk.zip
+          ./android-ndk-r10e/build/tools/make-standalone-toolchain.sh --toolchain=arm-linux-androideabi-4.9 --platform=android-3 --arch=arm --install-dir=$PWD/tc
+          $PWD/tc/bin/arm-linux-androideabi-gcc --version | head -1
+      - name: Fetch libaom (decoder only is built)
+        run: git clone --depth 1 --branch v1.0.0 https://aomedia.googlesource.com/aom
+      - name: Configure for ARMv5 with no assembly
+        run: |
+          mkdir build && cd build
+          TC=$PWD/../tc/bin/arm-linux-androideabi
+          cmake ../aom -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=arm \
+            -DCMAKE_C_COMPILER=${TC}-gcc -DCMAKE_CXX_COMPILER=${TC}-g++ \
+            -DCMAKE_C_FLAGS="-march=armv5te -mfloat-abi=soft -fPIC -O2" \
+            -DAOM_TARGET_CPU=generic -DCONFIG_AV1_ENCODER=0 -DCONFIG_MULTITHREAD=0 \
+            -DCONFIG_RUNTIME_CPU_DETECT=0 -DENABLE_DOCS=0 -DENABLE_EXAMPLES=0 -DENABLE_TESTS=0 -DENABLE_TOOLS=0 \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 2>&1 | tail -40
+      - name: Build the decoder library
+        run: |
+          cd build
+          make -j4 aom 2>&1 | tail -40
+          ls -l libaom.a
+          ../tc/bin/arm-linux-androideabi-size libaom.a | tail -3
