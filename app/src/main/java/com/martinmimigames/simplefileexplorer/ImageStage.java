@@ -104,6 +104,7 @@ final class ImageStage extends View {
                     return true;
                 }
             });
+            if (Build.VERSION.SDK_INT >= 19) pinch.setQuickScaleEnabled(false);
         }
     }
 
