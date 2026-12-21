@@ -155,12 +155,12 @@ final class MenuController {
         final int[] codes = {0, 1, 3, 4, 6, 14}; // what the viewer's drawing knows them as
         int shown = 1;
         for (int i = 0; i < codes.length; i++) if (codes[i] == activity.galleryTransition) shown = i;
-        final int[] at = {shown};
-        final TextView transitionRow = activity.newListRow("Image viewer transition: " + transitions[at[0]]);
+        final int[] pick = {shown};
+        final TextView transitionRow = activity.newListRow("Image viewer transition: " + transitions[pick[0]]);
         transitionRow.setOnClickListener(v -> {
-            at[0] = (at[0] + 1) % transitions.length;
-            activity.galleryTransition = codes[at[0]];
-            transitionRow.setText("Image viewer transition: " + transitions[at[0]]);
+            pick[0] = (pick[0] + 1) % transitions.length;
+            activity.galleryTransition = codes[pick[0]];
+            transitionRow.setText("Image viewer transition: " + transitions[pick[0]]);
             // written now, so a viewer opened from any screen sees it
             activity.getSharedPreferences(activity.getPackageName(), android.content.Context.MODE_PRIVATE).edit()
                     .putInt(Preferences.GALLERY_ANIM_KEY, activity.galleryTransition).apply();
