@@ -426,30 +426,6 @@
     a:visibility="gone">
 
     <LinearLayout
-      a:id="@+id/paste_paste"
-      a:layout_width="0dp"
-      a:layout_height="wrap_content"
-      a:layout_weight="1"
-      a:clickable="true"
-      a:gravity="center_horizontal"
-      a:orientation="vertical"
-      a:paddingBottom="6dp"
-      a:paddingTop="6dp">
-
-      <ImageView
-        a:id="@+id/icon_paste"
-        a:layout_width="28dp"
-        a:layout_height="28dp"
-        a:scaleType="fitCenter"/>
-
-      <TextView
-        a:layout_width="wrap_content"
-        a:layout_height="wrap_content"
-        a:text="Paste"
-        a:textSize="11sp"
-        tools:ignore="HardcodedText"/>
-    </LinearLayout>
-    <LinearLayout
       a:id="@+id/paste_cancel"
       a:layout_width="0dp"
       a:layout_height="wrap_content"
@@ -470,6 +446,30 @@
         a:layout_width="wrap_content"
         a:layout_height="wrap_content"
         a:text="Cancel"
+        a:textSize="11sp"
+        tools:ignore="HardcodedText"/>
+    </LinearLayout>
+    <LinearLayout
+      a:id="@+id/paste_paste"
+      a:layout_width="0dp"
+      a:layout_height="wrap_content"
+      a:layout_weight="1"
+      a:clickable="true"
+      a:gravity="center_horizontal"
+      a:orientation="vertical"
+      a:paddingBottom="6dp"
+      a:paddingTop="6dp">
+
+      <ImageView
+        a:id="@+id/icon_paste"
+        a:layout_width="28dp"
+        a:layout_height="28dp"
+        a:scaleType="fitCenter"/>
+
+      <TextView
+        a:layout_width="wrap_content"
+        a:layout_height="wrap_content"
+        a:text="Paste"
         a:textSize="11sp"
         tools:ignore="HardcodedText"/>
     </LinearLayout>

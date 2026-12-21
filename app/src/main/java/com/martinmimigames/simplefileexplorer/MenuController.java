@@ -170,13 +170,34 @@ final class MenuController {
         int at = 1;
         for (int i = 0; i < stops.length; i++) if (stops[i] == activity.recentsDays) at = i;
         recentsLabel.setText("Recents: last " + stops[at] + " days");
-        final com.martinmimigames.simplefileexplorer.view.StepSlider slider =
-                new com.martinmimigames.simplefileexplorer.view.StepSlider(activity);
-        slider.setup(stops.length, at, activity.foregroundColor(), (index, finished) -> {
-            activity.recentsDays = stops[index];
-            recentsLabel.setText("Recents: last " + stops[index] + " days");
-            if (finished) activity.homePage.build();
-        });
+        final Runnable apply = () -> activity.homePage.build();
+        final android.view.View slider;
+        if (activity.currentState.theme == AppState.Theme.NATIVE) {
+            // the platform's own slider in the system look, like the compression slider
+            final android.widget.SeekBar platform = new android.widget.SeekBar(activity);
+            platform.setMax(stops.length - 1);
+            platform.setProgress(at);
+            platform.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(android.widget.SeekBar b, int value, boolean user) {
+                    activity.recentsDays = stops[value];
+                    recentsLabel.setText("Recents: last " + stops[value] + " days");
+                }
+                @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
+                @Override public void onStopTrackingTouch(android.widget.SeekBar b) { apply.run(); }
+            });
+            slider = platform;
+        } else {
+            final com.martinmimigames.simplefileexplorer.view.FlatSeekBar flat =
+                    new com.martinmimigames.simplefileexplorer.view.FlatSeekBar(activity, activity.foregroundColor());
+            flat.setMax(stops.length - 1);
+            flat.setValue(at);
+            flat.setListener(value -> {
+                activity.recentsDays = stops[value];
+                recentsLabel.setText("Recents: last " + stops[value] + " days");
+                apply.run();
+            });
+            slider = flat;
+        }
         recents.addView(slider);
         activity.addListRow(list, recents);
 

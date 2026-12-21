@@ -71,6 +71,37 @@ final class DirectoryController {
         }
     }
 
+    /** names compare like a person reads them: name2 before name10, capitals no different from small letters */
+    static int naturalCompare(final String x, final String y) {
+        int i = 0, j = 0;
+        while (i < x.length() && j < y.length()) {
+            final char c = x.charAt(i), d = y.charAt(j);
+            if (Character.isDigit(c) && Character.isDigit(d)) {
+                int ei = i, ej = j;
+                while (ei < x.length() && Character.isDigit(x.charAt(ei))) ei++;
+                while (ej < y.length() && Character.isDigit(y.charAt(ej))) ej++;
+                int si = i, sj = j;
+                while (si < ei - 1 && x.charAt(si) == '0') si++;
+                while (sj < ej - 1 && y.charAt(sj) == '0') sj++;
+                final int lenX = ei - si, lenY = ej - sj;
+                if (lenX != lenY) return lenX < lenY ? -1 : 1;
+                for (int k = 0; k < lenX; k++) {
+                    final char p = x.charAt(si + k), q = y.charAt(sj + k);
+                    if (p != q) return p < q ? -1 : 1;
+                }
+                i = ei;
+                j = ej;
+            } else {
+                final char p = Character.toLowerCase(c), q = Character.toLowerCase(d);
+                if (p != q) return p < q ? -1 : 1;
+                i++;
+                j++;
+            }
+        }
+        final int rest = (x.length() - i) - (y.length() - j);
+        return rest != 0 ? (rest < 0 ? -1 : 1) : x.compareTo(y);
+    }
+
     private static int compareLong(long a, long b) {
         return a < b ? -1 : (a == b ? 0 : 1);
     }
@@ -92,7 +123,7 @@ final class DirectoryController {
                 case 2: result = compareLong(a.size, b.size); break;
                 default: result = 0;
             }
-            if (result == 0) result = a.name.compareTo(b.name);
+            if (result == 0) result = naturalCompare(a.name, b.name);
             return mode % 2 == 0 ? result : -result;
         });
 
