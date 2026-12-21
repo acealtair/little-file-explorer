@@ -25,6 +25,19 @@ final class ImageStage extends View {
         boolean detailOk;
         /** the picture could not be read: shown as a message */
         boolean failed;
+        /** set for animated pictures: the bitmap is redrawn frame by frame */
+        Anim anim;
+    }
+
+    /** an animation that draws its next frame into the page's bitmap */
+    interface Anim {
+        /** draws the next frame; false when the animation is over */
+        boolean step();
+
+        /** how long the frame just drawn stays, in milliseconds */
+        int delay();
+
+        void close();
     }
 
     interface Host {

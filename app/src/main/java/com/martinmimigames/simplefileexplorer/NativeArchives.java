@@ -33,6 +33,16 @@ final class NativeArchives {
 
     static native int[] webpSize(String path);
 
+    static native long animOpen(String path);
+
+    static native int[] animInfo(long handle);
+
+    static native int animNext(long handle, int[] pixels);
+
+    static native void animReset(long handle);
+
+    static native void animClose(long handle);
+
     static native int[] webpDecode(String path, int cropLeft, int cropTop, int cropW, int cropH, int outW, int outH);
 
     /** the WebP decoder works on every Android version the app runs on */
@@ -40,7 +50,7 @@ final class NativeArchives {
         return LOADED;
     }
 
-    /** {width, height}, or null when the file is not a (still) WebP picture */
+    /** {width, height, 1 when animated}, or null when the file is not a WebP picture */
     static int[] webpInfo(final File file) {
         try {
             return LOADED ? webpSize(file.getAbsolutePath()) : null;

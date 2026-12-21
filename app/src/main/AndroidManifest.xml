@@ -102,6 +102,7 @@
         <data a:mimeType="image/jpeg" />
         <data a:mimeType="image/bmp" />
         <data a:mimeType="image/webp" />
+        <data a:mimeType="image/gif" />
       </intent-filter>
     </activity>
 

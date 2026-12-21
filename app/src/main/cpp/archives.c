@@ -7,6 +7,7 @@
 #include "7zCrc.h"
 #include "Xz.h"
 #include "src/webp/decode.h"
+#include "src/webp/demux.h"
 #include "XzCrc64.h"
 
 int sevenzip_main(int numargs, char *args[]);
@@ -171,22 +172,23 @@ static unsigned char *readAll(const char *path, size_t *size) {
     return data;
 }
 
-/* {width, height} of a WebP picture, or null when it is not one */
+/* {width, height, 1 when animated} of a WebP picture, or null when it is not one */
 JNIEXPORT jintArray JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_webpSize
 (JNIEnv *env, jclass c, jstring path) {
     const char *p = (*env)->GetStringUTFChars(env, path, 0);
     size_t n = 0;
-    int w = 0, h = 0;
     jintArray out = NULL;
+    WebPBitstreamFeatures features;
     unsigned char *data = readAll(p, &n);
     (*env)->ReleaseStringUTFChars(env, path, p);
     if (!data) return NULL;
-    if (WebPGetInfo(data, n, &w, &h)) {
-        jint v[2];
-        v[0] = w;
-        v[1] = h;
-        out = (*env)->NewIntArray(env, 2);
-        if (out) (*env)->SetIntArrayRegion(env, out, 0, 2, v);
+    if (WebPGetFeatures(data, n, &features) == VP8_STATUS_OK) {
+        jint v[3];
+        v[0] = features.width;
+        v[1] = features.height;
+        v[2] = features.has_animation ? 1 : 0;
+        out = (*env)->NewIntArray(env, 3);
+        if (out) (*env)->SetIntArrayRegion(env, out, 0, 3, v);
     }
     free(data);
     return out;
@@ -232,4 +234,89 @@ JNIEXPORT jintArray JNICALL Java_com_martinmimigames_simplefileexplorer_NativeAr
     free(pixels);
     free(data);
     return out;
+}
+
+typedef struct {
+    unsigned char *data;
+    WebPAnimDecoder *dec;
+    int w, h, frames, loops;
+} Anim;
+
+/* animated WebP: opens it and returns a handle (0 when it cannot be read) */
+JNIEXPORT jlong JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_animOpen
+(JNIEnv *env, jclass c, jstring path) {
+    const char *p = (*env)->GetStringUTFChars(env, path, 0);
+    size_t n = 0;
+    Anim *a = NULL;
+    unsigned char *data = readAll(p, &n);
+    (*env)->ReleaseStringUTFChars(env, path, p);
+    if (!data) return 0;
+    a = (Anim *) calloc(1, sizeof(Anim));
+    if (a) {
+        WebPAnimDecoderOptions options;
+        WebPAnimInfo info;
+        WebPData wd;
+        wd.bytes = data;
+        wd.size = n;
+        a->data = data;
+        if (WebPAnimDecoderOptionsInit(&options)) {
+            options.color_mode = MODE_BGRA;
+            options.use_threads = 0;
+            a->dec = WebPAnimDecoderNew(&wd, &options);
+        }
+        if (a->dec && WebPAnimDecoderGetInfo(a->dec, &info)) {
+            a->w = (int) info.canvas_width;
+            a->h = (int) info.canvas_height;
+            a->frames = (int) info.frame_count;
+            a->loops = (int) info.loop_count;
+        } else {
+            if (a->dec) WebPAnimDecoderDelete(a->dec);
+            free(a);
+            free(data);
+            return 0;
+        }
+    } else {
+        free(data);
+    }
+    return (jlong) (long) a;
+}
+
+JNIEXPORT jintArray JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_animInfo
+(JNIEnv *env, jclass c, jlong h) {
+    Anim *a = (Anim *) (long) h;
+    jint v[4];
+    jintArray out = (*env)->NewIntArray(env, 4);
+    if (!a || !out) return NULL;
+    v[0] = a->w;
+    v[1] = a->h;
+    v[2] = a->frames;
+    v[3] = a->loops;
+    (*env)->SetIntArrayRegion(env, out, 0, 4, v);
+    return out;
+}
+
+/* the next frame as ARGB pixels of the whole canvas; returns the time stamp in ms, or -1 at the end */
+JNIEXPORT jint JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_animNext
+(JNIEnv *env, jclass c, jlong h, jintArray out) {
+    Anim *a = (Anim *) (long) h;
+    uint8_t *buf = NULL;
+    int ts = 0;
+    if (!a || !WebPAnimDecoderGetNext(a->dec, &buf, &ts)) return -1;
+    (*env)->SetIntArrayRegion(env, out, 0, a->w * a->h, (jint *) buf);
+    return ts;
+}
+
+JNIEXPORT void JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_animReset
+(JNIEnv *env, jclass c, jlong h) {
+    Anim *a = (Anim *) (long) h;
+    if (a) WebPAnimDecoderReset(a->dec);
+}
+
+JNIEXPORT void JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_animClose
+(JNIEnv *env, jclass c, jlong h) {
+    Anim *a = (Anim *) (long) h;
+    if (!a) return;
+    WebPAnimDecoderDelete(a->dec);
+    free(a->data);
+    free(a);
 }

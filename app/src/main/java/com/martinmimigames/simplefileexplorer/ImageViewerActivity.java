@@ -59,7 +59,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
     /** what the viewer can show for now (gif and video are left to other apps) */
     static boolean isImage(final File file) {
         final String n = file.getName().toLowerCase(Locale.ROOT);
-        if (n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".bmp")) return true;
+        if (n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".bmp") || n.endsWith(".gif")) return true;
         return n.endsWith(".webp") && (NativeArchives.webpAvailable() || Build.VERSION.SDK_INT >= 14);
     }
 
@@ -185,7 +185,9 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         for (int i = index - 1; i <= index + 1; i++) ensure(i);
         final HashSet<Integer> drop = new HashSet<>();
         for (Integer key : pages.keySet()) if (Math.abs(key - index) > 1) drop.add(key);
-        for (Integer key : drop) pages.remove(key);
+        stopAnimation();
+        for (Integer key : drop) release(pages.remove(key));
+        restartAnimation();
         if (index >= 0 && index < files.size()) {
             counter.setText("(" + (index + 1) + "/" + files.size() + ")");
             nameView.setText(files.get(index).getName());
@@ -208,7 +210,9 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
                     return;
                 }
                 if (Math.abs(i - stage.index()) <= 1) pages.put(i, p);
+                else release(p);
                 stage.pageLoaded(i);
+                if (i == stage.index()) restartAnimation();
             });
         });
     }
@@ -216,6 +220,8 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
     /** decodes a copy reduced to what the screen can use; huge pictures are never loaded at full size */
     private ImageStage.Page decode(final File file) {
         try {
+            final ImageStage.Page moving = Animations.open(file);
+            if (moving != null) return moving;
             final int[] webpSize = file.getName().toLowerCase(Locale.ROOT).endsWith(".webp")
                     ? NativeArchives.webpInfo(file) : null;
             final BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -424,6 +430,8 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
                 }
                 final int at = stage.index();
                 files.remove(file);
+                stopAnimation();
+                for (ImageStage.Page old : pages.values()) release(old);
                 pages.clear();
                 loading.clear();
                 if (files.isEmpty()) {
@@ -436,9 +444,59 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         }).start();
     }
 
+    // ------------------------------------------------------------ animated pictures
+
+    private Thread animator;
+    private boolean paused;
+
+    private void release(final ImageStage.Page page) {
+        if (page != null && page.anim != null) page.anim.close();
+    }
+
+    private void stopAnimation() {
+        if (animator != null) {
+            animator.interrupt();
+            animator = null;
+        }
+    }
+
+    /** plays the current picture when it is animated (the neighbours stay on their first frame) */
+    private void restartAnimation() {
+        stopAnimation();
+        final ImageStage.Page page = pages.get(stage.index());
+        if (paused || page == null || page.anim == null) return;
+        final ImageStage.Anim anim = page.anim;
+        animator = new Thread(() -> {
+            try {
+                while (!Thread.currentThread().isInterrupted() && anim.step()) {
+                    stage.postInvalidate();
+                    Thread.sleep(Math.max(20, anim.delay()));
+                }
+            } catch (InterruptedException ignored) {
+            }
+        });
+        animator.start();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        paused = true;
+        stopAnimation();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        paused = false;
+        if (stage != null) restartAnimation();
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        stopAnimation();
+        for (ImageStage.Page old : pages.values()) release(old);
         loader.shutdown();
         detailThread.execute(() -> {
             if (region != null) region.recycle();
