@@ -8,7 +8,8 @@ jobs:
         run: |
           curl -sL -o ndk.zip https://dl.google.com/android/repository/android-ndk-r10e-linux-x86_64.zip
           unzip -q ndk.zip
-          ./android-ndk-r10e/build/tools/make-standalone-toolchain.sh --toolchain=arm-linux-androideabi-4.9 --platform=android-3 --arch=arm --install-dir=$PWD/tc
+          export ANDROID_NDK_ROOT=$PWD/android-ndk-r10e
+          ./android-ndk-r10e/build/tools/make-standalone-toolchain.sh --ndk-dir=$PWD/android-ndk-r10e --toolchain=arm-linux-androideabi-4.9 --platform=android-3 --arch=arm --install-dir=$PWD/tc
           $PWD/tc/bin/arm-linux-androideabi-gcc --version | head -1
       - name: Fetch libaom (decoder only is built)
         run: git clone --depth 1 --branch v1.0.0 https://aomedia.googlesource.com/aom
