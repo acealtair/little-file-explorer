@@ -87,15 +87,25 @@ final class Thumbnails {
     }
 
     private Bitmap picture(final File file) {
-        final BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(file.getPath(), bounds);
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
-        int sample = 1;
-        while (Math.min(bounds.outWidth, bounds.outHeight) / (sample * 2) >= size) sample *= 2;
-        final BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inSampleSize = sample;
-        final Bitmap source = BitmapFactory.decodeFile(file.getPath(), options);
+        Bitmap source = null;
+        final int[] webp = ending(file).equals("webp") ? NativeArchives.webpInfo(file) : null;
+        if (webp != null) {
+            // decoded straight to about the thumbnail size
+            final float scale = Math.min(1f, (float) size / Math.min(webp[0], webp[1]));
+            source = NativeArchives.webp(file, 0, 0, webp[0], webp[1],
+                    Math.max(1, Math.round(webp[0] * scale)), Math.max(1, Math.round(webp[1] * scale)));
+        }
+        if (source == null && webp == null) {
+            final BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(file.getPath(), bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+            int sample = 1;
+            while (Math.min(bounds.outWidth, bounds.outHeight) / (sample * 2) >= size) sample *= 2;
+            final BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sample;
+            source = BitmapFactory.decodeFile(file.getPath(), options);
+        }
         if (source == null) return null;
         final Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         final float scale = Math.max((float) size / source.getWidth(), (float) size / source.getHeight());

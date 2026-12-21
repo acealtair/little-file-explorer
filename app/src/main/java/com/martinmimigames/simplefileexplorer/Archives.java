@@ -70,6 +70,13 @@ final class Archives {
         return null;
     }
 
+    /** the format by name, or when the name says nothing (or is wrong for an explicit open) by content */
+    static Format detectDeep(final File file) {
+        final Format byName = detect(file);
+        if (byName != null || file == null || !file.isFile()) return byName;
+        return Sniff.archiveFormat(file);
+    }
+
     /** the archive's name without its archive ending: photos.tar.gz becomes photos */
     static String baseName(final File archive) {
         final String name = archive.getName();
@@ -331,7 +338,7 @@ final class Archives {
     }
 
     static void extract(final File archive, final File destination, final Progress p) throws IOException {
-        final Format format = detect(archive);
+        final Format format = detectDeep(archive);
         if (format == null) throw new IOException("Not a supported archive");
         if (!destination.isDirectory() && !destination.mkdirs())
             throw new IOException("Could not create " + destination.getName());

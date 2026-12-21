@@ -6,6 +6,7 @@
 #include "7zAlloc.h"
 #include "7zCrc.h"
 #include "Xz.h"
+#include "src/webp/decode.h"
 #include "XzCrc64.h"
 
 int sevenzip_main(int numargs, char *args[]);
@@ -146,4 +147,89 @@ JNIEXPORT void JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchive
     XzUnpacker_Free(&z->u);
     fclose(z->f);
     free(z);
+}
+
+static unsigned char *readAll(const char *path, size_t *size) {
+    FILE *f = fopen(path, "rb");
+    unsigned char *data;
+    long n;
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (n <= 0 || !(data = (unsigned char *) malloc((size_t) n))) {
+        fclose(f);
+        return NULL;
+    }
+    if (fread(data, 1, (size_t) n, f) != (size_t) n) {
+        free(data);
+        fclose(f);
+        return NULL;
+    }
+    fclose(f);
+    *size = (size_t) n;
+    return data;
+}
+
+/* {width, height} of a WebP picture, or null when it is not one */
+JNIEXPORT jintArray JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_webpSize
+(JNIEnv *env, jclass c, jstring path) {
+    const char *p = (*env)->GetStringUTFChars(env, path, 0);
+    size_t n = 0;
+    int w = 0, h = 0;
+    jintArray out = NULL;
+    unsigned char *data = readAll(p, &n);
+    (*env)->ReleaseStringUTFChars(env, path, p);
+    if (!data) return NULL;
+    if (WebPGetInfo(data, n, &w, &h)) {
+        jint v[2];
+        v[0] = w;
+        v[1] = h;
+        out = (*env)->NewIntArray(env, 2);
+        if (out) (*env)->SetIntArrayRegion(env, out, 0, 2, v);
+    }
+    free(data);
+    return out;
+}
+
+/* decodes the part (cl, ct, cw, ch) of a WebP picture scaled to ow x oh, as ARGB pixels */
+JNIEXPORT jintArray JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_webpDecode
+(JNIEnv *env, jclass c, jstring path, jint cl, jint ct, jint cw, jint ch, jint ow, jint oh) {
+    const char *p = (*env)->GetStringUTFChars(env, path, 0);
+    size_t n = 0;
+    unsigned char *data = readAll(p, &n);
+    unsigned char *pixels = NULL;
+    jintArray out = NULL;
+    WebPDecoderConfig config;
+    (*env)->ReleaseStringUTFChars(env, path, p);
+    if (!data || ow <= 0 || oh <= 0) {
+        free(data);
+        return NULL;
+    }
+    pixels = (unsigned char *) malloc((size_t) ow * (size_t) oh * 4);
+    if (pixels && WebPInitDecoderConfig(&config)) {
+        config.options.use_cropping = 1;
+        config.options.crop_left = cl;
+        config.options.crop_top = ct;
+        config.options.crop_width = cw;
+        config.options.crop_height = ch;
+        if (ow != cw || oh != ch) {
+            config.options.use_scaling = 1;
+            config.options.scaled_width = ow;
+            config.options.scaled_height = oh;
+        }
+        config.output.colorspace = MODE_BGRA;
+        config.output.is_external_memory = 1;
+        config.output.u.RGBA.rgba = pixels;
+        config.output.u.RGBA.stride = ow * 4;
+        config.output.u.RGBA.size = (size_t) ow * (size_t) oh * 4;
+        if (WebPDecode(data, n, &config) == VP8_STATUS_OK) {
+            out = (*env)->NewIntArray(env, ow * oh);
+            if (out) (*env)->SetIntArrayRegion(env, out, 0, ow * oh, (jint *) pixels);
+        }
+        WebPFreeDecBuffer(&config.output);
+    }
+    free(pixels);
+    free(data);
+    return out;
 }

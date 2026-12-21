@@ -665,6 +665,21 @@ public class MainActivity extends Activity {
             startActivity(new Intent(this, ImageViewerActivity.class).setData(Uri.fromFile(file)));
         } else if (!fopen.isRequestDocument && isTextFile(file)) {
             startActivity(new Intent(this, TextEditorActivity.class).setData(Uri.fromFile(file)));
+        } else if (!fopen.isRequestDocument && Sniff.vagueName(file)) {
+            // no usable name: go by what is inside
+            switch (Sniff.kind(file)) {
+                case Sniff.IMAGE:
+                    startActivity(new Intent(this, ImageViewerActivity.class).setData(Uri.fromFile(file)));
+                    break;
+                case Sniff.ARCHIVE:
+                    startActivity(new Intent(this, ArchiveActivity.class).setData(Uri.fromFile(file)));
+                    break;
+                case Sniff.TEXT:
+                    startActivity(new Intent(this, TextEditorActivity.class).setData(Uri.fromFile(file)));
+                    break;
+                default:
+                    fopen.open(file);
+            }
         } else fopen.open(file);
     }
 

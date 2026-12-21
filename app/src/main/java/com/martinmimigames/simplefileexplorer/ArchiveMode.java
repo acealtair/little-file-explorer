@@ -43,7 +43,7 @@ final class ArchiveMode {
         } catch (IOException | RuntimeException e) {
             return false;
         }
-        format = Archives.detect(source);
+        format = Archives.detectDeep(source);
         if (format == null) return false;
         final File parent = source.getParentFile();
         // a format we can write is still read-only when the archive or its folder cannot be written

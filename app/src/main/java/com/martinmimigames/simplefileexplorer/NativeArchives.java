@@ -31,6 +31,36 @@ final class NativeArchives {
 
     static native void bz2Close(long handle);
 
+    static native int[] webpSize(String path);
+
+    static native int[] webpDecode(String path, int cropLeft, int cropTop, int cropW, int cropH, int outW, int outH);
+
+    /** the WebP decoder works on every Android version the app runs on */
+    static boolean webpAvailable() {
+        return LOADED;
+    }
+
+    /** {width, height}, or null when the file is not a (still) WebP picture */
+    static int[] webpInfo(final File file) {
+        try {
+            return LOADED ? webpSize(file.getAbsolutePath()) : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** the part (left, top, w, h) of the picture scaled to outW x outH; left and top should be even */
+    static android.graphics.Bitmap webp(final File file, final int left, final int top, final int w, final int h,
+                                        final int outW, final int outH) {
+        try {
+            final int[] pixels = LOADED ? webpDecode(file.getAbsolutePath(), left, top, w, h, outW, outH) : null;
+            return pixels == null ? null
+                    : android.graphics.Bitmap.createBitmap(pixels, outW, outH, android.graphics.Bitmap.Config.ARGB_8888);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     static native long xzOpen(String path);
 
     static native int xzRead(long handle, byte[] buf, int off, int len);

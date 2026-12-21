@@ -23,6 +23,8 @@ final class ImageStage extends View {
         Bitmap bmp;
         int fullW, fullH;
         boolean detailOk;
+        /** the picture could not be read: shown as a message */
+        boolean failed;
     }
 
     interface Host {
@@ -47,6 +49,7 @@ final class ImageStage extends View {
     private int detailIndex = -1;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Matrix matrix = new Matrix();
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final GestureDetector taps;
     private ScaleGestureDetector pinch;
     private VelocityTracker velocity;
@@ -65,7 +68,7 @@ final class ImageStage extends View {
 
             @Override
             public boolean onDoubleTap(final MotionEvent e) {
-                final Page p = host.page(index);
+                final Page p = cur();
                 if (p == null) return true;
                 final float fit = fit(p);
                 if (scale > fit * 1.05f) {
@@ -81,7 +84,7 @@ final class ImageStage extends View {
             pinch = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 @Override
                 public boolean onScale(final ScaleGestureDetector d) {
-                    final Page p = host.page(index);
+                    final Page p = cur();
                     if (p == null) return true;
                     zoomAround(d.getFocusX(), d.getFocusY(), scale * d.getScaleFactor());
                     invalidate();
@@ -129,6 +132,12 @@ final class ImageStage extends View {
         detailIndex = -1;
     }
 
+    /** the current page when it holds a picture */
+    private Page cur() {
+        final Page p = host.page(index);
+        return p == null || p.failed || p.bmp == null ? null : p;
+    }
+
     private float fit(final Page p) {
         return Math.min((float) getWidth() / p.fullW, (float) getHeight() / p.fullH);
     }
@@ -138,7 +147,7 @@ final class ImageStage extends View {
     }
 
     private void reset() {
-        final Page p = host.page(index);
+        final Page p = cur();
         if (p == null || getWidth() == 0) return;
         scale = fit(p);
         tx = (getWidth() - p.fullW * scale) / 2f;
@@ -154,7 +163,7 @@ final class ImageStage extends View {
     }
 
     private void zoomAround(final float fx, final float fy, final float wanted) {
-        final Page p = host.page(index);
+        final Page p = cur();
         if (p == null) return;
         final float next = Math.max(fit(p), Math.min(maxScale(p), wanted));
         final float f = next / scale;
@@ -167,7 +176,7 @@ final class ImageStage extends View {
     }
 
     private float clampX(final float t) {
-        final Page p = host.page(index);
+        final Page p = cur();
         if (p == null) return t;
         final float w = p.fullW * scale;
         if (w <= getWidth()) return (getWidth() - w) / 2f;
@@ -175,7 +184,7 @@ final class ImageStage extends View {
     }
 
     private float clampY(final float t) {
-        final Page p = host.page(index);
+        final Page p = cur();
         if (p == null) return t;
         final float h = p.fullH * scale;
         if (h <= getHeight()) return (getHeight() - h) / 2f;
@@ -185,8 +194,8 @@ final class ImageStage extends View {
     private final Runnable detailRunnable = new Runnable() {
         @Override
         public void run() {
-            final Page p = host.page(index);
-            if (p == null || !p.detailOk || getWidth() == 0) return;
+            final Page p = cur();
+            if (p == null || p.failed || !p.detailOk || getWidth() == 0) return;
             final float base = (float) p.bmp.getWidth() / p.fullW;
             if (scale <= base * 1.15f) return;
             final Rect region = new Rect(
@@ -211,8 +220,16 @@ final class ImageStage extends View {
             final int i = index + d;
             if (i < 0 || i >= count) continue;
             final Page p = host.page(i);
-            if (p == null || p.bmp == null) continue;
+            if (p == null) continue;
             final float off = d * getWidth() + dragX;
+            if (p.failed) {
+                textPaint.setColor(0xFFBBBBBB);
+                textPaint.setTextAlign(Paint.Align.CENTER);
+                textPaint.setTextSize(getResources().getDisplayMetrics().density * 16);
+                canvas.drawText("Cannot show this file as an image", getWidth() / 2f + off, getHeight() / 2f, textPaint);
+                continue;
+            }
+            if (p.bmp == null) continue;
             if (off >= getWidth() || off <= -getWidth()) continue;
             final float s, x, y;
             if (d == 0) {
@@ -288,7 +305,7 @@ final class ImageStage extends View {
     }
 
     private void drag(final float dx, final float dy) {
-        final Page p = host.page(index);
+        final Page p = cur();
         float rest = dx;
         if (dragX != 0) {
             final float next = dragX + rest;

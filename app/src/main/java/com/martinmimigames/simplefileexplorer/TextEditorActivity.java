@@ -1,7 +1,6 @@
 package com.martinmimigames.simplefileexplorer;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
@@ -40,7 +39,8 @@ public class TextEditorActivity extends Activity {
     private boolean editable;
     private boolean modified;
     private boolean loading = true;
-    private boolean bom;
+    private byte[] bomBytes = new byte[0];
+    private String charset = "UTF-8";
     private final java.util.ArrayList<String> pages = new java.util.ArrayList<>();
     /** whether the page was followed by a newline in the file (the newline is not shown in the page) */
     private final java.util.ArrayList<Boolean> newlineAfter = new java.util.ArrayList<>();
@@ -294,22 +294,46 @@ public class TextEditorActivity extends Activity {
                     }
                     final byte[] data = bytes.toByteArray();
                     int start = 0;
-                    if (data.length >= 3 && (data[0] & 0xFF) == 0xEF && (data[1] & 0xFF) == 0xBB && (data[2] & 0xFF) == 0xBF) {
-                        bom = true;
-                        start = 3;
-                    }
-                    // cut into pages at line ends (a newline byte never appears inside a UTF-8 character)
-                    int from = start;
-                    while (from < data.length) {
-                        int to = Math.min(data.length, from + PAGE_BYTES);
-                        if (to < data.length) {
-                            int cut = to;
-                            while (cut > from && data[cut - 1] != '\n') cut--;
-                            to = cut > from ? cut : to; // no newline in a whole page: cut anywhere
+                    final boolean le = data.length >= 2 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xFE;
+                    final boolean be = data.length >= 2 && (data[0] & 0xFF) == 0xFE && (data[1] & 0xFF) == 0xFF;
+                    if (le || be) {
+                        charset = le ? "UTF-16LE" : "UTF-16BE";
+                        bomBytes = new byte[]{data[0], data[1]};
+                        start = 2;
+                    } else {
+                        // text has no zero bytes; anything else is not something to edit as text
+                        final int probe = Math.min(data.length, 8192);
+                        for (int i = 0; i < probe; i++)
+                            if (data[i] == 0) throw new IOException("This is a binary file, not text");
+                        if (data.length >= 3 && (data[0] & 0xFF) == 0xEF && (data[1] & 0xFF) == 0xBB && (data[2] & 0xFF) == 0xBF) {
+                            bomBytes = new byte[]{data[0], data[1], data[2]};
+                            start = 3;
                         }
-                        String part = new String(data, from, to - from, "UTF-8");
-                        if (loadedPages.isEmpty() && part.contains("\r\n")) lineEnd = "\r\n";
-                        part = part.replace("\r\n", "\n");
+                    }
+                    String text;
+                    try {
+                        text = java.nio.charset.Charset.forName(charset).newDecoder()
+                                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                                .decode(java.nio.ByteBuffer.wrap(data, start, data.length - start)).toString();
+                    } catch (java.nio.charset.CharacterCodingException e) {
+                        // not valid UTF-8: older single-byte text, shown (and saved) as ISO-8859-1
+                        charset = "ISO-8859-1";
+                        text = new String(data, start, data.length - start, charset);
+                    }
+                    if (text.contains("\r\n")) {
+                        lineEnd = "\r\n";
+                        text = text.replace("\r\n", "\n");
+                    }
+                    // cut into pages at line ends
+                    int from = 0;
+                    while (from < text.length()) {
+                        int to = Math.min(text.length(), from + PAGE_BYTES);
+                        if (to < text.length()) {
+                            final int cut = text.lastIndexOf('\n', to - 1) + 1;
+                            if (cut > from) to = cut;
+                        }
+                        final String part = text.substring(from, to);
                         final boolean newline = part.endsWith("\n");
                         loadedPages.add(newline ? part.substring(0, part.length() - 1) : part);
                         loadedNewlines.add(newline);
@@ -356,11 +380,11 @@ public class TextEditorActivity extends Activity {
                         : getContentResolver().openOutputStream(uri, "wt");
                 if (out == null) throw new IOException("Could not open the file for writing");
                 try {
-                    if (bom) out.write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
+                    out.write(bomBytes);
                     for (int i = 0; i < snapshot.size(); i++) {
                         String part = snapshot.get(i) + (newlines.get(i) ? "\n" : "");
                         if (!"\n".equals(lineEnd)) part = part.replace("\n", lineEnd);
-                        out.write(part.getBytes("UTF-8"));
+                        out.write(part.getBytes(charset));
                     }
                 } finally {
                     out.close();
@@ -388,12 +412,8 @@ public class TextEditorActivity extends Activity {
             super.onBackPressed();
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle("Unsaved changes")
-                .setItems(new CharSequence[]{"Save", "Discard", "Keep editing"}, (dialog, which) -> {
-                    if (which == 0) save(this::finish);
-                    else if (which == 1) finish();
-                })
-                .show();
+        PopupDialog.choose(this, textColor, "Unsaved changes",
+                new String[]{"Save", "Discard", "Keep editing"},
+                new Runnable[]{() -> save(this::finish), this::finish, null});
     }
 }

@@ -60,7 +60,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
     static boolean isImage(final File file) {
         final String n = file.getName().toLowerCase(Locale.ROOT);
         if (n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".bmp")) return true;
-        return n.endsWith(".webp") && Build.VERSION.SDK_INT >= 14;
+        return n.endsWith(".webp") && (NativeArchives.webpAvailable() || Build.VERSION.SDK_INT >= 14);
     }
 
     @Override
@@ -84,14 +84,12 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         // the other pictures in the same folder (an image from another app is shown alone)
         final File dir = opened.getParentFile();
         if (dir != null && !opened.getPath().startsWith(getCacheDir().getPath())) {
-            final File[] list = dir.listFiles();
+            File[] list = dir.listFiles();
             if (list != null) {
-                Arrays.sort(list, new Comparator<File>() {
-                    @Override
-                    public int compare(final File a, final File b) {
-                        return a.getName().toLowerCase(Locale.ROOT).compareTo(b.getName().toLowerCase(Locale.ROOT));
-                    }
-                });
+                // same order as the folder shows them
+                final int mode = getSharedPreferences(getPackageName(), MODE_PRIVATE)
+                        .getInt(Preferences.SORT_MODE_KEY, AppState.Sort.NAME_UP);
+                list = DirectoryController.sortFiles(list, mode >= 0 && mode < AppState.Sort.COUNT ? mode : AppState.Sort.NAME_UP, false);
                 for (File f : list) if (f.isFile() && isImage(f)) files.add(f);
             }
         }
@@ -138,9 +136,10 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         row.setBackgroundColor(barColor);
         row.addView(icon(IconDrawable.CLOSE, v -> finish()), new LinearLayout.LayoutParams(dp(52), dp(52)));
         final LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setGravity(Gravity.CENTER_VERTICAL);
         counter = new TextView(this);
-        counter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        counter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        counter.setPadding(0, 0, dp(8), 0);
         counter.setTextColor((foreground & 0x00FFFFFF) | 0xB0000000);
         nameView = new TextView(this);
         nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
@@ -148,7 +147,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         nameView.setSingleLine(true);
         nameView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         titles.addView(counter);
-        titles.addView(nameView);
+        titles.addView(nameView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(icon(IconDrawable.MENU, v -> menu()), new LinearLayout.LayoutParams(dp(52), dp(52)));
         bar = row;
@@ -188,7 +187,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         for (Integer key : pages.keySet()) if (Math.abs(key - index) > 1) drop.add(key);
         for (Integer key : drop) pages.remove(key);
         if (index >= 0 && index < files.size()) {
-            counter.setText((index + 1) + "/" + files.size());
+            counter.setText("(" + (index + 1) + "/" + files.size() + ")");
             nameView.setText(files.get(index).getName());
         }
     }
@@ -202,10 +201,10 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
                 loading.remove(i);
                 if (isFinishing() || i >= files.size() || !files.get(i).equals(file)) return;
                 if (p == null) {
-                    if (i == stage.index() && !complained) {
-                        complained = true;
-                        Toast.makeText(this, "Cannot show this image", Toast.LENGTH_SHORT).show();
-                    }
+                    final ImageStage.Page bad = new ImageStage.Page();
+                    bad.failed = true;
+                    if (Math.abs(i - stage.index()) <= 1) pages.put(i, bad);
+                    stage.pageLoaded(i);
                     return;
                 }
                 if (Math.abs(i - stage.index()) <= 1) pages.put(i, p);
@@ -217,9 +216,16 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
     /** decodes a copy reduced to what the screen can use; huge pictures are never loaded at full size */
     private ImageStage.Page decode(final File file) {
         try {
+            final int[] webpSize = file.getName().toLowerCase(Locale.ROOT).endsWith(".webp")
+                    ? NativeArchives.webpInfo(file) : null;
             final BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(file.getPath(), bounds);
+            if (webpSize == null) {
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(file.getPath(), bounds);
+            } else {
+                bounds.outWidth = webpSize[0];
+                bounds.outHeight = webpSize[1];
+            }
             final int w = bounds.outWidth, h = bounds.outHeight;
             if (w <= 0 || h <= 0) return null;
             final android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
@@ -233,9 +239,13 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             Bitmap bmp = null;
             for (int tries = 0; tries < 3 && bmp == null; tries++) {
                 try {
-                    final BitmapFactory.Options o = new BitmapFactory.Options();
-                    o.inSampleSize = sample;
-                    bmp = BitmapFactory.decodeFile(file.getPath(), o);
+                    if (webpSize != null) {
+                        bmp = NativeArchives.webp(file, 0, 0, w, h, Math.max(1, w / sample), Math.max(1, h / sample));
+                    } else {
+                        final BitmapFactory.Options o = new BitmapFactory.Options();
+                        o.inSampleSize = sample;
+                        bmp = BitmapFactory.decodeFile(file.getPath(), o);
+                    }
                 } catch (OutOfMemoryError oom) {
                     sample *= 2;
                 }
@@ -261,7 +271,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
                 bmp = rotated;
             }
             page.bmp = bmp;
-            page.detailOk = turn == 0 && Build.VERSION.SDK_INT >= 10 && sample > 1;
+            page.detailOk = turn == 0 && sample > 1 && (webpSize != null || Build.VERSION.SDK_INT >= 10);
             return page;
         } catch (Throwable t) {
             return null;
@@ -274,6 +284,15 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         final File file = files.get(index);
         detailThread.execute(() -> {
             try {
+                if (file.getName().toLowerCase(Locale.ROOT).endsWith(".webp") && NativeArchives.webpInfo(file) != null) {
+                    // the decoder wants an even left and top edge
+                    final int left = rect.left & ~1, top = rect.top & ~1;
+                    final Rect exact = new Rect(left, top, rect.right, rect.bottom);
+                    final Bitmap sharp = NativeArchives.webp(file, left, top, exact.width(), exact.height(),
+                            Math.max(1, exact.width() / Math.max(1, sample)), Math.max(1, exact.height() / Math.max(1, sample)));
+                    if (sharp != null) runOnUiThread(() -> stage.setDetail(index, sharp, exact));
+                    return;
+                }
                 if (region == null || !file.equals(regionFor)) {
                     if (region != null) region.recycle();
                     region = android.graphics.BitmapRegionDecoder.newInstance(file.getPath(), false);
@@ -288,91 +307,30 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         });
     }
 
-    // ------------------------------------------------------------ popups (follow the app theme)
-
-    private int dialogTheme() {
-        final int theme = getSharedPreferences(getPackageName(), MODE_PRIVATE)
-                .getInt(Preferences.THEME_KEY, AppState.Theme.BASIC_DARK);
-        switch (theme) {
-            case AppState.Theme.BASIC_LIGHT: return R.style.app_theme_dialog_light;
-            case AppState.Theme.AMOLED: return R.style.app_theme_dialog_amoled;
-            case AppState.Theme.NATIVE:
-                if (Build.VERSION.SDK_INT >= 14) {
-                    final boolean night = (getResources().getConfiguration().uiMode
-                            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-                    return (Build.VERSION.SDK_INT < 29 || night)
-                            ? android.R.style.Theme_DeviceDefault_Dialog : android.R.style.Theme_DeviceDefault_Light_Dialog;
-                }
-                return android.R.style.Theme_Dialog;
-            default: return R.style.app_theme_dialog;
-        }
-    }
+    // ------------------------------------------------------------ popups (the same ones the rest of the app uses)
 
     private TextView row(final CharSequence text, final Runnable action) {
-        final TextView row = new TextView(this);
-        row.setText(text);
-        row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        row.setGravity(Gravity.CENTER);
-        row.setPadding(dp(12), 0, dp(12), 0);
-        row.setMinHeight(dp(48));
-        if (action != null) {
-            row.setClickable(true);
-            final android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
-            states.addState(new int[]{android.R.attr.state_pressed},
-                    new android.graphics.drawable.ColorDrawable((foreground & 0x00FFFFFF) | 0x33000000));
-            states.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(0));
-            row.setBackgroundDrawable(states);
-            row.setOnClickListener(v -> action.run());
-        }
-        return row;
+        return PopupDialog.row(this, foreground, text, action);
     }
 
     private View line() {
-        final View line = new View(this);
-        line.setBackgroundColor((foreground & 0x00FFFFFF) | 0x22000000);
-        line.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
-        return line;
+        return PopupDialog.line(this, foreground);
     }
 
     private Dialog popup(final String title, final View content) {
-        final Dialog dialog = new Dialog(this, dialogTheme());
+        final PopupDialog dialog = new PopupDialog(this);
         dialog.setTitle(title);
         dialog.setContentView(content);
         dialog.show();
-        final SharedPreferences prefs = getSharedPreferences(getPackageName(), MODE_PRIVATE);
-        if (dialog.getWindow() != null) {
-            if (prefs.getInt(Preferences.THEME_KEY, AppState.Theme.BASIC_DARK) != AppState.Theme.NATIVE) {
-                final android.graphics.drawable.GradientDrawable back = new android.graphics.drawable.GradientDrawable();
-                back.setColor(color(R.attr.background, 0xFF202020) | 0xFF000000);
-                back.setCornerRadius(prefs.getBoolean(Preferences.ROUNDED_KEY, true) ? dp(12) : 0);
-                dialog.getWindow().setBackgroundDrawable(back);
-            }
-            final int width = Math.min(dp(340), (int) (getResources().getDisplayMetrics().widthPixels * 0.85f));
-            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-        final TextView t = (TextView) dialog.findViewById(android.R.id.title);
-        if (t != null) t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         return dialog;
     }
 
     private void menu() {
         if (files.isEmpty()) return;
         final File file = files.get(stage.index());
-        final LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        final Dialog[] holder = new Dialog[1];
-        final String[] names = {"Share", "Info", "Set as wallpaper", "Delete"};
-        final Runnable[] actions = {() -> share(file), () -> info(file), () -> wallpaper(file), () -> confirmDelete(file)};
-        for (int i = 0; i < names.length; i++) {
-            if (i > 0) box.addView(line());
-            final Runnable action = actions[i];
-            box.addView(row(names[i], () -> {
-                holder[0].dismiss();
-                action.run();
-            }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
-        holder[0] = popup(file.getName(), box);
+        PopupDialog.choose(this, foreground, file.getName(),
+                new String[]{"Share", "Info", "Set as wallpaper", "Delete"},
+                new Runnable[]{() -> share(file), () -> info(file), () -> wallpaper(file), () -> confirmDelete(file)});
     }
 
     private void share(final File file) {

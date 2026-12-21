@@ -145,11 +145,6 @@ public class IconDrawable extends Drawable {
                 line(canvas, 0.43f, 0.42f, 0.43f, 0.72f);
                 line(canvas, 0.57f, 0.42f, 0.57f, 0.72f);
                 break;
-            case MORE:
-                dot(canvas, 0.5f, 0.22f);
-                dot(canvas, 0.5f, 0.5f);
-                dot(canvas, 0.5f, 0.78f);
-                break;
             case SEARCH:
                 canvas.drawCircle(px(0.44f), py(0.44f), size * 0.24f, paint);
                 line(canvas, 0.62f, 0.62f, 0.84f, 0.84f);
@@ -159,6 +154,7 @@ public class IconDrawable extends Drawable {
                 box(canvas, 0.34f, 0.2f, 0.62f, 0.4f);
                 box(canvas, 0.3f, 0.56f, 0.7f, 0.8f);
                 break;
+            case MORE: // the three-dot icon is gone: both are three bars
             case MENU:
                 line(canvas, 0.2f, 0.3f, 0.8f, 0.3f);
                 line(canvas, 0.2f, 0.5f, 0.8f, 0.5f);

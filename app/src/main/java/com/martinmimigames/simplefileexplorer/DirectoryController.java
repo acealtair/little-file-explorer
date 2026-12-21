@@ -76,11 +76,14 @@ final class DirectoryController {
     }
 
     private File[] sortItems(final File[] items) {
+        return sortFiles(items, activity.currentState.sortMode, activity.currentState.foldersFirst);
+    }
+
+    /** the folder view's sorting, also used by the image viewer so both order pictures the same way */
+    static File[] sortFiles(final File[] items, final int mode, final boolean foldersFirst) {
         final Entry[] entries = new Entry[items.length];
         for (int i = 0; i < items.length; i++) entries[i] = new Entry(items[i]);
 
-        final int mode = activity.currentState.sortMode;
-        final boolean foldersFirst = activity.currentState.foldersFirst;
         Arrays.sort(entries, (a, b) -> {
             if (foldersFirst && a.dir != b.dir) return a.dir ? -1 : 1;
             int result;

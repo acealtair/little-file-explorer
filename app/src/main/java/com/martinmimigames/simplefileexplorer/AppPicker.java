@@ -95,8 +95,10 @@ final class AppPicker {
         // this app's own tools come first, whatever the file is; other apps follow
         final List<ResolveInfo> apps = new java.util.ArrayList<>();
         final ResolveInfo editor = pm.resolveActivity(new Intent(activity, TextEditorActivity.class), 0);
+        final ResolveInfo imageViewer = pm.resolveActivity(new Intent(activity, ImageViewerActivity.class), 0);
         final ResolveInfo archiveManager = pm.resolveActivity(new Intent(activity, ArchiveActivity.class), 0);
         if (editor != null) apps.add(editor);
+        if (imageViewer != null) apps.add(imageViewer);
         if (archiveManager != null) apps.add(archiveManager);
         for (ResolveInfo other : pm.queryIntentActivities(intent, 0))
             if (!other.activityInfo.packageName.equals(activity.getPackageName())) apps.add(other);
@@ -183,6 +185,7 @@ final class AppPicker {
     private String labelOf(final ResolveInfo info, final PackageManager pm) {
         if (info.activityInfo.packageName.equals(activity.getPackageName())) {
             if (info.activityInfo.name.endsWith("TextEditorActivity")) return "Text Editor";
+            if (info.activityInfo.name.endsWith("ImageViewerActivity")) return "Image Viewer";
             if (info.activityInfo.name.endsWith("ArchiveActivity")) return "Archive Manager";
         }
         return info.loadLabel(pm).toString();
@@ -194,11 +197,13 @@ final class AppPicker {
             if (component.getClassName().endsWith("TextEditorActivity")) {
                 activity.startActivity(new Intent(activity, TextEditorActivity.class)
                         .setData(android.net.Uri.fromFile(file)));
-            } else if (Archives.detect(file) != null) {
-                activity.startActivity(new Intent(activity, ArchiveActivity.class)
+            } else if (component.getClassName().endsWith("ImageViewerActivity")) {
+                activity.startActivity(new Intent(activity, ImageViewerActivity.class)
                         .setData(android.net.Uri.fromFile(file)));
             } else {
-                Utils.showShort(activity, "Not a supported archive");
+                // opened whatever its name says: the archive manager looks at the content itself
+                activity.startActivity(new Intent(activity, ArchiveActivity.class)
+                        .setData(android.net.Uri.fromFile(file)));
             }
             return;
         }
