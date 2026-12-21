@@ -60,6 +60,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
     static boolean isImage(final File file) {
         final String n = file.getName().toLowerCase(Locale.ROOT);
         if (n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".bmp") || n.endsWith(".gif")) return true;
+        if (n.endsWith(".avif")) return NativeArchives.webpAvailable();
         return n.endsWith(".webp") && (NativeArchives.webpAvailable() || Build.VERSION.SDK_INT >= 14);
     }
 
@@ -222,6 +223,8 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         try {
             final ImageStage.Page moving = Animations.open(file);
             if (moving != null) return moving;
+            final ImageStage.Page avif = decodeAvif(file);
+            if (avif != null) return avif;
             final int[] webpSize = file.getName().toLowerCase(Locale.ROOT).endsWith(".webp")
                     ? NativeArchives.webpInfo(file) : null;
             final BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -284,12 +287,65 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         }
     }
 
+    private final Object avifLock = new Object();
+    private long avifHandle;
+    private File avifFor;
+
+    private static boolean isAvif(final File file) {
+        return file.getName().toLowerCase(Locale.ROOT).endsWith(".avif") || Sniff.isAvifContent(file);
+    }
+
+    /** AV1 pictures are decoded one at a time (they are heavy); only a reduced copy is kept */
+    private ImageStage.Page decodeAvif(final File file) {
+        if (!isAvif(file)) return null;
+        final int[] size = NativeArchives.avifInfo(file);
+        if (size == null) return null;
+        synchronized (avifLock) {
+            final int w = size[0], h = size[1];
+            final android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            final int longSide = Math.max(dm.widthPixels, dm.heightPixels), shortSide = Math.min(dm.widthPixels, dm.heightPixels);
+            final float fitted = Math.max(Math.min((float) longSide / w, (float) shortSide / h),
+                    Math.min((float) shortSide / w, (float) longSide / h));
+            int sample = 1;
+            while (sample * 2 <= 1f / fitted) sample *= 2;
+            final long handle = NativeArchives.avifOpen(file.getAbsolutePath());
+            if (handle == 0) return null;
+            Bitmap bmp;
+            try {
+                bmp = NativeArchives.avif(handle, 0, 0, w, h, Math.max(1, w / sample), Math.max(1, h / sample));
+            } finally {
+                NativeArchives.avifClose(handle);
+            }
+            if (bmp == null) return null;
+            final ImageStage.Page page = new ImageStage.Page();
+            page.bmp = bmp;
+            page.fullW = w;
+            page.fullH = h;
+            page.detailOk = sample > 1;
+            return page;
+        }
+    }
+
     @Override
     public void wantDetail(final int index, final Rect rect, final int sample) {
         if (index < 0 || index >= files.size()) return;
         final File file = files.get(index);
         detailThread.execute(() -> {
             try {
+                if (isAvif(file)) {
+                    synchronized (avifLock) {
+                        if (!file.equals(avifFor)) {
+                            if (avifHandle != 0) NativeArchives.avifClose(avifHandle);
+                            avifHandle = NativeArchives.avifOpen(file.getAbsolutePath());
+                            avifFor = file;
+                        }
+                        if (avifHandle == 0) return;
+                        final Bitmap sharp = NativeArchives.avif(avifHandle, rect.left, rect.top, rect.width(), rect.height(),
+                                Math.max(1, rect.width() / Math.max(1, sample)), Math.max(1, rect.height() / Math.max(1, sample)));
+                        if (sharp != null) runOnUiThread(() -> stage.setDetail(index, sharp, rect));
+                    }
+                    return;
+                }
                 if (file.getName().toLowerCase(Locale.ROOT).endsWith(".webp") && NativeArchives.webpInfo(file) != null) {
                     // the decoder wants an even left and top edge
                     final int left = rect.left & ~1, top = rect.top & ~1;
@@ -500,6 +556,10 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         loader.shutdown();
         detailThread.execute(() -> {
             if (region != null) region.recycle();
+            synchronized (avifLock) {
+                if (avifHandle != 0) NativeArchives.avifClose(avifHandle);
+                avifHandle = 0;
+            }
         });
         detailThread.shutdown();
     }

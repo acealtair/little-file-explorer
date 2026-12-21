@@ -16,3 +16,8 @@ publish_0.keystore
 /ndk.zip
 /android-ndk-r10e
 /ndkobj
+/app/src/main/cpp/aomlibs
+/app/src/main/cpp/aomheaders
+/aom
+/build-*
+/tc-*

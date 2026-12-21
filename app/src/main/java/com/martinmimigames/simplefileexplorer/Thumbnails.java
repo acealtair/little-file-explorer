@@ -49,7 +49,7 @@ final class Thumbnails {
     Drawable get(final File file) {
         final String ext = ending(file);
         final boolean apk = ext.equals("apk");
-        if (!apk && !ImageViewerActivity.isImage(file) && !ext.equals("gif")) return null;
+        if (!apk && !ImageViewerActivity.isImage(file)) return null;
         final String key = file.getPath() + "|" + file.lastModified();
         synchronized (this) {
             final Bitmap ready = cache.get(key);
@@ -88,6 +88,20 @@ final class Thumbnails {
 
     private Bitmap picture(final File file) {
         Bitmap source = null;
+        // AV1 is slow to decode on old phones, so only small files get a preview
+        final int[] avifSize = ending(file).equals("avif") && file.length() <= 1_500_000L ? NativeArchives.avifInfo(file) : null;
+        if (avifSize != null) {
+            final long handle = NativeArchives.avifOpen(file.getAbsolutePath());
+            if (handle != 0) {
+                try {
+                    final float scale = Math.min(1f, (float) size / Math.min(avifSize[0], avifSize[1]));
+                    source = NativeArchives.avif(handle, 0, 0, avifSize[0], avifSize[1],
+                            Math.max(1, Math.round(avifSize[0] * scale)), Math.max(1, Math.round(avifSize[1] * scale)));
+                } finally {
+                    NativeArchives.avifClose(handle);
+                }
+            }
+        }
         final int[] webp = ending(file).equals("webp") ? NativeArchives.webpInfo(file) : null;
         if (webp != null) {
             // decoded straight to about the thumbnail size
@@ -95,7 +109,7 @@ final class Thumbnails {
             source = NativeArchives.webp(file, 0, 0, webp[0], webp[1],
                     Math.max(1, Math.round(webp[0] * scale)), Math.max(1, Math.round(webp[1] * scale)));
         }
-        if (source == null && webp == null) {
+        if (source == null && webp == null && avifSize == null) {
             final BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(file.getPath(), bounds);

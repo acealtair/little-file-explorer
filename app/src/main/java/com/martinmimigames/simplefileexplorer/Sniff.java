@@ -49,8 +49,15 @@ final class Sniff {
 
     static boolean isImageContent(final File file) {
         final byte[] h = read(file, 0, 16);
-        if (starts(h, 0x89, 'P', 'N', 'G') || starts(h, 0xFF, 0xD8, 0xFF) || starts(h, 'B', 'M')) return true;
+        if (isAvifContent(file) || starts(h, 0x89, 'P', 'N', 'G') || starts(h, 0xFF, 0xD8, 0xFF) || starts(h, 'B', 'M')) return true;
         return h.length >= 12 && starts(h, 'R', 'I', 'F', 'F') && h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P';
+    }
+
+    /** an AVIF picture: a "ftyp" box whose brand is avif or avis */
+    static boolean isAvifContent(final File file) {
+        final byte[] h = read(file, 0, 16);
+        return h.length >= 12 && h[4] == 'f' && h[5] == 't' && h[6] == 'y' && h[7] == 'p' && h[8] == 'a' && h[9] == 'v'
+                && h[10] == 'i' && (h[11] == 'f' || h[11] == 's');
     }
 
     /** the archive format the content says it is, or null (formats that need the native library only when it loaded) */

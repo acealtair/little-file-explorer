@@ -31,6 +31,35 @@ final class NativeArchives {
 
     static native void bz2Close(long handle);
 
+    static native int[] avifSize(String path);
+
+    static native long avifOpen(String path);
+
+    static native int[] avifRead(long handle, int cropLeft, int cropTop, int cropW, int cropH, int outW, int outH);
+
+    static native void avifClose(long handle);
+
+    /** {width, height} of an AVIF picture, or null when the file is not one (or the library is missing) */
+    static int[] avifInfo(final File file) {
+        try {
+            return LOADED ? avifSize(file.getAbsolutePath()) : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** one part of a decoded AVIF, scaled; the picture is kept inside the handle between calls */
+    static android.graphics.Bitmap avif(final long handle, final int left, final int top, final int w, final int h,
+                                        final int outW, final int outH) {
+        try {
+            final int[] pixels = avifRead(handle, left, top, w, h, outW, outH);
+            return pixels == null ? null
+                    : android.graphics.Bitmap.createBitmap(pixels, outW, outH, android.graphics.Bitmap.Config.ARGB_8888);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     static native int[] webpSize(String path);
 
     static native long animOpen(String path);

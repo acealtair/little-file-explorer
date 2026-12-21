@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <string.h>
 #include <jni.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -8,6 +9,7 @@
 #include "Xz.h"
 #include "src/webp/decode.h"
 #include "src/webp/demux.h"
+#include "avif/avif.h"
 #include "XzCrc64.h"
 
 int sevenzip_main(int numargs, char *args[]);
@@ -318,5 +320,131 @@ JNIEXPORT void JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchive
     if (!a) return;
     WebPAnimDecoderDelete(a->dec);
     free(a->data);
+    free(a);
+}
+
+/* ---------------------------------------------------------------- AVIF */
+
+typedef struct {
+    unsigned char *pixels; /* BGRA, the whole picture */
+    int w, h;
+} Avif;
+
+/* {width, height} read from the header only, or null when it is not a readable AVIF */
+JNIEXPORT jintArray JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_avifSize
+(JNIEnv *env, jclass c, jstring path) {
+    const char *p = (*env)->GetStringUTFChars(env, path, 0);
+    size_t n = 0;
+    jintArray out = NULL;
+    unsigned char *data = readAll(p, &n);
+    (*env)->ReleaseStringUTFChars(env, path, p);
+    if (!data) return NULL;
+    {
+        avifDecoder *dec = avifDecoderCreate();
+        if (dec) {
+            if (avifDecoderSetIOMemory(dec, data, n) == AVIF_RESULT_OK && avifDecoderParse(dec) == AVIF_RESULT_OK
+                && dec->image && dec->image->width > 0 && dec->image->height > 0) {
+                jint v[2];
+                v[0] = (jint) dec->image->width;
+                v[1] = (jint) dec->image->height;
+                out = (*env)->NewIntArray(env, 2);
+                if (out) (*env)->SetIntArrayRegion(env, out, 0, 2, v);
+            }
+            avifDecoderDestroy(dec);
+        }
+    }
+    free(data);
+    return out;
+}
+
+/* decodes the whole picture and keeps it as pixels; returns a handle or 0 */
+JNIEXPORT jlong JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_avifOpen
+(JNIEnv *env, jclass c, jstring path) {
+    const char *p = (*env)->GetStringUTFChars(env, path, 0);
+    size_t n = 0;
+    Avif *a = NULL;
+    unsigned char *data = readAll(p, &n);
+    (*env)->ReleaseStringUTFChars(env, path, p);
+    if (!data) return 0;
+    {
+        avifDecoder *dec = avifDecoderCreate();
+        if (dec) {
+            if (avifDecoderSetIOMemory(dec, data, n) == AVIF_RESULT_OK && avifDecoderParse(dec) == AVIF_RESULT_OK
+                && avifDecoderNextImage(dec) == AVIF_RESULT_OK && dec->image) {
+                avifRGBImage rgb;
+                const int w = (int) dec->image->width, h = (int) dec->image->height;
+                unsigned char *pixels = (unsigned char *) malloc((size_t) w * (size_t) h * 4);
+                if (pixels) {
+                    memset(&rgb, 0, sizeof(rgb));
+                    avifRGBImageSetDefaults(&rgb, dec->image);
+                    rgb.format = AVIF_RGB_FORMAT_BGRA;
+                    rgb.depth = 8;
+                    rgb.pixels = pixels;
+                    rgb.rowBytes = (uint32_t) w * 4;
+                    if (avifImageYUVToRGB(dec->image, &rgb) == AVIF_RESULT_OK) {
+                        a = (Avif *) calloc(1, sizeof(Avif));
+                        if (a) {
+                            a->pixels = pixels;
+                            a->w = w;
+                            a->h = h;
+                            pixels = NULL;
+                        }
+                    }
+                    free(pixels);
+                }
+            }
+            avifDecoderDestroy(dec);
+        }
+    }
+    free(data);
+    return (jlong) (long) a;
+}
+
+/* the part (cl, ct, cw, ch) of the decoded picture scaled to ow x oh (averaging), as ARGB pixels */
+JNIEXPORT jintArray JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_avifRead
+(JNIEnv *env, jclass c, jlong h, jint cl, jint ct, jint cw, jint ch, jint ow, jint oh) {
+    Avif *a = (Avif *) (long) h;
+    jint *buf;
+    jintArray out;
+    int ox, oy;
+    if (!a || ow <= 0 || oh <= 0 || cw <= 0 || ch <= 0 || cl < 0 || ct < 0 || cl + cw > a->w || ct + ch > a->h)
+        return NULL;
+    buf = (jint *) malloc((size_t) ow * (size_t) oh * sizeof(jint));
+    if (!buf) return NULL;
+    for (oy = 0; oy < oh; oy++) {
+        int y0 = ct + (int) ((long long) oy * ch / oh);
+        int y1 = ct + (int) ((long long) (oy + 1) * ch / oh);
+        if (y1 <= y0) y1 = y0 + 1;
+        for (ox = 0; ox < ow; ox++) {
+            int x0 = cl + (int) ((long long) ox * cw / ow);
+            int x1 = cl + (int) ((long long) (ox + 1) * cw / ow);
+            unsigned long sb = 0, sg = 0, sr = 0, sa = 0, count = 0;
+            int x, y;
+            if (x1 <= x0) x1 = x0 + 1;
+            for (y = y0; y < y1; y++) {
+                const unsigned char *row = a->pixels + ((size_t) y * a->w + x0) * 4;
+                for (x = x0; x < x1; x++, row += 4) {
+                    sb += row[0];
+                    sg += row[1];
+                    sr += row[2];
+                    sa += row[3];
+                    count++;
+                }
+            }
+            buf[(size_t) oy * ow + ox] = (jint) (((sa / count) << 24) | ((sr / count) << 16)
+                                                  | ((sg / count) << 8) | (sb / count));
+        }
+    }
+    out = (*env)->NewIntArray(env, ow * oh);
+    if (out) (*env)->SetIntArrayRegion(env, out, 0, ow * oh, buf);
+    free(buf);
+    return out;
+}
+
+JNIEXPORT void JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_avifClose
+(JNIEnv *env, jclass c, jlong h) {
+    Avif *a = (Avif *) (long) h;
+    if (!a) return;
+    free(a->pixels);
     free(a);
 }
