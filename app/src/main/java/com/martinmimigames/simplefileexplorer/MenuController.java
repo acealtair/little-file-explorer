@@ -178,11 +178,18 @@ final class MenuController {
         activity.findViewById(R.id.single_select_rename).setOnClickListener(v -> {
             android.widget.EditText box = activity.dialogs.renameDialog.findViewById(R.id.new_name);
             activity.dialogs.renameDialog.setTitle("Rename");
-            if (activity.currentSelectedFiles.size() == 1)
-                box.setHint(activity.currentSelectedFiles.get(0).getName());
-            else
+            if (activity.currentSelectedFiles.size() == 1) {
+                // the current name is there to edit; for a file the part before the extension is selected
+                final File current = activity.currentSelectedFiles.get(0);
+                final String name = current.getName();
+                box.setHint(name);
+                box.setText(name);
+                final int dot = name.lastIndexOf('.');
+                box.setSelection(0, current.isFile() && dot > 0 ? dot : name.length());
+            } else {
                 box.setHint("example.txt -> example_1.txt, example_2.txt ...");
-            box.setText("");
+                box.setText("");
+            }
             activity.dialogs.renameDialog.findViewById(R.id.rename_error).setVisibility(View.GONE);
             activity.dialogs.renameDialog.show();
         });

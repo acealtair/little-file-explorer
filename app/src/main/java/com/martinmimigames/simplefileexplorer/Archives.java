@@ -352,6 +352,16 @@ final class Archives {
             return;
         }
         if (p != null) p.total = Math.max(1, archive.length());
+        if (format == Format.ZIP) {
+            // the central directory copes with everything real zips (apk, jar, docx) do; the plain stream does not
+            try {
+                extractZipFile(archive, destination, p);
+                return;
+            } catch (final IOException e) {
+                if (p != null && p.cancelled) throw e;
+                if (p != null) p.done = 0;
+            }
+        }
         final InputStream raw = new Counting(new BufferedInputStream(new FileInputStream(archive), 32768), p);
         try {
             switch (format) {
@@ -438,6 +448,34 @@ final class Archives {
             }
         } finally {
             stream.close();
+        }
+    }
+
+    private static void extractZipFile(final File archive, final File destination, final Progress p) throws IOException {
+        final java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archive);
+        try {
+            final java.util.Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                check(p);
+                final ZipEntry entry = entries.nextElement();
+                final String name = entry.getName();
+                label(p, name);
+                final File out = safeTarget(destination, name);
+                if (entry.isDirectory()) {
+                    out.mkdirs();
+                    continue;
+                }
+                final InputStream in = zip.getInputStream(entry);
+                try {
+                    writeStream(in, out, -1, p);
+                } finally {
+                    in.close();
+                }
+                if (entry.getTime() > 0) out.setLastModified(entry.getTime());
+                advance(p, Math.max(0, entry.getCompressedSize()));
+            }
+        } finally {
+            zip.close();
         }
     }
 
