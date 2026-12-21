@@ -5,6 +5,36 @@ LOCAL_SRC_FILES := aomlibs/$(TARGET_ARCH_ABI)/libaom.a
 include $(PREBUILT_STATIC_LIBRARY)
 
 include $(CLEAR_VARS)
+LOCAL_MODULE := jxl_dec
+LOCAL_SRC_FILES := jxllibs/$(TARGET_ARCH_ABI)/libjxl_dec.a
+include $(PREBUILT_STATIC_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := hwy
+LOCAL_SRC_FILES := jxllibs/$(TARGET_ARCH_ABI)/libhwy.a
+include $(PREBUILT_STATIC_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := brotlidec
+LOCAL_SRC_FILES := jxllibs/$(TARGET_ARCH_ABI)/libbrotlidec.a
+include $(PREBUILT_STATIC_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := brotlicommon
+LOCAL_SRC_FILES := jxllibs/$(TARGET_ARCH_ABI)/libbrotlicommon.a
+include $(PREBUILT_STATIC_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := jxlbridge
+LOCAL_SRC_FILES := jxl.cpp
+LOCAL_C_INCLUDES := $(LOCAL_PATH)/jxlheaders
+LOCAL_CPPFLAGS := -std=gnu++11 -O2 -fno-exceptions -fno-rtti
+LOCAL_STATIC_LIBRARIES := jxl_dec hwy brotlidec brotlicommon
+LOCAL_LDLIBS := -lm
+LOCAL_LDFLAGS := -Wl,--no-undefined
+include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
 LOCAL_MODULE := archives
 LOCAL_CFLAGS := "-DSIZE_MAX=((size_t)-1)" -DAVIF_CODEC_AOM=1 -DAVIF_CODEC_AOM_DECODE=1 "-DAOM_IMG_FMT_YV1216=(AOM_IMG_FMT_YV12|AOM_IMG_FMT_HIGHBITDEPTH)" -std=gnu99 -O2 -D_7ZIP_PPMD_SUPPPORT -D_7ZIP_ST -Wno-error
 LOCAL_STATIC_LIBRARIES := aom

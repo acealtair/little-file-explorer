@@ -104,6 +104,7 @@
         <data a:mimeType="image/webp" />
         <data a:mimeType="image/gif" />
         <data a:mimeType="image/avif" />
+        <data a:mimeType="image/jxl" />
       </intent-filter>
     </activity>
 

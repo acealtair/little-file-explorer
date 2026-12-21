@@ -89,9 +89,9 @@ final class Thumbnails {
     private Bitmap picture(final File file) {
         Bitmap source = null;
         // AV1 is slow to decode on old phones, so only small files get a preview
-        final int[] avifSize = ending(file).equals("avif") && file.length() <= 1_500_000L ? NativeArchives.avifInfo(file) : null;
+        final int[] avifSize = (ending(file).equals("avif") || ending(file).equals("jxl")) && file.length() <= 1_500_000L ? Pictures.info(file) : null;
         if (avifSize != null) {
-            final long handle = NativeArchives.avifOpen(file.getAbsolutePath());
+            final long handle = Pictures.open(file);
             if (handle != 0) {
                 try {
                     final float scale = Math.min(1f, (float) size / Math.min(avifSize[0], avifSize[1]));

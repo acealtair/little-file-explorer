@@ -27,6 +27,17 @@ jobs:
           unzip -q ndk.zip
       - name: Build the AV1 decoder
         run: ./tools/build-aom.sh
+      - name: Cache the JPEG XL decoder
+        id: jxlcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/src/main/cpp/jxllibs
+            app/src/main/cpp/jxlheaders
+          key: jxl-${{ hashFiles('tools/build-jxl.sh', 'tools/jxl-shim.h') }}
+      - name: Build the JPEG XL decoder
+        if: steps.jxlcache.outputs.cache-hit != 'true'
+        run: ./tools/build-jxl.sh
       - name: Build native libraries
         run: |
           C=$PWD/app/src/main/cpp
@@ -37,7 +48,7 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew assembleDebug --no-daemon
-          unzip -l app/build/outputs/apk/debug/*.apk | grep libarchives
+          unzip -l app/build/outputs/apk/debug/*.apk | grep -E 'libarchives|libjxlbridge'
 
       - uses: actions/upload-artifact@v4
         with:

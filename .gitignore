@@ -21,3 +21,7 @@ publish_0.keystore
 /aom
 /build-*
 /tc-*
+/app/src/main/cpp/jxllibs
+/app/src/main/cpp/jxlheaders
+/libjxl
+/build-jxl-*

@@ -49,8 +49,16 @@ final class Sniff {
 
     static boolean isImageContent(final File file) {
         final byte[] h = read(file, 0, 16);
-        if (isAvifContent(file) || starts(h, 0x89, 'P', 'N', 'G') || starts(h, 0xFF, 0xD8, 0xFF) || starts(h, 'B', 'M')) return true;
+        if (isAvifContent(file) || isJxlContent(file) || starts(h, 0x89, 'P', 'N', 'G') || starts(h, 0xFF, 0xD8, 0xFF) || starts(h, 'B', 'M')) return true;
         return h.length >= 12 && starts(h, 'R', 'I', 'F', 'F') && h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P';
+    }
+
+    /** a JPEG XL picture: a bare codestream (FF 0A) or the ISO container signature */
+    static boolean isJxlContent(final File file) {
+        final byte[] h = read(file, 0, 12);
+        if (h.length >= 2 && (h[0] & 0xff) == 0xFF && h[1] == 0x0A) return true;
+        return h.length >= 12 && h[0] == 0 && h[1] == 0 && h[2] == 0 && h[3] == 0x0C && h[4] == 'J' && h[5] == 'X'
+                && h[6] == 'L' && h[7] == ' ';
     }
 
     /** an AVIF picture: a "ftyp" box whose brand is avif or avis */

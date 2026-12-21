@@ -61,6 +61,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         final String n = file.getName().toLowerCase(Locale.ROOT);
         if (n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".bmp") || n.endsWith(".gif")) return true;
         if (n.endsWith(".avif")) return NativeArchives.webpAvailable();
+        if (n.endsWith(".jxl")) return NativeJxl.available();
         return n.endsWith(".webp") && (NativeArchives.webpAvailable() || Build.VERSION.SDK_INT >= 14);
     }
 
@@ -292,13 +293,13 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
     private File avifFor;
 
     private static boolean isAvif(final File file) {
-        return file.getName().toLowerCase(Locale.ROOT).endsWith(".avif") || Sniff.isAvifContent(file);
+        return Pictures.kind(file) != Pictures.NONE;
     }
 
     /** AV1 pictures are decoded one at a time (they are heavy); only a reduced copy is kept */
     private ImageStage.Page decodeAvif(final File file) {
         if (!isAvif(file)) return null;
-        final int[] size = NativeArchives.avifInfo(file);
+        final int[] size = Pictures.info(file);
         if (size == null) return null;
         synchronized (avifLock) {
             final int w = size[0], h = size[1];
@@ -308,7 +309,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
                     Math.min((float) shortSide / w, (float) longSide / h));
             int sample = 1;
             while (sample * 2 <= 1f / fitted) sample *= 2;
-            final long handle = NativeArchives.avifOpen(file.getAbsolutePath());
+            final long handle = Pictures.open(file);
             if (handle == 0) return null;
             Bitmap bmp;
             try {
@@ -336,7 +337,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
                     synchronized (avifLock) {
                         if (!file.equals(avifFor)) {
                             if (avifHandle != 0) NativeArchives.avifClose(avifHandle);
-                            avifHandle = NativeArchives.avifOpen(file.getAbsolutePath());
+                            avifHandle = Pictures.open(file);
                             avifFor = file;
                         }
                         if (avifHandle == 0) return;
