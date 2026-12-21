@@ -151,7 +151,7 @@ final class MenuController {
             activity.roundedCorners = value;
             activity.homePage.build();
         }));
-        final String[] transitions = {"None", "Slide", "Zoom", "Depth", "Flip", "Comic (reading mode)"};
+        final String[] transitions = {"None", "Slide", "Zoom", "Depth", "Flip", "Comic"};
         final int[] codes = {0, 1, 3, 4, 6, 14}; // what the viewer's drawing knows them as
         int shown = 1;
         for (int i = 0; i < codes.length; i++) if (codes[i] == activity.galleryTransition) shown = i;

@@ -157,21 +157,38 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             final LinearLayout side = new LinearLayout(this);
             side.setOrientation(LinearLayout.VERTICAL);
             side.setGravity(Gravity.CENTER_HORIZONTAL);
-            side.setBackgroundColor(barColor);
             side.addView(icon(IconDrawable.CLOSE, v -> finish()), new LinearLayout.LayoutParams(dp(52), dp(52)));
             counter = new TextView(this);
-            counter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            counter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            counter.setSingleLine(true);
             counter.setGravity(Gravity.CENTER);
             counter.setTextColor((foreground & 0x00FFFFFF) | 0xB0000000);
-            side.addView(counter, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            nameView = new TextView(this); // not shown here, but the viewer keeps it up to date
-            side.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+            side.addView(counter, new LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.WRAP_CONTENT));
+            final com.martinmimigames.simplefileexplorer.view.VerticalText name = new com.martinmimigames.simplefileexplorer.view.VerticalText(this);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            name.setTextColor((foreground & 0x00FFFFFF) | 0xB0000000);
+            name.setPadding(dp(4), dp(8), dp(4), dp(8));
+            nameView = name;
+            side.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1f));
             side.addView(icon(IconDrawable.MENU, v -> menu()), new LinearLayout.LayoutParams(dp(52), dp(52)));
-            bar = side;
+            // the column, then the scrollbar against its right edge
+            final LinearLayout column = new LinearLayout(this);
+            column.setBackgroundColor(barColor);
+            column.addView(side, new LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT));
+            final com.martinmimigames.simplefileexplorer.view.ScrollStrip strip =
+                    new com.martinmimigames.simplefileexplorer.view.ScrollStrip(this, foreground);
+            strip.attach(new com.martinmimigames.simplefileexplorer.view.ScrollStrip.Source() {
+                @Override public float position() { return stage.comicPosition(); }
+                @Override public float span() { return stage.comicSpan(); }
+                @Override public void seek(final float position) { stage.comicSeek(position); }
+            });
+            stage.strip = strip;
+            column.addView(strip, new LinearLayout.LayoutParams(dp(14), ViewGroup.LayoutParams.MATCH_PARENT));
+            bar = column;
             root.removeView(stage);
             final LinearLayout split = new LinearLayout(this);
             split.setBackgroundColor(0xFF000000);
-            split.addView(side, new LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT));
+            split.addView(column, new LinearLayout.LayoutParams(dp(66), ViewGroup.LayoutParams.MATCH_PARENT));
             split.addView(stage, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
             setContentView(split);
             return;
@@ -235,7 +252,13 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         for (Integer key : drop) release(pages.remove(key));
         restartAnimation();
         if (index >= 0 && index < files.size()) {
-            counter.setText(comic ? (index + 1) + "\n/\n" + files.size() : "(" + (index + 1) + "/" + files.size() + ")");
+            {
+                final String one = "(" + (index + 1) + "/" + files.size() + ")";
+                // in the narrow column it goes on one line if it fits, otherwise stacked
+                final boolean fits = !comic || counter.getPaint().measureText(one) <= dp(48);
+                counter.setSingleLine(fits);
+                counter.setText(fits ? one : (index + 1) + "\n-\n" + files.size());
+            }
             nameView.setText(files.get(index).getName());
         }
     }

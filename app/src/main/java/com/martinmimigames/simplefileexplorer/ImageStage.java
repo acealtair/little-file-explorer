@@ -82,7 +82,9 @@ final class ImageStage extends View {
             @Override
             public boolean onDoubleTap(final MotionEvent e) {
                 if (comic) {
+                    final float z0 = cZoom, x0 = cScrollX, y0 = cScrollY;
                     zoomComic(cZoom > 1.05f ? 1f : 2.5f, e.getX(), e.getY());
+                    glideComic(z0, x0, y0, cZoom, cScrollX, cScrollY);
                     return true;
                 }
                 final Page p = cur();
@@ -483,6 +485,7 @@ final class ImageStage extends View {
         if (!on) return;
         scroller = new android.widget.Scroller(getContext());
         blank.setColor(0xFF161616);
+        shade.setColor(0x40000000);
         comicPinch = new ScaleGestureDetector(getContext(), new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
             public boolean onScale(final ScaleGestureDetector d) {
@@ -490,6 +493,50 @@ final class ImageStage extends View {
                 return true;
             }
         });
+    }
+
+    /** the same short glide as the normal viewer's double tap */
+    private void glideComic(final float z0, final float x0, final float y0, final float z1, final float x1, final float y1) {
+        final int id = ++glideId;
+        final long start = System.currentTimeMillis();
+        cZoom = z0;
+        cScrollX = x0;
+        cScrollY = y0;
+        post(new Runnable() {
+            @Override
+            public void run() {
+                if (id != glideId) return;
+                final float t = Math.min(1f, (System.currentTimeMillis() - start) / 220f);
+                final float k = 1f - (1f - t) * (1f - t) * (1f - t);
+                cZoom = z0 + (z1 - z0) * k;
+                // scroll positions scale with the zoom, so they are blended as positions on the page
+                cScrollX = x0 + (x1 - x0) * k;
+                cScrollY = y0 + (y1 - y0) * k;
+                clampComic();
+                invalidate();
+                if (t < 1f) postDelayed(this, 12);
+                else checkComicIndex();
+            }
+        });
+    }
+
+    View strip;
+
+    float comicPosition() {
+        final float total = totalHeight();
+        return total <= 0 ? 0 : cScrollY / total;
+    }
+
+    float comicSpan() {
+        final float total = totalHeight();
+        return total <= 0 ? 1 : getHeight() / total;
+    }
+
+    void comicSeek(final float position) {
+        cScrollY = position * totalHeight();
+        clampComic();
+        invalidate();
+        checkComicIndex();
     }
 
     private float aspect(final int i) {
@@ -570,11 +617,17 @@ final class ImageStage extends View {
                             w / 2f - cScrollX, top + Math.min(ph, h) / 2f, textPaint);
                 }
             }
+            // the pages that are not the one being read sit a little darker
+            if (i != index && top + ph > 0) canvas.drawRect(-cScrollX, top, w * cZoom - cScrollX, top + ph, shade);
             top += ph;
         }
+        if (strip != null) strip.postInvalidate();
     }
 
+    private final Paint shade = new Paint();
+
     private boolean comicTouch(final MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) glideId++; // before the detector, whose double tap starts a glide
         taps.onTouchEvent(e);
         comicPinch.onTouchEvent(e);
         if (velocity == null) velocity = VelocityTracker.obtain();
