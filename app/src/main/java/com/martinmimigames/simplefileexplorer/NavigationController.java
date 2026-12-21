@@ -71,6 +71,8 @@ final class NavigationController {
             final File shownFile = new File(activity.archives.toVirtual(folder.getPath()));
             String shownName = shownFile.getName().isEmpty() ? shownFile.getPath() : shownFile.getName();
             ((TextView) activity.findViewById(R.id.title)).setText(activity.titleFor(shownName));
+            activity.findViewById(R.id.sidebar_button).setVisibility(View.VISIBLE);
+            ((TextView) activity.findViewById(R.id.title)).setGravity(android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
             activity.buildPathBar(folder.getPath());
         });
         activity.executor.execute(() -> activity.updateDirectoryView(folder, requestId));
@@ -85,6 +87,9 @@ final class NavigationController {
             activity.findViewById(R.id.readonly_banner).setVisibility(View.GONE);
             activity.currentState.parent = null;
             ((TextView) activity.findViewById(R.id.title)).setText("Files");
+            // Home has no Home button; the title sits at the right
+            activity.findViewById(R.id.sidebar_button).setVisibility(View.GONE);
+            ((TextView) activity.findViewById(R.id.title)).setGravity(android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL);
             activity.findViewById(R.id.path_bar).setVisibility(View.GONE);
             activity.setMenuSlot(true);
             activity.findViewById(R.id.menu_button).setVisibility(View.VISIBLE);

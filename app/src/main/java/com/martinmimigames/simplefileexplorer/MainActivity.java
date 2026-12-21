@@ -795,7 +795,7 @@ public class MainActivity extends Activity {
 
     private void setupIcons() {
         final int c = foregroundColor();
-        setIcon(R.id.sidebar_button, IconDrawable.MENU, c);
+        setIcon(R.id.sidebar_button, IconDrawable.HOME, c);
         setIcon(R.id.search_button, IconDrawable.SEARCH, c);
         setIcon(R.id.menu_button, IconDrawable.MORE, c);
         setIcon(R.id.settings_back, IconDrawable.ARROW_BACK, c);

@@ -59,8 +59,8 @@ final class MenuController {
     }
 
     void setupTopBar() {
-        activity.findViewById(R.id.sidebar_button).setOnClickListener(v ->
-                activity.setSidebarVisible(!activity.tabController.isSidebarOpen()));
+        // the side panel opens by dragging; this button goes Home
+        activity.findViewById(R.id.sidebar_button).setOnClickListener(v -> activity.showHome());
         activity.findViewById(R.id.sidebar_scrim).setOnClickListener(v -> activity.setSidebarVisible(false));
         activity.findViewById(R.id.settings_back).setOnClickListener(v -> activity.setSettingsVisible(false));
         activity.findViewById(R.id.menu_button).setOnClickListener(v -> {

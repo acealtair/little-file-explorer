@@ -23,6 +23,8 @@ final class RecentsController {
         activity.runOnUiThread(() -> {
             if (requestId != activity.directoryRequestId.get() || activity.isFinishing()) return;
             ((TextView) activity.findViewById(R.id.filter)).setText("");
+            activity.findViewById(R.id.sidebar_button).setVisibility(View.VISIBLE);
+            ((TextView) activity.findViewById(R.id.title)).setGravity(android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
             activity.findViewById(R.id.home_scroll).setVisibility(View.GONE);
             activity.findViewById(R.id.list_scroll).setVisibility(View.VISIBLE);
             activity.findViewById(R.id.path_bar).setVisibility(View.VISIBLE);

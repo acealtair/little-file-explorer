@@ -40,6 +40,7 @@ final class PathBarController {
     }
 
     private void addSeparator(LinearLayout bar) {
+        if (bar.getChildCount() == 0) return; // the path starts at its first place: no Home in front
         TextView separator = new TextView(activity);
         separator.setText(" > ");
         separator.setTextColor(0xFF9E9E9E);
@@ -78,10 +79,6 @@ final class PathBarController {
             end.post(() -> ((HorizontalScrollView) end).fullScroll(View.FOCUS_RIGHT));
             return;
         }
-        View home = makePart("Home");
-        home.setOnClickListener(v -> activity.showHome());
-        bar.addView(home);
-
         if (MainActivity.RECENTS_PATH.equals(path)) {
             addSeparator(bar);
             bar.addView(makePart("Recents"));
