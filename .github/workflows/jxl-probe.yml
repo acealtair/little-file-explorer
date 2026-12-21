@@ -36,5 +36,6 @@ jobs:
         continue-on-error: true
         run: |
           cd build
-          make -k -j4 jxl_dec 2>&1 | grep -E "error|\*\*\*|No rule" | head -30
+          make help | grep -iE "jxl|brotli|hwy|skcms" | head -20
+          make -k -j4 jxl_dec-static jxl_threads-static 2>&1 | grep -E "error|\*\*\*|No rule" | head -30
           find . -name "*.a" -exec ls -l {} \;
