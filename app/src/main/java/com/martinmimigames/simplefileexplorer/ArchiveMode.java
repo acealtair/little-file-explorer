@@ -25,6 +25,7 @@ final class ArchiveMode {
     File work;
     Archives.Format format;
     boolean editable;
+    private Uri contentTarget; // an archive handed over by another app, written back through the same link
     boolean modified;
     boolean loading = true;
     private long baseline;
@@ -47,8 +48,9 @@ final class ArchiveMode {
         if (format == null) return false;
         final File parent = source.getParentFile();
         // a format we can write is still read-only when the archive or its folder cannot be written
-        editable = format.writable && "file".equals(uri.getScheme()) && source.canWrite()
-                && parent != null && parent.canWrite();
+        contentTarget = "file".equals(uri.getScheme()) ? null : uri;
+        editable = format.writable && (contentTarget != null
+                || ("file".equals(uri.getScheme()) && source.canWrite() && parent != null && parent.canWrite()));
         work = new File(a.getCacheDir(), "manager/" + Long.toHexString(System.nanoTime()));
         return work.mkdirs();
     }
@@ -191,6 +193,22 @@ final class ArchiveMode {
                     return;
                 }
                 if (!temp.renameTo(source)) throw new IOException("Could not replace the archive");
+                if (contentTarget != null) {
+                    final OutputStream os = a.getContentResolver().openOutputStream(contentTarget, "wt");
+                    if (os == null) throw new IOException("Could not write back");
+                    try {
+                        final InputStream in = new java.io.FileInputStream(source);
+                        try {
+                            final byte[] buf = new byte[16384];
+                            int n;
+                            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                        } finally {
+                            in.close();
+                        }
+                    } finally {
+                        os.close();
+                    }
+                }
             } catch (Exception e) {
                 temp.delete();
                 throw e;

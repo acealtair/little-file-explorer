@@ -200,6 +200,7 @@ public class TextEditorActivity extends Activity {
         scrollbar.attachTo(listView);
         root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
+        SystemBars.color(this, color(R.attr.topbarbg, background), background);
         updateTitle();
     }
 

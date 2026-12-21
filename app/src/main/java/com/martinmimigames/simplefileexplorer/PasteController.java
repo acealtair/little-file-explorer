@@ -3,18 +3,19 @@ package com.martinmimigames.simplefileexplorer;
 import android.view.View;
 
 import java.io.File;
+import java.util.ArrayList;
 
 /** Runs queued copy and move operations from the paste bar. */
 final class PasteController {
     private final MainActivity activity;
-    private boolean cut;
+    private static boolean cut;
 
     PasteController(MainActivity activity) {
         this.activity = activity;
     }
 
     /** what was copied or cut; it stays while the person moves between folders, Recents, Home and viewers */
-    final java.util.ArrayList<File> clipboard = new java.util.ArrayList<>();
+    static final java.util.ArrayList<File> clipboard = new java.util.ArrayList<>();
 
     void setCut(boolean cut) {
         this.cut = cut;
@@ -22,9 +23,37 @@ final class PasteController {
 
     /** takes the current selection onto the clipboard */
     void take(final boolean cutting) {
-        cut = cutting;
-        clipboard.clear();
-        clipboard.addAll(activity.currentSelectedFiles);
+        final ArrayList<File> chosen = new ArrayList<>(activity.currentSelectedFiles);
+        if (activity.archive == null) {
+            cut = cutting;
+            clipboard.clear();
+            clipboard.addAll(chosen);
+            activity.currentState.changeTo(AppState.Mode.PASTE);
+            return;
+        }
+        // from inside an archive: the files are copied out now, since the unpacked folder goes away with the viewer
+        final File store = new File(activity.getCacheDir(), "clipboard");
+        FileOperation.delete(store);
+        store.mkdirs();
+        final ArrayList<File> copies = new ArrayList<>();
+        Operations.run(activity, "Copying", false, progress -> {
+            long total = 0;
+            for (File file : chosen) total += FileOperation.weight(file);
+            progress.total = Math.max(1, total);
+            for (File file : chosen) {
+                if (progress.cancelled) break;
+                progress.label = file.getName();
+                final File target = new File(store, file.getName());
+                FileOperation.copy(file, target);
+                copies.add(target);
+            }
+        }, ok -> {
+            if (!ok) return;
+            cut = false;
+            clipboard.clear();
+            clipboard.addAll(copies);
+            activity.currentState.changeTo(AppState.Mode.PASTE);
+        });
     }
 
     void setup() {

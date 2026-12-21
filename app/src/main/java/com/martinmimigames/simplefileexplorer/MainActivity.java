@@ -180,6 +180,7 @@ public class MainActivity extends Activity {
         setTheme(getCurrentTheme());
 
         setContentView(R.layout.activity_main);
+        applySystemBars();
         if (currentState.theme == AppState.Theme.NATIVE && !wallpaperEnabled) applyNativeLook();
 
         permissionManager = new PermissionManager(this);
@@ -424,6 +425,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        // something copied in another screen (an archive, say) waits here
+        if (!PasteController.clipboard.isEmpty()) currentState.changeTo(AppState.Mode.IDLE);
 
         executor.execute(() -> {
             if (currentState.filePath != null && (RECENTS_PATH.equals(currentState.filePath) || new File(currentState.filePath).exists())) {
@@ -660,6 +663,17 @@ public class MainActivity extends Activity {
         final String ending = n.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
         for (String known : TEXT_ENDINGS) if (known.equals(ending)) return true;
         return false;
+    }
+
+    /** the status bar and the navigation bar take the top bar's and the page's colors */
+    void applySystemBars() {
+        final android.util.TypedValue v = new android.util.TypedValue();
+        int top = 0xFF202020, bottom = 0xFF202020;
+        if (getTheme().resolveAttribute(R.attr.background, v, true) && v.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                && v.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) bottom = top = v.data;
+        if (getTheme().resolveAttribute(R.attr.topbarbg, v, true) && v.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                && v.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) top = v.data;
+        SystemBars.color(this, top, bottom);
     }
 
     /** the viewer shows the pictures of the folder; from Recents it shows the pictures of Recents instead */

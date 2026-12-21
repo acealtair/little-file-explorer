@@ -93,7 +93,10 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             }
         }
         final File dir = opened.getParentFile();
-        if (given == null && dir != null && !opened.getPath().startsWith(getCacheDir().getPath())) {
+        final String cache = getCacheDir().getPath();
+        // incoming copies from other apps are shown alone; an archive's unpacked folder is a folder like any other
+        final boolean copy = opened.getPath().startsWith(cache) && !opened.getPath().startsWith(cache + "/manager/");
+        if (given == null && dir != null && !copy) {
             File[] list = dir.listFiles();
             if (list != null) {
                 // same order as the folder shows them
@@ -110,6 +113,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             start = files.size() - 1;
         }
         buildUi();
+        SystemBars.color(this, 0xFF000000, 0xFF000000);
         stage.setCount(files.size());
         final int first = start;
         stage.post(() -> stage.show(first));
@@ -188,6 +192,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         fade.setDuration(150);
         bar.startAnimation(fade);
         bar.setVisibility(show ? View.VISIBLE : View.GONE);
+        SystemBars.hide(this, !show);
     }
 
     @Override
