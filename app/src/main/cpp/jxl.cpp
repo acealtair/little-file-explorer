@@ -39,7 +39,12 @@ static int decode(const unsigned char *data, size_t n, int wantPixels, int *w, i
         && JxlDecoderSetInput(dec, data, n) == JXL_DEC_SUCCESS) {
         JxlColorEncoding srgb;
         JxlDecoderCloseInput(dec);
-        JxlColorEncodingSetToSRGB(&srgb, JXL_FALSE);
+        memset(&srgb, 0, sizeof(srgb));
+        srgb.color_space = JXL_COLOR_SPACE_RGB;
+        srgb.white_point = JXL_WHITE_POINT_D65;
+        srgb.primaries = JXL_PRIMARIES_SRGB;
+        srgb.transfer_function = JXL_TRANSFER_FUNCTION_SRGB;
+        srgb.rendering_intent = JXL_RENDERING_INTENT_PERCEPTUAL;
         JxlDecoderSetPreferredColorProfile(dec, &srgb);
         for (;;) {
             JxlDecoderStatus st = JxlDecoderProcessInput(dec);
