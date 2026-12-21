@@ -168,11 +168,11 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             side.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
             side.addView(icon(IconDrawable.MENU, v -> menu()), new LinearLayout.LayoutParams(dp(52), dp(52)));
             bar = side;
+            root.removeView(stage);
             final LinearLayout split = new LinearLayout(this);
             split.setBackgroundColor(0xFF000000);
             split.addView(side, new LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT));
             split.addView(stage, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-            root.removeView(stage);
             setContentView(split);
             return;
         }
