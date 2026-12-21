@@ -157,6 +157,10 @@ final class ImageStage extends View {
     void show(final int i) {
         if (comic) {
             index = i;
+            if (getWidth() == 0) {
+                pendingShow = i; // placed once the size is known
+                return;
+            }
             cScrollY = pageTop(i);
             clampComic();
             host.indexChanged(i);
@@ -178,10 +182,12 @@ final class ImageStage extends View {
         if (comic) {
             final Page p = host.page(i);
             if (p != null && p.bmp != null && !p.failed) {
-                final float before = pageHeight(i);
+                // whatever changes size, the reader stays on the same spot of the same page
+                final int anchor = pageAt(cScrollY);
+                final float within = (cScrollY - pageTop(anchor)) / Math.max(1f, pageHeight(anchor));
                 learn(i, (float) p.fullH / p.fullW);
-                // a page above the screen changing size must not move what is being read
-                if (pageTop(i) + before <= cScrollY) cScrollY += pageHeight(i) - before;
+                cScrollY = pageTop(anchor) + within * pageHeight(anchor);
+                clampComic();
                 updateWindow();
             }
             invalidate();
@@ -236,6 +242,12 @@ final class ImageStage extends View {
             if (oldw > 0) {
                 cScrollX = cScrollX * w / oldw;
                 cScrollY = cScrollY * w / oldw;
+            }
+            if (pendingShow >= 0 && w > 0) {
+                final int at = pendingShow;
+                pendingShow = -1;
+                post(() -> show(at));
+                return;
             }
             clampComic();
             post(this::checkComicIndex);
@@ -481,7 +493,6 @@ final class ImageStage extends View {
 
     private boolean comic;
     private float cScrollX, cScrollY, cZoom = 1f;
-    private final java.util.HashMap<Integer, Float> aspects = new java.util.HashMap<>();
     private android.widget.Scroller scroller;
     private ScaleGestureDetector comicPinch;
     private final Paint blank = new Paint();
@@ -545,37 +556,68 @@ final class ImageStage extends View {
         checkComicIndex();
     }
 
-    private float aspect(final int i) {
-        final Float known = aspects.get(i);
-        if (known != null) return known;
-        // pages not seen yet get one fixed guess (the first page measured): a guess that kept changing would
-        // move every unseen page, and with hundreds above the reader, the whole screen with them
-        return guess;
-    }
-
+    // heights are kept as page aspect ratios in plain arrays: positions are then a lookup, not a walk over every page
+    private float[] aspectOf = new float[0];
+    private float[] topsOf = new float[1]; // topsOf[i]: height of everything above page i, in widths
+    private boolean topsDirty = true;
     private float guess = 1.4f;
     private boolean guessed;
+    private int pendingShow = -1;
+    private int lastFirst = -1, lastLast = -1;
+    boolean shading = true;
 
+    private void ensureTops() {
+        if (aspectOf.length != count) {
+            final float[] next = new float[count];
+            java.util.Arrays.fill(next, 0f);
+            System.arraycopy(aspectOf, 0, next, 0, Math.min(aspectOf.length, count));
+            aspectOf = next;
+            topsDirty = true;
+        }
+        if (!topsDirty && topsOf.length == count + 1) return;
+        topsOf = new float[count + 1];
+        for (int i = 0; i < count; i++) topsOf[i + 1] = topsOf[i] + (aspectOf[i] > 0 ? aspectOf[i] : guess);
+        topsDirty = false;
+    }
+
+    /** a page's real shape became known; pages not seen yet all share one fixed guess (the first shape seen) */
     private void learn(final int i, final float aspect) {
-        aspects.put(i, aspect);
+        ensureTops();
+        if (i < 0 || i >= count || aspectOf[i] == aspect) return;
         if (!guessed) {
             guessed = true;
             guess = aspect;
+            topsDirty = true;
+            ensureTops();
         }
+        aspectOf[i] = aspect;
+        topsDirty = true;
     }
 
     private float pageHeight(final int i) {
-        return aspect(i) * getWidth() * cZoom;
+        ensureTops();
+        return (topsOf[i + 1] - topsOf[i]) * getWidth() * cZoom;
     }
 
     private float pageTop(final int i) {
-        float top = 0;
-        for (int k = 0; k < i; k++) top += pageHeight(k);
-        return top;
+        ensureTops();
+        return topsOf[Math.max(0, Math.min(count, i))] * getWidth() * cZoom;
     }
 
     private float totalHeight() {
         return pageTop(count);
+    }
+
+    /** the page that holds this height (binary search) */
+    private int pageAt(final float y) {
+        ensureTops();
+        final float units = y / Math.max(1f, getWidth() * cZoom);
+        int lo = 0, hi = Math.max(0, count - 1);
+        while (lo < hi) {
+            final int mid = (lo + hi + 1) >>> 1;
+            if (topsOf[mid] <= units) lo = mid; else hi = mid - 1;
+        }
+        return lo;
     }
 
     private void clampComic() {
@@ -594,31 +636,20 @@ final class ImageStage extends View {
         checkComicIndex();
     }
 
-    /** the page in the middle of the screen is the current one */
     private void updateWindow() {
-        final int h = getHeight();
-        float top = -cScrollY;
-        int first = -1, last = 0;
-        for (int i = 0; i < count && top < h; i++) {
-            final float ph = pageHeight(i);
-            if (top + ph > 0) {
-                if (first < 0) first = i;
-                last = i;
-            }
-            top += ph;
-        }
-        host.wantRange(Math.max(0, first), last);
+        if (count == 0) return;
+        final int first = pageAt(cScrollY), last = pageAt(cScrollY + getHeight());
+        if (first == lastFirst && last == lastLast) return; // only when the pages on screen change
+        lastFirst = first;
+        lastLast = last;
+        host.wantRange(first, last);
     }
 
+    /** the page in the middle of the screen is the current one */
     private void checkComicIndex() {
+        if (count == 0 || getWidth() == 0) return;
         updateWindow();
-        final float mid = cScrollY + getHeight() / 2f;
-        float top = 0;
-        int found = Math.max(0, count - 1);
-        for (int i = 0; i < count; i++) {
-            top += pageHeight(i);
-            if (mid < top) { found = i; break; }
-        }
+        final int found = pageAt(cScrollY + getHeight() / 2f);
         if (found != index) {
             index = found;
             host.indexChanged(found);
@@ -626,31 +657,30 @@ final class ImageStage extends View {
     }
 
     private void drawComic(final Canvas canvas) {
+        if (count == 0) return;
         final int w = getWidth(), h = getHeight();
-        float top = -cScrollY;
-        for (int i = 0; i < count && top < h; i++) {
+        final int first = pageAt(cScrollY);
+        float top = pageTop(first) - cScrollY;
+        for (int i = first; i < count && top < h; i++) {
             final float ph = pageHeight(i);
-            if (top + ph > 0) {
-                final Page p = host.page(i);
-                if (p != null && p.bmp != null && !p.failed) {
-                    learn(i, (float) p.fullH / p.fullW);
-                    matrix.reset();
-                    matrix.postScale(w * cZoom / p.bmp.getWidth(), ph / p.bmp.getHeight());
-                    matrix.postTranslate(-cScrollX, top);
-                    canvas.drawBitmap(p.bmp, matrix, paint);
-                } else {
-                    // not loaded (or not readable): an empty page of the guessed size
-                    canvas.drawRect(-cScrollX, top, w * cZoom - cScrollX, top + ph, blank);
-                    textPaint.setColor(0xFF777777);
-                    textPaint.setAlpha(255);
-                    textPaint.setTextAlign(Paint.Align.CENTER);
-                    textPaint.setTextSize(getResources().getDisplayMetrics().density * 16);
-                    canvas.drawText(p != null && p.failed ? "Cannot show this file as an image" : String.valueOf(i + 1),
-                            w / 2f - cScrollX, top + Math.min(ph, h) / 2f, textPaint);
-                }
+            final Page p = host.page(i);
+            if (p != null && p.bmp != null && !p.failed) {
+                matrix.reset();
+                matrix.postScale(w * cZoom / p.bmp.getWidth(), ph / p.bmp.getHeight());
+                matrix.postTranslate(-cScrollX, top);
+                canvas.drawBitmap(p.bmp, matrix, paint);
+            } else {
+                // not loaded (or not readable): an empty page of the guessed size
+                canvas.drawRect(-cScrollX, top, w * cZoom - cScrollX, top + ph, blank);
+                textPaint.setColor(0xFF777777);
+                textPaint.setAlpha(255);
+                textPaint.setTextAlign(Paint.Align.CENTER);
+                textPaint.setTextSize(getResources().getDisplayMetrics().density * 16);
+                canvas.drawText(p != null && p.failed ? "Cannot show this file as an image" : String.valueOf(i + 1),
+                        w / 2f - cScrollX, top + Math.min(ph, h) / 2f, textPaint);
             }
-            // the pages that are not the one being read sit a little darker
-            if (i != index && top + ph > 0) canvas.drawRect(-cScrollX, top, w * cZoom - cScrollX, top + ph, shade);
+            // while the side column is shown the other pages sit a little darker, marking the one it talks about
+            if (shading && i != index) canvas.drawRect(-cScrollX, top, w * cZoom - cScrollX, top + ph, shade);
             top += ph;
         }
         if (strip != null) strip.postInvalidate();

@@ -242,6 +242,8 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         fade.setDuration(150);
         bar.startAnimation(fade);
         bar.setVisibility(show ? View.VISIBLE : View.GONE);
+        stage.shading = show;
+        stage.invalidate();
         SystemBars.hide(this, !show);
     }
 
