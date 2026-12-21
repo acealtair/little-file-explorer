@@ -15,23 +15,26 @@ jobs:
         run: |
           git clone --depth 1 --branch v0.8.2 --recurse-submodules --shallow-submodules https://github.com/libjxl/libjxl.git || git clone --depth 1 --branch v0.8.2 https://github.com/libjxl/libjxl.git
           cd libjxl && ls third_party/highway third_party/brotli third_party/skcms | head -20
-      - name: Configure for ARMv5 (continue on failure)
+      - name: Configure for ARMv5 with modern clang on the old sysroot
         continue-on-error: true
         run: |
+          clang --version | head -1
+          NDK=$PWD/android-ndk-r10e
+          SR=$NDK/platforms/android-3/arch-arm
+          GX=$NDK/sources/cxx-stl/gnu-libstdc++/4.9
+          F="--target=armv5te-linux-androideabi -march=armv5te -mfloat-abi=soft --sysroot=$SR -fPIC -O2 -isystem $GX/include -isystem $GX/libs/armeabi/include -DHWY_COMPILE_ONLY_EMU128"
           mkdir build && cd build
-          TC=$PWD/../tc/bin/arm-linux-androideabi
           cmake ../libjxl -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=arm \
-            -DCMAKE_C_COMPILER=${TC}-gcc -DCMAKE_CXX_COMPILER=${TC}-g++ \
-            -DCMAKE_C_FLAGS="-march=armv5te -mfloat-abi=soft -fPIC -O2" \
-            -DCMAKE_CXX_FLAGS="-march=armv5te -mfloat-abi=soft -fPIC -O2" \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+            -DCMAKE_C_FLAGS="$F" -DCMAKE_CXX_FLAGS="$F -nostdinc++ -std=c++11" \
             -DBUILD_TESTING=OFF -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
             -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF \
             -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_VIEWERS=OFF -DJPEGXL_ENABLE_JPEGLI=OFF \
             -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_FORCE_SYSTEM_BROTLI=OFF -DJPEGXL_STATIC=ON -DJPEGXL_ENABLE_SKCMS=ON \
-            -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 2>&1 | tail -40
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 2>&1 | tail -25
       - name: Build decoder (continue on failure)
         continue-on-error: true
         run: |
           cd build
-          make -j4 jxl_dec 2>&1 | grep -E "error|Error|\*\*\*" | head -30
+          make -k -j4 jxl_dec 2>&1 | grep -E "error|\*\*\*|No rule" | head -30
           find . -name "*.a" -exec ls -l {} \;
