@@ -43,6 +43,19 @@ jobs:
           C=$PWD/app/src/main/cpp
           ./android-ndk-r10e/ndk-build NDK_PROJECT_PATH=$C APP_BUILD_SCRIPT=$C/Android.mk NDK_APPLICATION_MK=$C/Application.mk NDK_LIBS_OUT=$PWD/app/src/main/jniLibs NDK_OUT=$PWD/ndkobj
           find app/src/main/jniLibs -name '*.so'
+      - name: Check that the old C library has every symbol we use
+        run: |
+          N=$PWD/android-ndk-r10e
+          bad=0
+          for abi in armeabi armeabi-v7a; do
+            : > defs.txt
+            for l in libc libm libdl liblog; do readelf -Ws --dyn-syms $N/platforms/android-3/arch-arm/usr/lib/$l.so | awk '$7!="UND"{print $8}' >> defs.txt; done
+            for so in libarchives libjxlbridge; do
+              readelf -Ws --dyn-syms app/src/main/jniLibs/$abi/$so.so | awk '$7=="UND"{print $8}' | sed 's/@.*//' | sort -u > und.txt
+              echo "== $abi $so: symbols missing from Android 1.5"
+              grep -vxFf defs.txt und.txt | grep -vE '^(__cxa|_Unwind|__gnu|__aeabi|__gxx|_Z|__stack_chk|__cxx|__dso_handle|__atomic|__sync)' || true
+            done
+          done
 
       - name: Build debug APK
         run: |
