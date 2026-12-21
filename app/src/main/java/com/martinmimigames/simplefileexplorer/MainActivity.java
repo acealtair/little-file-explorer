@@ -698,6 +698,7 @@ public class MainActivity extends Activity {
         // the order the folder shows right now, not what was last saved
         intent.putExtra("sort", currentState.sortMode);
         intent.putExtra("transition", galleryTransition);
+        intent.putExtra("haptics", hapticsEnabled);
         return intent;
     }
 

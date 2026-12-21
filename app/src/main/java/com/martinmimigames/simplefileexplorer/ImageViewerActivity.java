@@ -172,23 +172,25 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             side.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1f));
             side.addView(icon(IconDrawable.MENU, v -> menu()), new LinearLayout.LayoutParams(dp(52), dp(52)));
             // the column, then the scrollbar against its right edge
-            final LinearLayout column = new LinearLayout(this);
+            final FrameLayout column = new FrameLayout(this);
             column.setBackgroundColor(barColor);
-            column.addView(side, new LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT));
+            column.addView(side, new FrameLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT));
             final com.martinmimigames.simplefileexplorer.view.ScrollStrip strip =
                     new com.martinmimigames.simplefileexplorer.view.ScrollStrip(this, foreground);
             strip.attach(new com.martinmimigames.simplefileexplorer.view.ScrollStrip.Source() {
                 @Override public float position() { return stage.comicPosition(); }
                 @Override public float span() { return stage.comicSpan(); }
                 @Override public void seek(final float position) { stage.comicSeek(position); }
+                @Override public int page() { return stage.index(); }
             });
+            strip.setHaptics(getIntent().getBooleanExtra("haptics", true));
             stage.strip = strip;
-            column.addView(strip, new LinearLayout.LayoutParams(dp(14), ViewGroup.LayoutParams.MATCH_PARENT));
+            column.addView(strip, new FrameLayout.LayoutParams(dp(14), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT));
             bar = column;
             root.removeView(stage);
             final LinearLayout split = new LinearLayout(this);
             split.setBackgroundColor(0xFF000000);
-            split.addView(column, new LinearLayout.LayoutParams(dp(66), ViewGroup.LayoutParams.MATCH_PARENT));
+            split.addView(column, new LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT));
             split.addView(stage, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
             setContentView(split);
             return;

@@ -13,6 +13,7 @@ public final class ScrollStrip extends View {
         float position(); // 0..1, where the top of the screen is
         float span();     // 0..1, how much of the whole fits on screen
         void seek(float position);
+        int page(); // which page is current, to tick as the drag passes pages
     }
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -29,6 +30,12 @@ public final class ScrollStrip extends View {
     }
 
     private boolean dragging;
+    private int lastPage = -1;
+    private boolean haptics;
+
+    public void setHaptics(final boolean on) {
+        haptics = on;
+    }
 
     @Override
     protected void onDraw(final Canvas canvas) {
@@ -53,6 +60,12 @@ public final class ScrollStrip extends View {
         final float thumb = Math.max(36f * getResources().getDisplayMetrics().density, h * span);
         final float f = (e.getY() - thumb / 2f) / Math.max(1f, h - thumb);
         source.seek(Math.max(0f, Math.min(1f, f)) * (1f - span));
+        final int page = source.page();
+        if (page != lastPage) {
+            if (lastPage >= 0 && haptics && dragging) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+            lastPage = page;
+        }
+        if (!dragging) lastPage = -1;
         invalidate();
         return true;
     }

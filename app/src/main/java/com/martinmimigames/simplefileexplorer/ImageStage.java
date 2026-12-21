@@ -179,7 +179,7 @@ final class ImageStage extends View {
             final Page p = host.page(i);
             if (p != null && p.bmp != null && !p.failed) {
                 final float before = pageHeight(i);
-                aspects.put(i, (float) p.fullH / p.fullW);
+                learn(i, (float) p.fullH / p.fullW);
                 // a page above the screen changing size must not move what is being read
                 if (pageTop(i) + before <= cScrollY) cScrollY += pageHeight(i) - before;
                 updateWindow();
@@ -238,6 +238,7 @@ final class ImageStage extends View {
                 cScrollY = cScrollY * w / oldw;
             }
             clampComic();
+            post(this::checkComicIndex);
             return;
         }
         fitted = false;
@@ -547,10 +548,20 @@ final class ImageStage extends View {
     private float aspect(final int i) {
         final Float known = aspects.get(i);
         if (known != null) return known;
-        if (aspects.isEmpty()) return 1.4f;
-        float sum = 0;
-        for (Float a : aspects.values()) sum += a;
-        return sum / aspects.size(); // pages not seen yet are guessed from the ones that were
+        // pages not seen yet get one fixed guess (the first page measured): a guess that kept changing would
+        // move every unseen page, and with hundreds above the reader, the whole screen with them
+        return guess;
+    }
+
+    private float guess = 1.4f;
+    private boolean guessed;
+
+    private void learn(final int i, final float aspect) {
+        aspects.put(i, aspect);
+        if (!guessed) {
+            guessed = true;
+            guess = aspect;
+        }
     }
 
     private float pageHeight(final int i) {
@@ -622,7 +633,7 @@ final class ImageStage extends View {
             if (top + ph > 0) {
                 final Page p = host.page(i);
                 if (p != null && p.bmp != null && !p.failed) {
-                    aspects.put(i, (float) p.fullH / p.fullW);
+                    learn(i, (float) p.fullH / p.fullW);
                     matrix.reset();
                     matrix.postScale(w * cZoom / p.bmp.getWidth(), ph / p.bmp.getHeight());
                     matrix.postTranslate(-cScrollX, top);
