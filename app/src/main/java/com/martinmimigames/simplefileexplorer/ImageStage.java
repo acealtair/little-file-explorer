@@ -109,6 +109,7 @@ final class ImageStage extends View {
         }
     }
 
+    boolean swipeAnimation = true;
     private int glideId;
 
     /** moves from one zoom state to another over a short moment (a touch cancels it) */
@@ -383,7 +384,7 @@ final class ImageStage extends View {
         post(new Runnable() {
             @Override
             public void run() {
-                final float t = Math.min(1f, (System.currentTimeMillis() - start) / 180f);
+                final float t = Math.min(1f, (System.currentTimeMillis() - start) / (swipeAnimation ? 180f : 1f));
                 final float eased = 1f - (1f - t) * (1f - t);
                 dragX = from + (to - from) * eased;
                 invalidate();

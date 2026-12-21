@@ -26,6 +26,7 @@ import android.view.View;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
 import android.view.animation.TranslateAnimation;
+import android.widget.CheckBox;
 import android.widget.*;
 import com.martinmimigames.simplefileexplorer.layout.DeleteConfirmationDialogContainer;
 import com.martinmimigames.simplefileexplorer.layout.DetailsDialogContainer;
@@ -73,6 +74,7 @@ public class MainActivity extends Activity {
     boolean roundedCorners = true;
     volatile boolean hapticsEnabled = true;
     volatile boolean thumbnailsEnabled = true;
+    volatile boolean galleryAnimation = true;
     Thumbnails thumbnails;
     final FileIconProvider iconProvider;
     final DialogManager dialogs;
@@ -158,6 +160,7 @@ public class MainActivity extends Activity {
         roundedCorners = save.getBoolean(Preferences.ROUNDED_KEY, true);
         hapticsEnabled = save.getBoolean(Preferences.HAPTICS_KEY, true);
         thumbnailsEnabled = save.getBoolean(Preferences.THUMBNAILS_KEY, true);
+        galleryAnimation = save.getBoolean(Preferences.GALLERY_ANIM_KEY, true);
         thumbnails = new Thumbnails(this);
         RootShell.enabled = rootEnabled;
         archives.cleanCache();
@@ -462,6 +465,7 @@ public class MainActivity extends Activity {
         saveEditor.putBoolean(Preferences.ROUNDED_KEY, roundedCorners);
         saveEditor.putBoolean(Preferences.HAPTICS_KEY, hapticsEnabled);
         saveEditor.putBoolean(Preferences.THUMBNAILS_KEY, thumbnailsEnabled);
+        saveEditor.putBoolean(Preferences.GALLERY_ANIM_KEY, galleryAnimation);
         putTabs(saveEditor);
         putBookmarks(saveEditor);
 
@@ -665,6 +669,12 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    /** a check box: the platform's in the system theme, a flat one everywhere else */
+    CheckBox newCheck() {
+        return currentState.theme == AppState.Theme.NATIVE ? new CheckBox(this)
+                : new com.martinmimigames.simplefileexplorer.view.FlatCheck(this, foregroundColor());
+    }
+
     /** the status bar and the navigation bar take the top bar's and the page's colors */
     void applySystemBars() {
         final android.util.TypedValue v = new android.util.TypedValue();
@@ -684,6 +694,9 @@ public class MainActivity extends Activity {
             for (final File f : directoryAdapter.getEntries()) if (ImageViewerActivity.isImage(f)) paths.add(f.getPath());
             intent.putExtra("files", paths.toArray(new String[0]));
         }
+        // the order the folder shows right now, not what was last saved
+        intent.putExtra("sort", currentState.sortMode);
+        intent.putExtra("swipeAnimation", galleryAnimation);
         return intent;
     }
 

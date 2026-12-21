@@ -19,6 +19,7 @@ final class Preferences {
     static final String ROUNDED_KEY = "rounded_tiles";
     static final String HAPTICS_KEY = "haptics";
     static final String THUMBNAILS_KEY = "thumbnails";
+    static final String GALLERY_ANIM_KEY = "gallery_animation";
     static final String ROOT_KEY = "root_enabled";
     static final String THEME_KEY = "theme7";
 

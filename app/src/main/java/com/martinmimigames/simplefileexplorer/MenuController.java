@@ -39,7 +39,7 @@ final class MenuController {
     }
 
     private View toggleRow(String text, boolean checked, BoolAction action) {
-        final CheckBox box = new CheckBox(activity);
+        final CheckBox box = activity.newCheck();
         box.setChecked(checked);
         box.setClickable(false);
         box.setFocusable(false);
@@ -151,6 +151,7 @@ final class MenuController {
             activity.roundedCorners = value;
             activity.homePage.build();
         }));
+        activity.addListRow(list, toggleRow("Image viewer swipe animation", activity.galleryAnimation, value -> activity.galleryAnimation = value));
         activity.addListRow(list, toggleRow("Thumbnails (images, apk icons)", activity.thumbnailsEnabled, value -> {
             activity.thumbnailsEnabled = value;
             activity.directoryAdapter.notifyDataSetChanged();
@@ -434,7 +435,7 @@ final class MenuController {
             line.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f));
             for (int col = 0; col < 3; col++) {
                 final int index = row * 3 + col;
-                final CheckBox check = new CheckBox(activity);
+                final CheckBox check = activity.newCheck();
                 check.setChecked((start & (1 << (8 - index))) != 0);
                 check.setOnCheckedChangeListener((b, checked) -> update.run());
                 boxes[index] = check;
@@ -447,7 +448,7 @@ final class MenuController {
         }
         box.addView(modeText);
 
-        final CheckBox recursive = new CheckBox(activity);
+        final CheckBox recursive = activity.newCheck();
         recursive.setText("Include folder contents");
         boolean anyFolder = false;
         for (File file : files) if (file.isDirectory()) anyFolder = true;

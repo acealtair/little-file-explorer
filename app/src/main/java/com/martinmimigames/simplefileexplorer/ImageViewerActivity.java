@@ -100,8 +100,9 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             File[] list = dir.listFiles();
             if (list != null) {
                 // same order as the folder shows them
-                final int mode = getSharedPreferences(getPackageName(), MODE_PRIVATE)
+                final int saved = getSharedPreferences(getPackageName(), MODE_PRIVATE)
                         .getInt(Preferences.SORT_MODE_KEY, AppState.Sort.NAME_UP);
+                final int mode = getIntent().getIntExtra("sort", saved);
                 list = DirectoryController.sortFiles(list, mode >= 0 && mode < AppState.Sort.COUNT ? mode : AppState.Sort.NAME_UP, false);
                 for (File f : list) if (f.isFile() && isImage(f)) files.add(f);
             }
@@ -113,6 +114,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             start = files.size() - 1;
         }
         buildUi();
+        stage.swipeAnimation = getIntent().getBooleanExtra("swipeAnimation", getSharedPreferences(getPackageName(), MODE_PRIVATE).getBoolean(Preferences.GALLERY_ANIM_KEY, true));
         SystemBars.color(this, 0xFF000000, 0xFF000000);
         stage.setCount(files.size());
         final int first = start;
