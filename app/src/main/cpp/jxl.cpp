@@ -134,3 +134,8 @@ extern "C" unsigned long getauxval(unsigned long) { return 0; }
 /* the library was compiled with sized deallocation, which this old C++ runtime does not provide */
 void operator delete(void *p, size_t) noexcept { ::operator delete(p); }
 void operator delete[](void *p, size_t) noexcept { ::operator delete[](p); }
+
+/* used by bounds-checked at() calls in the library; the old runtime lacks it, and an out-of-range index is a bug anyway */
+namespace std {
+void __throw_out_of_range_fmt(const char *, ...) { abort(); }
+}
