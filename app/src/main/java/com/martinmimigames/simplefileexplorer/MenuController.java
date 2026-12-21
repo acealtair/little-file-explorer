@@ -151,12 +151,19 @@ final class MenuController {
             activity.roundedCorners = value;
             activity.homePage.build();
         }));
-        final String[] transitions = {"None", "Slide", "Fade", "Zoom", "Depth", "Cube", "Flip", "Fan", "Parallax", "Shrink",
-                "Accordion", "Zoom through", "Tilt", "Bounce"};
-        final TextView transitionRow = activity.newListRow("Image viewer transition: " + transitions[activity.galleryTransition % transitions.length]);
+        final String[] transitions = {"None", "Slide", "Zoom", "Depth", "Flip"};
+        final int[] codes = {0, 1, 3, 4, 6}; // what the viewer's drawing knows them as
+        int shown = 1;
+        for (int i = 0; i < codes.length; i++) if (codes[i] == activity.galleryTransition) shown = i;
+        final int[] at = {shown};
+        final TextView transitionRow = activity.newListRow("Image viewer transition: " + transitions[at[0]]);
         transitionRow.setOnClickListener(v -> {
-            activity.galleryTransition = (activity.galleryTransition + 1) % transitions.length;
-            transitionRow.setText("Image viewer transition: " + transitions[activity.galleryTransition]);
+            at[0] = (at[0] + 1) % transitions.length;
+            activity.galleryTransition = codes[at[0]];
+            transitionRow.setText("Image viewer transition: " + transitions[at[0]]);
+            // written now, so a viewer opened from any screen sees it
+            activity.getSharedPreferences(activity.getPackageName(), android.content.Context.MODE_PRIVATE).edit()
+                    .putInt(Preferences.GALLERY_ANIM_KEY, activity.galleryTransition).apply();
         });
         activity.addListRow(list, transitionRow);
         activity.addListRow(list, toggleRow("Thumbnails (images, apk icons)", activity.thumbnailsEnabled, value -> {

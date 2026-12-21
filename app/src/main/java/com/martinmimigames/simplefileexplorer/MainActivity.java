@@ -428,6 +428,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        galleryTransition = getSharedPreferences(getPackageName(), MODE_PRIVATE).getInt(Preferences.GALLERY_ANIM_KEY, galleryTransition);
         // something copied in another screen (an archive, say) waits here
         if (!PasteController.clipboard.isEmpty()) currentState.changeTo(AppState.Mode.IDLE);
 
