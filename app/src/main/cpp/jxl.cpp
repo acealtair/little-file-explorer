@@ -122,3 +122,6 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_martinmimigames_simplefileexplorer_N
     free(data);
     return (jlong) (long) a;
 }
+
+/* the CPU-feature probe of the vector library; plain code is used everywhere, so report nothing */
+extern "C" unsigned long getauxval(unsigned long) { return 0; }

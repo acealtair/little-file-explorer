@@ -34,7 +34,7 @@ jobs:
           path: |
             app/src/main/cpp/jxllibs
             app/src/main/cpp/jxlheaders
-          key: jxl-${{ hashFiles('tools/build-jxl.sh', 'tools/jxl-shim.h') }}
+          key: jxl-${{ hashFiles('tools/build-jxl.sh', 'tools/jxl-shim.h', 'tools/stubinc/sys/auxv.h') }}
       - name: Build the JPEG XL decoder
         if: steps.jxlcache.outputs.cache-hit != 'true'
         run: ./tools/build-jxl.sh

@@ -14,7 +14,7 @@ cp libjxl/lib/include/jxl/*.h "$OUT/jxlheaders/jxl/"
 build() {
   abi="$1"; target="$2"; platform="$3"; arch="$4"; flags="$5"
   SR="$NDK/platforms/$platform/arch-$arch"
-  F="--target=$target $flags --sysroot=$SR -fPIC -O2 -isystem $GX/include -isystem $GX/libs/$abi/include -DHWY_COMPILE_ONLY_EMU128 -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS -include $SHIM"
+  F="--target=$target $flags --sysroot=$SR -fPIC -O2 -isystem $GX/include -isystem $GX/libs/$abi/include -DHWY_COMPILE_ONLY_EMU128 -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS -isystem $PWD/tools/stubinc -include $SHIM"
   mkdir -p "build-jxl-$abi"
   (cd "build-jxl-$abi" && cmake ../libjxl -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR="$arch" \
     -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
