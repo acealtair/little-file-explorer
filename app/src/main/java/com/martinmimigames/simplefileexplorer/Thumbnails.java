@@ -103,13 +103,23 @@ final class Thumbnails {
             }
         }
         final int[] webp = ending(file).equals("webp") ? NativeArchives.webpInfo(file) : null;
-        if (webp != null) {
+        if (webp != null && webp.length > 2 && webp[2] != 0) {
+            // animated: the first frame
+            final ImageStage.Page page = Animations.open(file);
+            if (page != null) {
+                if (page.anim != null) {
+                    page.anim.step();
+                    page.anim.close();
+                }
+                source = page.bmp;
+            }
+        } else if (webp != null) {
             // decoded straight to about the thumbnail size
             final float scale = Math.min(1f, (float) size / Math.min(webp[0], webp[1]));
             source = NativeArchives.webp(file, 0, 0, webp[0], webp[1],
                     Math.max(1, Math.round(webp[0] * scale)), Math.max(1, Math.round(webp[1] * scale)));
         }
-        if (source == null && webp == null && avifSize == null) {
+        if (source == null && (webp == null || webp[2] == 0) && avifSize == null) {
             final BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(file.getPath(), bounds);
