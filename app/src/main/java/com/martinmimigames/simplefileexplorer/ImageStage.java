@@ -48,6 +48,9 @@ final class ImageStage extends View {
         void indexChanged(int index);
 
         void wantDetail(int index, Rect region, int sample);
+
+        /** comic mode: these pages are on screen, so they have to be loaded (the host loads a little around them too) */
+        void wantRange(int first, int last);
     }
 
     private final Host host;
@@ -157,6 +160,7 @@ final class ImageStage extends View {
             cScrollY = pageTop(i);
             clampComic();
             host.indexChanged(i);
+            updateWindow();
             invalidate();
             return;
         }
@@ -178,6 +182,7 @@ final class ImageStage extends View {
                 aspects.put(i, (float) p.fullH / p.fullW);
                 // a page above the screen changing size must not move what is being read
                 if (pageTop(i) + before <= cScrollY) cScrollY += pageHeight(i) - before;
+                updateWindow();
             }
             invalidate();
             return;
@@ -579,7 +584,23 @@ final class ImageStage extends View {
     }
 
     /** the page in the middle of the screen is the current one */
+    private void updateWindow() {
+        final int h = getHeight();
+        float top = -cScrollY;
+        int first = -1, last = 0;
+        for (int i = 0; i < count && top < h; i++) {
+            final float ph = pageHeight(i);
+            if (top + ph > 0) {
+                if (first < 0) first = i;
+                last = i;
+            }
+            top += ph;
+        }
+        host.wantRange(Math.max(0, first), last);
+    }
+
     private void checkComicIndex() {
+        updateWindow();
         final float mid = cScrollY + getHeight() / 2f;
         float top = 0;
         int found = Math.max(0, count - 1);

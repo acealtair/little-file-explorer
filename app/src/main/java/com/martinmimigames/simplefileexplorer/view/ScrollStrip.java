@@ -28,25 +28,29 @@ public final class ScrollStrip extends View {
         this.source = source;
     }
 
+    private boolean dragging;
+
     @Override
     protected void onDraw(final Canvas canvas) {
         if (source == null) return;
-        paint.setColor((color & 0x00FFFFFF) | 0x30000000);
-        canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+        // the same thumb the file lists have: no track, grey, wider while it is being dragged
+        final float density = getResources().getDisplayMetrics().density;
+        final float width = (dragging ? 7f : 4f) * density;
         final float h = getHeight(), span = Math.max(0.04f, Math.min(1f, source.span()));
-        final float thumb = Math.max(getWidth() * 2f, h * span);
+        final float thumb = Math.max(36f * density, h * span);
         final float top = (h - thumb) * Math.max(0f, Math.min(1f, source.position() / Math.max(0.0001f, 1f - span)));
-        paint.setColor((color & 0x00FFFFFF) | 0xCC000000);
-        final float gap = getWidth() * 0.2f;
-        canvas.drawRoundRect(new RectF(gap, top, getWidth() - gap, top + thumb), getWidth() / 2f, getWidth() / 2f, paint);
+        paint.setColor(dragging ? 0xFFBDBDBD : 0x99A0A0A0);
+        final float right = getWidth() - 2f * density;
+        canvas.drawRoundRect(new RectF(right - width, top, right, top + thumb), width / 2f, width / 2f, paint);
     }
 
     @Override
     public boolean onTouchEvent(final MotionEvent e) {
         if (source == null) return false;
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
+        dragging = e.getActionMasked() != MotionEvent.ACTION_UP && e.getActionMasked() != MotionEvent.ACTION_CANCEL;
         final float h = getHeight(), span = Math.max(0.04f, Math.min(1f, source.span()));
-        final float thumb = Math.max(getWidth() * 2f, h * span);
+        final float thumb = Math.max(36f * getResources().getDisplayMetrics().density, h * span);
         final float f = (e.getY() - thumb / 2f) / Math.max(1f, h - thumb);
         source.seek(Math.max(0f, Math.min(1f, f)) * (1f - span));
         invalidate();

@@ -243,14 +243,33 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         SystemBars.hide(this, !show);
     }
 
+    private int winFirst, winLast;
+
+    /** in the normal viewer the neighbours stay loaded; in comic everything on screen and two more each way */
+    private boolean inWindow(final int i) {
+        return comic ? i >= winFirst - 2 && i <= winLast + 2 : Math.abs(i - stage.index()) <= 1;
+    }
+
+    @Override
+    public void wantRange(final int first, final int last) {
+        winFirst = first;
+        winLast = last;
+        for (int i = first - 2; i <= last + 2; i++) ensure(i);
+        final HashSet<Integer> drop = new HashSet<>();
+        for (Integer key : pages.keySet()) if (!inWindow(key)) drop.add(key);
+        for (Integer key : drop) release(pages.remove(key));
+    }
+
     @Override
     public void indexChanged(final int index) {
-        for (int i = index - 1; i <= index + 1; i++) ensure(i);
-        final HashSet<Integer> drop = new HashSet<>();
-        for (Integer key : pages.keySet()) if (Math.abs(key - index) > 1) drop.add(key);
-        stopAnimation();
-        for (Integer key : drop) release(pages.remove(key));
-        restartAnimation();
+        if (!comic) {
+            for (int i = index - 1; i <= index + 1; i++) ensure(i);
+            final HashSet<Integer> drop = new HashSet<>();
+            for (Integer key : pages.keySet()) if (Math.abs(key - index) > 1) drop.add(key);
+            stopAnimation();
+            for (Integer key : drop) release(pages.remove(key));
+            restartAnimation();
+        }
         if (index >= 0 && index < files.size()) {
             {
                 final String one = "(" + (index + 1) + "/" + files.size() + ")";
@@ -274,11 +293,11 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
                 if (p == null) {
                     final ImageStage.Page bad = new ImageStage.Page();
                     bad.failed = true;
-                    if (Math.abs(i - stage.index()) <= 1) pages.put(i, bad);
+                    if (inWindow(i)) pages.put(i, bad);
                     stage.pageLoaded(i);
                     return;
                 }
-                if (Math.abs(i - stage.index()) <= 1) pages.put(i, p);
+                if (inWindow(i)) pages.put(i, p);
                 else release(p);
                 stage.pageLoaded(i);
                 if (i == stage.index()) restartAnimation();
@@ -308,7 +327,8 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             final android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
             final int screenW = Math.max(dm.widthPixels, dm.heightPixels), screenH = Math.min(dm.widthPixels, dm.heightPixels);
             // the largest reduction that still has full detail when the picture is fitted to the screen
-            final float fitted = Math.max(Math.min((float) screenW / w, (float) screenH / h),
+            // comic pages are as wide as the screen however tall they are
+            final float fitted = comic ? (float) screenH / w : Math.max(Math.min((float) screenW / w, (float) screenH / h),
                     Math.min((float) screenH / w, (float) screenW / h));
             int sample = 1;
             while (sample * 2 <= 1f / fitted) sample *= 2;

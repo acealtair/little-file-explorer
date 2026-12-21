@@ -24,6 +24,7 @@ public final class VerticalText extends TextView {
         canvas.translate(0, getHeight());
         canvas.rotate(-90);
         canvas.translate(getCompoundPaddingLeft(), getExtendedPaddingTop());
+        getPaint().setColor(getCurrentTextColor()); // the layout is drawn directly, so the color is set by hand
         if (getLayout() != null) getLayout().draw(canvas);
         canvas.restore();
     }
