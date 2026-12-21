@@ -113,8 +113,11 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
             files.add(opened);
             start = files.size() - 1;
         }
+        final int chosen = getIntent().getIntExtra("transition", getSharedPreferences(getPackageName(), MODE_PRIVATE).getInt(Preferences.GALLERY_ANIM_KEY, 1));
+        comic = chosen == 14;
         buildUi();
-        stage.transition = getIntent().getIntExtra("transition", getSharedPreferences(getPackageName(), MODE_PRIVATE).getInt(Preferences.GALLERY_ANIM_KEY, 1));
+        stage.transition = chosen;
+        if (comic) stage.setComic(true);
         SystemBars.color(this, 0xFF000000, 0xFF000000);
         stage.setCount(files.size());
         final int first = start;
@@ -139,6 +142,8 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         return fallback;
     }
 
+    private boolean comic;
+
     private void buildUi() {
         foreground = color(R.attr.foreground, color(android.R.attr.textColorPrimary, 0xFFEEEEEE));
         final int barColor = color(R.attr.topbarbg, color(R.attr.background, 0xFF202020)) | 0xFF000000;
@@ -147,6 +152,30 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         stage = new ImageStage(this, this);
         root.addView(stage, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        if (comic) {
+            // reading mode: a narrow side column; the pages take the rest, and all of it when the column is hidden
+            final LinearLayout side = new LinearLayout(this);
+            side.setOrientation(LinearLayout.VERTICAL);
+            side.setGravity(Gravity.CENTER_HORIZONTAL);
+            side.setBackgroundColor(barColor);
+            side.addView(icon(IconDrawable.CLOSE, v -> finish()), new LinearLayout.LayoutParams(dp(52), dp(52)));
+            counter = new TextView(this);
+            counter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            counter.setGravity(Gravity.CENTER);
+            counter.setTextColor((foreground & 0x00FFFFFF) | 0xB0000000);
+            side.addView(counter, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            nameView = new TextView(this); // not shown here, but the viewer keeps it up to date
+            side.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+            side.addView(icon(IconDrawable.MENU, v -> menu()), new LinearLayout.LayoutParams(dp(52), dp(52)));
+            bar = side;
+            final LinearLayout split = new LinearLayout(this);
+            split.setBackgroundColor(0xFF000000);
+            split.addView(side, new LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT));
+            split.addView(stage, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+            root.removeView(stage);
+            setContentView(split);
+            return;
+        }
         final LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBackgroundColor(barColor);
@@ -206,7 +235,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         for (Integer key : drop) release(pages.remove(key));
         restartAnimation();
         if (index >= 0 && index < files.size()) {
-            counter.setText("(" + (index + 1) + "/" + files.size() + ")");
+            counter.setText(comic ? (index + 1) + "\n/\n" + files.size() : "(" + (index + 1) + "/" + files.size() + ")");
             nameView.setText(files.get(index).getName());
         }
     }

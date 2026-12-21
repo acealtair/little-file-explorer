@@ -81,6 +81,10 @@ final class ImageStage extends View {
 
             @Override
             public boolean onDoubleTap(final MotionEvent e) {
+                if (comic) {
+                    zoomComic(cZoom > 1.05f ? 1f : 2.5f, e.getX(), e.getY());
+                    return true;
+                }
                 final Page p = cur();
                 if (p == null) return true;
                 final float fit = fit(p);
@@ -146,6 +150,14 @@ final class ImageStage extends View {
     }
 
     void show(final int i) {
+        if (comic) {
+            index = i;
+            cScrollY = pageTop(i);
+            clampComic();
+            host.indexChanged(i);
+            invalidate();
+            return;
+        }
         index = i;
         dragX = 0;
         clearDetail();
@@ -157,6 +169,17 @@ final class ImageStage extends View {
 
     /** a page finished loading; the current one starts at fit size */
     void pageLoaded(final int i) {
+        if (comic) {
+            final Page p = host.page(i);
+            if (p != null && p.bmp != null && !p.failed) {
+                final float before = pageHeight(i);
+                aspects.put(i, (float) p.fullH / p.fullW);
+                // a page above the screen changing size must not move what is being read
+                if (pageTop(i) + before <= cScrollY) cScrollY += pageHeight(i) - before;
+            }
+            invalidate();
+            return;
+        }
         if (i == index && !fitted) reset();
         invalidate();
     }
@@ -201,6 +224,15 @@ final class ImageStage extends View {
 
     @Override
     protected void onSizeChanged(final int w, final int h, final int oldw, final int oldh) {
+        if (comic) {
+            // the strip is as wide as the screen: when the side bar comes or goes, what is read stays in place
+            if (oldw > 0) {
+                cScrollX = cScrollX * w / oldw;
+                cScrollY = cScrollY * w / oldw;
+            }
+            clampComic();
+            return;
+        }
         fitted = false;
         reset();
     }
@@ -259,6 +291,10 @@ final class ImageStage extends View {
 
     @Override
     protected void onDraw(final Canvas canvas) {
+        if (comic) {
+            drawComic(canvas);
+            return;
+        }
         final int w = getWidth(), h = getHeight();
         final int[] order = {-1, 1, 0}; // the page in the middle goes on top
         for (int d : order) {
@@ -329,6 +365,7 @@ final class ImageStage extends View {
 
     @Override
     public boolean onTouchEvent(final MotionEvent e) {
+        if (comic) return comicTouch(e);
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) glideId++; // before the detector, whose double tap starts a glide
         taps.onTouchEvent(e);
         if (animating) return true;
@@ -430,5 +467,164 @@ final class ImageStage extends View {
                 }
             }
         });
+    }
+
+    // ------------------------------------------------------------ comic mode: one long strip of pages, scrolled vertically
+
+    private boolean comic;
+    private float cScrollX, cScrollY, cZoom = 1f;
+    private final java.util.HashMap<Integer, Float> aspects = new java.util.HashMap<>();
+    private android.widget.Scroller scroller;
+    private ScaleGestureDetector comicPinch;
+    private final Paint blank = new Paint();
+
+    void setComic(final boolean on) {
+        comic = on;
+        if (!on) return;
+        scroller = new android.widget.Scroller(getContext());
+        blank.setColor(0xFF161616);
+        comicPinch = new ScaleGestureDetector(getContext(), new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScale(final ScaleGestureDetector d) {
+                zoomComic(cZoom * d.getScaleFactor(), d.getFocusX(), d.getFocusY());
+                return true;
+            }
+        });
+    }
+
+    private float aspect(final int i) {
+        final Float known = aspects.get(i);
+        if (known != null) return known;
+        if (aspects.isEmpty()) return 1.4f;
+        float sum = 0;
+        for (Float a : aspects.values()) sum += a;
+        return sum / aspects.size(); // pages not seen yet are guessed from the ones that were
+    }
+
+    private float pageHeight(final int i) {
+        return aspect(i) * getWidth() * cZoom;
+    }
+
+    private float pageTop(final int i) {
+        float top = 0;
+        for (int k = 0; k < i; k++) top += pageHeight(k);
+        return top;
+    }
+
+    private float totalHeight() {
+        return pageTop(count);
+    }
+
+    private void clampComic() {
+        cScrollX = Math.max(0, Math.min(cScrollX, getWidth() * (cZoom - 1f)));
+        cScrollY = Math.max(0, Math.min(cScrollY, Math.max(0, totalHeight() - getHeight())));
+    }
+
+    private void zoomComic(final float wanted, final float fx, final float fy) {
+        final float z = Math.max(1f, Math.min(5f, wanted));
+        final float ratio = z / cZoom;
+        cScrollX = (cScrollX + fx) * ratio - fx;
+        cScrollY = (cScrollY + fy) * ratio - fy;
+        cZoom = z;
+        clampComic();
+        invalidate();
+        checkComicIndex();
+    }
+
+    /** the page in the middle of the screen is the current one */
+    private void checkComicIndex() {
+        final float mid = cScrollY + getHeight() / 2f;
+        float top = 0;
+        int found = Math.max(0, count - 1);
+        for (int i = 0; i < count; i++) {
+            top += pageHeight(i);
+            if (mid < top) { found = i; break; }
+        }
+        if (found != index) {
+            index = found;
+            host.indexChanged(found);
+        }
+    }
+
+    private void drawComic(final Canvas canvas) {
+        final int w = getWidth(), h = getHeight();
+        float top = -cScrollY;
+        for (int i = 0; i < count && top < h; i++) {
+            final float ph = pageHeight(i);
+            if (top + ph > 0) {
+                final Page p = host.page(i);
+                if (p != null && p.bmp != null && !p.failed) {
+                    aspects.put(i, (float) p.fullH / p.fullW);
+                    matrix.reset();
+                    matrix.postScale(w * cZoom / p.bmp.getWidth(), ph / p.bmp.getHeight());
+                    matrix.postTranslate(-cScrollX, top);
+                    canvas.drawBitmap(p.bmp, matrix, paint);
+                } else {
+                    // not loaded (or not readable): an empty page of the guessed size
+                    canvas.drawRect(-cScrollX, top, w * cZoom - cScrollX, top + ph, blank);
+                    textPaint.setColor(0xFF777777);
+                    textPaint.setAlpha(255);
+                    textPaint.setTextAlign(Paint.Align.CENTER);
+                    textPaint.setTextSize(getResources().getDisplayMetrics().density * 16);
+                    canvas.drawText(p != null && p.failed ? "Cannot show this file as an image" : String.valueOf(i + 1),
+                            w / 2f - cScrollX, top + Math.min(ph, h) / 2f, textPaint);
+                }
+            }
+            top += ph;
+        }
+    }
+
+    private boolean comicTouch(final MotionEvent e) {
+        taps.onTouchEvent(e);
+        comicPinch.onTouchEvent(e);
+        if (velocity == null) velocity = VelocityTracker.obtain();
+        velocity.addMovement(e);
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                scroller.forceFinished(true);
+                lastX = e.getX();
+                lastY = e.getY();
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+            case MotionEvent.ACTION_POINTER_UP: {
+                final int keep = e.getActionMasked() == MotionEvent.ACTION_POINTER_UP && e.getActionIndex() == 0 ? 1 : 0;
+                lastX = e.getX(keep);
+                lastY = e.getY(keep);
+                break;
+            }
+            case MotionEvent.ACTION_MOVE:
+                if (!comicPinch.isInProgress() && e.getPointerCount() == 1) {
+                    cScrollX += lastX - e.getX();
+                    cScrollY += lastY - e.getY();
+                    clampComic();
+                    invalidate();
+                    checkComicIndex();
+                }
+                lastX = e.getX();
+                lastY = e.getY();
+                break;
+            case MotionEvent.ACTION_UP:
+                velocity.computeCurrentVelocity(1000);
+                scroller.fling((int) cScrollX, (int) cScrollY, (int) -velocity.getXVelocity(), (int) -velocity.getYVelocity(),
+                        0, (int) Math.max(0, getWidth() * (cZoom - 1f)), 0, (int) Math.max(0, totalHeight() - getHeight()));
+                velocity.recycle();
+                velocity = null;
+                invalidate();
+                break;
+            default:
+                break;
+        }
+        return true;
+    }
+
+    @Override
+    public void computeScroll() {
+        if (comic && scroller != null && scroller.computeScrollOffset()) {
+            cScrollX = scroller.getCurrX();
+            cScrollY = scroller.getCurrY();
+            clampComic();
+            invalidate();
+            checkComicIndex();
+        }
     }
 }
