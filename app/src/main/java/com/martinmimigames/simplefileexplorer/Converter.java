@@ -52,8 +52,13 @@ final class Converter {
 
     static boolean allImages(final List<File> files) {
         if (files.isEmpty()) return false;
-        for (final File f : files) if (!f.isFile() || !ImageViewerActivity.isImage(f)) return false;
-        return true;
+        boolean any = false;
+        for (final File f : files) {
+            if (f.isDirectory()) any = true;
+            else if (!f.isFile() || !ImageViewerActivity.isImage(f)) return false;
+            else any = true;
+        }
+        return any;
     }
 
     private static String extOf(final File f) {
@@ -183,15 +188,34 @@ final class Converter {
         return result;
     }
 
+    /** a picture goes in as is; a folder is searched only when recursive is on */
+    private static void collect(final File f, final boolean recursive, final int depth, final List<File> out) {
+        if (f.isFile()) {
+            if (ImageViewerActivity.isImage(f)) out.add(f);
+        } else if (recursive && depth < 32 && f.isDirectory()) {
+            try {
+                if (!f.getCanonicalPath().equals(f.getAbsolutePath()) && depth > 0) return; // a link: not followed
+            } catch (IOException e) {
+                return;
+            }
+            final File[] list = f.listFiles();
+            if (list == null) return;
+            java.util.Arrays.sort(list);
+            for (final File c : list) collect(c, true, depth + 1, out);
+        }
+    }
+
     private static String normExt(final File f) {
         final String e = extOf(f);
         return e.equals("jpeg") || e.equals("jpe") ? "jpg" : e;
     }
 
     static void start(final MainActivity activity, final List<File> all, final int target, final int quality,
-                      final boolean lossless, final int background, final boolean skipSame, final boolean keepOld) {
+                      final boolean lossless, final int background, final boolean skipSame, final boolean keepOld, final boolean recursive) {
+        final ArrayList<File> found = new ArrayList<>();
+        for (final File f : all) collect(f, recursive, 0, found);
         final ArrayList<File> files = new ArrayList<>();
-        for (final File f : all) if (!(skipSame && normExt(f).equals(ext(target)))) files.add(f);
+        for (final File f : found) if (!(skipSame && normExt(f).equals(ext(target)))) files.add(f);
         if (files.isEmpty()) {
             Utils.showShort(activity, "Nothing to convert");
             return;
@@ -268,6 +292,7 @@ final class Converter {
         final boolean[] white = {false};
         final boolean[] skip = {true};
         final boolean[] keep = {false};
+        final boolean[] deep = {false};
         final Runnable[] refresh = {null};
 
         final android.widget.TextView format = activity.newListRow("");
@@ -378,7 +403,17 @@ final class Converter {
             keep[0] = !keep[0];
             saveRow.setText(keep[0] ? "Save: originals to old folder" : "Save: next to originals");
         });
+        final android.widget.TextView deepRow = activity.newListRow("Include subfolders");
+        final android.widget.CheckBox deepBox = activity.newCheck();
+        deepBox.setOnCheckedChangeListener((b, on) -> deep[0] = on);
+        deepRow.setOnClickListener(v -> deepBox.toggle());
+        final android.widget.LinearLayout deepLine = new android.widget.LinearLayout(activity);
+        deepLine.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        deepLine.addView(deepRow, new android.widget.LinearLayout.LayoutParams(
+                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        deepLine.addView(deepBox);
         box.addView(skipLine);
+        box.addView(deepLine);
         box.addView(saveRow);
         box.addView(activity.newDivider());
         final android.widget.TextView cancel = activity.newListRow("Cancel");
@@ -388,7 +423,7 @@ final class Converter {
             dialog.dismiss();
             final int t = targets.get(pick[0]);
             start(activity, files, t, quality[0], !(t == WEBP && losslessWebp() && lossy[0]) && t == WEBP && losslessWebp(),
-                    white[0] ? 0xFFFFFFFF : 0xFF000000, skip[0], keep[0]);
+                    white[0] ? 0xFFFFFFFF : 0xFF000000, skip[0], keep[0], deep[0]);
         });
         box.addView(activity.newRowPair(cancel, go));
         refresh[0].run();
