@@ -64,8 +64,8 @@ public final class DirectoryAdapter extends BaseAdapter {
         boolean isSelected = selected.contains(file.getPath());
         row.bind(file,icons.iconFor(file,count),bookmarks.contains(file.getPath()),count,isSelected);
         if (searchBase != null) {
-            final String parent = file.getParent() == null ? "" : file.getParent();
-            row.setLocation(parent.startsWith(searchBase) ? "." + parent.substring(searchBase.length()) : parent);
+            final String where = file.getParent() == null ? "" : file.getParent();
+            row.setLocation(where.startsWith(searchBase) ? "." + where.substring(searchBase.length()) : where);
         }
         row.setPermissions(permissions.get(file.getPath()), isSelected);
         row.setIconAlpha(dimHidden && file.isHidden() ? 128 : 255);
