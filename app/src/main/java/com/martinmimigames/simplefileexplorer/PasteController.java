@@ -192,7 +192,7 @@ final class PasteController {
                         else FileOperation.copy(file, target);
                     }
                 }, ok -> {
-                    final int n = selectedFiles.size();
+                    final int n = selectedFiles.length;
                     if (ok) Utils.showShort(activity, (moving ? "Moved " : "Pasted ") + n + (n == 1 ? " item" : " items"));
                     activity.listItem(activity.currentState.filePath);
                 });
