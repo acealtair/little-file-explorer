@@ -468,3 +468,42 @@ JNIEXPORT jbyteArray JNICALL Java_com_martinmimigames_simplefileexplorer_NativeA
     if (out) WebPFree(out);
     return result;
 }
+
+/* encodes ARGB pixels (ints, BGRA in memory) to an AVIF file; quality 0..100, speed 0 (slow) .. 8 (fast) */
+JNIEXPORT jbyteArray JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_avifEncode
+(JNIEnv *env, jclass c, jintArray px, jint w, jint h, jint quality, jint speed, jboolean alpha) {
+    jint *pixels = (*env)->GetIntArrayElements(env, px, 0);
+    jbyteArray result = 0;
+    if (!pixels) return 0;
+    avifImage *image = avifImageCreate(w, h, 8, AVIF_PIXEL_FORMAT_YUV420);
+    avifEncoder *enc = avifEncoderCreate();
+    if (image && enc) {
+        avifRGBImage rgb;
+        avifRWData out = AVIF_DATA_EMPTY;
+        int q = (100 - quality) * 63 / 100;
+        avifRGBImageSetDefaults(&rgb, image);
+        rgb.format = AVIF_RGB_FORMAT_BGRA;
+        rgb.depth = 8;
+        rgb.pixels = (uint8_t *) pixels;
+        rgb.rowBytes = (uint32_t) w * 4;
+        rgb.ignoreAlpha = alpha ? AVIF_FALSE : AVIF_TRUE;
+        if (avifImageRGBToYUV(image, &rgb) == AVIF_RESULT_OK) {
+            enc->codecChoice = AVIF_CODEC_CHOICE_AOM;
+            enc->maxThreads = 1;
+            enc->minQuantizer = q;
+            enc->maxQuantizer = q;
+            enc->minQuantizerAlpha = q;
+            enc->maxQuantizerAlpha = q;
+            enc->speed = speed;
+            if (avifEncoderWrite(enc, image, &out) == AVIF_RESULT_OK && out.size > 0) {
+                result = (*env)->NewByteArray(env, (jsize) out.size);
+                if (result) (*env)->SetByteArrayRegion(env, result, 0, (jsize) out.size, (const jbyte *) out.data);
+            }
+        }
+        avifRWDataFree(&out);
+    }
+    if (enc) avifEncoderDestroy(enc);
+    if (image) avifImageDestroy(image);
+    (*env)->ReleaseIntArrayElements(env, px, pixels, JNI_ABORT);
+    return result;
+}

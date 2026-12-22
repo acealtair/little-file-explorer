@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the AV1 decoder (libaom, decoder only, plain C) for the three ABIs with the old NDK toolchains,
+# Builds the AV1 decoder (libaom with its encoder, plain C) for the three ABIs with the old NDK toolchains,
 # and copies its public headers, so the native library can link libavif against it.
 set -e
 NDK="$PWD/android-ndk-r10e"
@@ -17,7 +17,7 @@ build() {
   mkdir -p "build-$abi"
   (cd "build-$abi" && cmake ../aom -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR="$cpu" \
     -DCMAKE_C_COMPILER="$PWD/../tc-$abi/bin/$prefix-gcc" -DCMAKE_CXX_COMPILER="$PWD/../tc-$abi/bin/$prefix-g++" \
-    -DCMAKE_C_FLAGS="$flags -fPIC -O2" -DAOM_TARGET_CPU=generic -DCONFIG_AV1_ENCODER=0 \
+    -DCMAKE_C_FLAGS="$flags -fPIC -O2" -DAOM_TARGET_CPU=generic -DCONFIG_AV1_ENCODER=1 \
     -DCONFIG_MULTITHREAD=0 -DCONFIG_RUNTIME_CPU_DETECT=0 -DENABLE_DOCS=0 -DENABLE_EXAMPLES=0 \
     -DENABLE_TESTS=0 -DENABLE_TOOLS=0 -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 > cmake.log 2>&1 \
     || { tail -40 cmake.log; exit 1; })

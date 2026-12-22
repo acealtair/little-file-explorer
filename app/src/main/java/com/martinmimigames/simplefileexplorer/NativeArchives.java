@@ -39,6 +39,9 @@ final class NativeArchives {
 
     static native void avifClose(long handle);
 
+    /** AVIF file bytes from ARGB pixels; quality 0..100, speed 0 (slowest) to 8 */
+    static native byte[] avifEncode(int[] pixels, int w, int h, int quality, int speed, boolean alpha);
+
     /** {width, height} of an AVIF picture, or null when the file is not one (or the library is missing) */
     static int[] avifInfo(final File file) {
         try {
@@ -76,6 +79,10 @@ final class NativeArchives {
     static native void animClose(long handle);
 
     static native int[] webpDecode(String path, int cropLeft, int cropTop, int cropW, int cropH, int outW, int outH);
+
+    static boolean avifEncoderPresent() {
+        return LOADED;
+    }
 
     /** the WebP decoder works on every Android version the app runs on */
     static boolean webpAvailable() {

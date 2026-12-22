@@ -16,10 +16,10 @@ import java.util.Locale;
 final class Converter {
     private Converter() {}
 
-    static final int JPEG = 0, PNG = 1, WEBP = 2, BMP = 3;
+    static final int JPEG = 0, PNG = 1, WEBP = 2, BMP = 3, AVIF = 4;
 
     static String ext(final int target) {
-        return target == JPEG ? "jpg" : target == PNG ? "png" : target == WEBP ? "webp" : "bmp";
+        return target == JPEG ? "jpg" : target == PNG ? "png" : target == WEBP ? "webp" : target == AVIF ? "avif" : "bmp";
     }
 
     /** WebP is written by the bundled encoder, on every Android version */
@@ -143,6 +143,13 @@ final class Converter {
         try {
             if (target == BMP) {
                 writeBmp(bmp, background, os);
+            } else if (target == AVIF) {
+                final int w = bmp.getWidth(), h = bmp.getHeight();
+                final int[] px = new int[w * h];
+                bmp.getPixels(px, 0, w, 0, 0, w, h);
+                final byte[] data = NativeArchives.avifEncode(px, w, h, quality, 6, bmp.hasAlpha());
+                if (data == null) throw new IOException("avif encode failed");
+                os.write(data);
             } else if (target == WEBP) {
                 final Bitmap.CompressFormat platform = platformWebp(lossless);
                 if (platform != null && bmp.compress(platform, quality, os)) return;
@@ -326,7 +333,7 @@ final class Converter {
         return line;
     }
 
-    private static final String[] NAMES = {".jpeg", ".png", ".webp", ".bmp"};
+    private static final String[] NAMES = {".jpeg", ".png", ".webp", ".bmp", ".avif"};
 
     /** the Convert dialog: format drop down, quality, lossy and background shown only when they matter */
     static void choose(final MainActivity activity, final List<File> files) {
@@ -335,6 +342,7 @@ final class Converter {
         targets.add(PNG);
         if (webpWritable()) targets.add(WEBP);
         targets.add(BMP);
+        if (NativeArchives.avifEncoderPresent()) targets.add(AVIF);
         boolean flat = false;
         for (final File f : files) {
             final String e = extOf(f);
@@ -408,9 +416,9 @@ final class Converter {
 
         refresh[0] = () -> {
             final int t = targets.get(pick[0]);
-            format.setText(NAMES[t == JPEG ? 0 : t == PNG ? 1 : t == WEBP ? 2 : 3] + "   \u25BE");
+            format.setText(NAMES[t] + "   \u25BE");
             final boolean canLossless = t == WEBP && losslessWebp();
-            final boolean useQuality = t == JPEG || (t == WEBP && (lossy[0] || !canLossless));
+            final boolean useQuality = t == JPEG || t == AVIF || (t == WEBP && (lossy[0] || !canLossless));
             qualityLabel.setText("Quality: " + quality[0]);
             qualityLabel.setVisibility(useQuality ? android.view.View.VISIBLE : android.view.View.GONE);
             slider.setVisibility(useQuality ? android.view.View.VISIBLE : android.view.View.GONE);
@@ -425,7 +433,7 @@ final class Converter {
             final Runnable[] acts = new Runnable[targets.size()];
             for (int i = 0; i < names.length; i++) {
                 final int index = i, t = targets.get(i);
-                names[i] = NAMES[t == JPEG ? 0 : t == PNG ? 1 : t == WEBP ? 2 : 3];
+                names[i] = NAMES[t];
                 acts[i] = () -> {
                     pick[0] = index;
                     refresh[0].run();
