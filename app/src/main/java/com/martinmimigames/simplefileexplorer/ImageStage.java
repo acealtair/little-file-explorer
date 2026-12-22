@@ -566,6 +566,22 @@ final class ImageStage extends View {
     private int lastFirst = -1, lastLast = -1;
     boolean shading = true;
 
+    /** sizes read from the files' headers: heights become exact without anything being decoded */
+    void sizesKnown(final int[] at, final float[] aspect) {
+        if (!comic || count == 0) return;
+        ensureTops();
+        final boolean placed = getWidth() > 0;
+        final int anchor = placed ? pageAt(cScrollY) : 0;
+        final float within = placed ? (cScrollY - pageTop(anchor)) / Math.max(1f, pageHeight(anchor)) : 0;
+        for (int k = 0; k < at.length; k++) learn(at[k], aspect[k]);
+        if (placed) {
+            cScrollY = pageTop(anchor) + within * pageHeight(anchor);
+            clampComic();
+            updateWindow();
+        }
+        invalidate();
+    }
+
     private void ensureTops() {
         if (aspectOf.length != count) {
             final float[] next = new float[count];

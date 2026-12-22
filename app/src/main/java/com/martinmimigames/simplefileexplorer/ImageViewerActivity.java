@@ -122,6 +122,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
         stage.setCount(files.size());
         final int first = start;
         stage.post(() -> stage.show(first));
+        if (comic) scanSizes(first);
     }
 
     private void applySavedTheme() {
@@ -143,6 +144,74 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
     }
 
     private boolean comic;
+    private volatile boolean gone;
+
+    /** the shape of one picture from its header alone (nothing is decoded), or null */
+    private float[] shapeOf(final File file) {
+        try {
+            final String name = file.getName().toLowerCase(Locale.ROOT);
+            int[] size = name.endsWith(".webp") ? NativeArchives.webpInfo(file) : null;
+            if (size == null && Pictures.kind(file) != Pictures.NONE) size = Pictures.info(file);
+            int w, h;
+            if (size != null) {
+                w = size[0];
+                h = size[1];
+            } else {
+                final BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(file.getPath(), o);
+                w = o.outWidth;
+                h = o.outHeight;
+                if (w > 0 && h > 0 && Build.VERSION.SDK_INT >= 5 && name.matches(".*\\.jpe?g")) {
+                    final int turn = new android.media.ExifInterface(file.getPath())
+                            .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
+                    if (turn == 6 || turn == 8 || turn == 5 || turn == 7) {
+                        final int t = w;
+                        w = h;
+                        h = t;
+                    }
+                }
+            }
+            return w > 0 && h > 0 ? new float[]{w, h} : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** reads every picture's size in the background, outward from the one opened, so the strip's heights are exact */
+    private void scanSizes(final int start) {
+        final ArrayList<File> list = new ArrayList<>(files);
+        final Thread scan = new Thread(() -> {
+            int[] idx = new int[64];
+            float[] asp = new float[64];
+            int n = 0;
+            long flushed = System.currentTimeMillis();
+            for (int d = 0; d < list.size() && !gone; d++) {
+                for (int side = 0; side < 2; side++) {
+                    final int i = side == 0 ? start + d : start - d;
+                    if (i < 0 || i >= list.size() || (d == 0 && side == 1)) continue;
+                    final float[] shape = shapeOf(list.get(i));
+                    if (shape == null) continue;
+                    idx[n] = i;
+                    asp[n++] = shape[1] / shape[0];
+                    if (n == idx.length || System.currentTimeMillis() - flushed > 120) {
+                        final int[] sendI = java.util.Arrays.copyOf(idx, n);
+                        final float[] sendA = java.util.Arrays.copyOf(asp, n);
+                        n = 0;
+                        flushed = System.currentTimeMillis();
+                        runOnUiThread(() -> { if (!gone) stage.sizesKnown(sendI, sendA); });
+                    }
+                }
+            }
+            if (n > 0 && !gone) {
+                final int[] sendI = java.util.Arrays.copyOf(idx, n);
+                final float[] sendA = java.util.Arrays.copyOf(asp, n);
+                runOnUiThread(() -> { if (!gone) stage.sizesKnown(sendI, sendA); });
+            }
+        });
+        scan.setDaemon(true);
+        scan.start();
+    }
 
     private void buildUi() {
         foreground = color(R.attr.foreground, color(android.R.attr.textColorPrimary, 0xFFEEEEEE));
@@ -643,6 +712,7 @@ public class ImageViewerActivity extends Activity implements ImageStage.Host {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        gone = true;
         stopAnimation();
         for (ImageStage.Page old : pages.values()) release(old);
         loader.shutdown();
