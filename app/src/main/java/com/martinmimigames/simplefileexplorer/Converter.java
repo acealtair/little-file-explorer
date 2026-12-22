@@ -22,32 +22,13 @@ final class Converter {
         return target == JPEG ? "jpg" : target == PNG ? "png" : target == WEBP ? "webp" : "bmp";
     }
 
+    /** WebP is written by the bundled encoder, on every Android version */
     static boolean webpWritable() {
-        try {
-            Bitmap.CompressFormat.valueOf("WEBP");
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
+        return NativeArchives.webpAvailable();
     }
 
-    static String lossyName() {
-        try {
-            Bitmap.CompressFormat.valueOf("WEBP_LOSSY");
-            return "WEBP_LOSSY";
-        } catch (Throwable t) {
-            return "WEBP";
-        }
-    }
-
-    /** lossless WebP needs the platform encoder of Android 11+ */
     static boolean losslessWebp() {
-        try {
-            Bitmap.CompressFormat.valueOf("WEBP_LOSSLESS");
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
+        return true;
     }
 
     static boolean allImages(final List<File> files) {
@@ -102,9 +83,16 @@ final class Converter {
         try {
             if (target == BMP) {
                 writeBmp(bmp, background, os);
+            } else if (target == WEBP) {
+                final int w = bmp.getWidth(), h = bmp.getHeight();
+                final int[] px = new int[w * h];
+                bmp.getPixels(px, 0, w, 0, 0, w, h);
+                final byte[] data = NativeArchives.webpEncode(px, w, h, quality, lossless);
+                if (data == null) throw new IOException("webp encode failed");
+                os.write(data);
             } else {
                 final Bitmap.CompressFormat fmt = target == JPEG ? Bitmap.CompressFormat.JPEG
-                        : target == WEBP ? Bitmap.CompressFormat.valueOf(lossless ? "WEBP_LOSSLESS" : (lossyName())) : Bitmap.CompressFormat.PNG;
+                        : Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.PNG;
                 Bitmap src = bmp;
                 if (target == JPEG && bmp.hasAlpha()) {
                     // JPEG has no transparency: put the picture on white

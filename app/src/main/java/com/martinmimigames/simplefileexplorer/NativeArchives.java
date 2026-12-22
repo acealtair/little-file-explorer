@@ -62,6 +62,9 @@ final class NativeArchives {
 
     static native int[] webpSize(String path);
 
+    /** a WebP file's bytes from ARGB pixels; quality 0..100 (lossy) or lossless */
+    static native byte[] webpEncode(int[] pixels, int w, int h, float quality, boolean lossless);
+
     static native long animOpen(String path);
 
     static native int[] animInfo(long handle);

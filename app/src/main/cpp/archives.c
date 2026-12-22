@@ -448,3 +448,23 @@ JNIEXPORT void JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchive
     free(a->pixels);
     free(a);
 }
+
+/* encodes ARGB pixels (as ints, BGRA in memory on little-endian) to a WebP file image */
+#include "src/webp/encode.h"
+JNIEXPORT jbyteArray JNICALL Java_com_martinmimigames_simplefileexplorer_NativeArchives_webpEncode
+(JNIEnv *env, jclass c, jintArray px, jint w, jint h, jfloat quality, jboolean lossless) {
+    jint *pixels = (*env)->GetIntArrayElements(env, px, 0);
+    uint8_t *out = 0;
+    size_t n = 0;
+    jbyteArray result = 0;
+    if (!pixels) return 0;
+    if (lossless) n = WebPEncodeLosslessBGRA((const uint8_t *) pixels, w, h, w * 4, &out);
+    else n = WebPEncodeBGRA((const uint8_t *) pixels, w, h, w * 4, quality, &out);
+    (*env)->ReleaseIntArrayElements(env, px, pixels, JNI_ABORT);
+    if (n > 0 && out) {
+        result = (*env)->NewByteArray(env, (jsize) n);
+        if (result) (*env)->SetByteArrayRegion(env, result, 0, (jsize) n, (const jbyte *) out);
+    }
+    if (out) WebPFree(out);
+    return result;
+}

@@ -46,7 +46,7 @@ LOCAL_SRC_FILES := archives.c \
   lzma/Delta.c lzma/LzmaDec.c lzma/Lzma2Dec.c lzma/Bra.c lzma/Bra86.c lzma/BraIA64.c lzma/Bcj2.c \
   avif/alpha.c avif/avif.c avif/codec_aom.c avif/colr.c avif/diag.c avif/io.c avif/mem.c avif/obu.c avif/rawdata.c avif/read.c avif/reformat.c avif/reformat_libyuv.c avif/scale.c avif/stream.c avif/utils.c \
   lzma/Ppmd7.c lzma/Ppmd7Dec.c lzma/7zFile.c lzma/7zStream.c lzma/7zMain.c lzma/Xz.c lzma/XzDec.c lzma/XzCrc64.c lzma/XzCrc64Opt.c lzma/Sha256.c lzma/Alloc.c
-# WebP decoder (the encoder is not built); the NEON versions are only for 64-bit ARM
+# WebP decoder and encoder; the NEON versions are only for 64-bit ARM
 WEBP_ALL := $(subst $(LOCAL_PATH)/,,$(wildcard $(LOCAL_PATH)/webp/src/*/*.c))
 LOCAL_SRC_FILES += $(filter-out %_neon.c,$(WEBP_ALL))
 ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
