@@ -383,19 +383,19 @@ final class MenuController {
                 Converter.choose(activity, chosenImages);
             });
         }
-        if (count == 1) {
-            final File target = activity.currentSelectedFiles.get(0);
-            labels.add("Details");
-            actions.add(() -> {
-                activity.currentState.changeTo(AppState.Mode.IDLE);
-                activity.dialogs.showDetails(target);
-            });
-        }
-
         if (activity.rootEnabled && count > 0) {
             final ArrayList<File> chosenFiles = new ArrayList<>(activity.currentSelectedFiles);
             labels.add("Change permissions");
             actions.add(() -> showPermissionsDialog(chosenFiles));
+        }
+
+        if (count > 0) {
+            final ArrayList<File> detailed = new ArrayList<>(activity.currentSelectedFiles);
+            labels.add("Details");
+            actions.add(() -> {
+                activity.currentState.changeTo(AppState.Mode.IDLE);
+                activity.dialogs.showDetails(detailed);
+            });
         }
 
         Dialog dialog = new PopupDialog(activity);

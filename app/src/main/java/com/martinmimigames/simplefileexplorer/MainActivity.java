@@ -779,7 +779,7 @@ public class MainActivity extends Activity {
         return lp;
     }
 
-    int dp(int value) {
+    public int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
@@ -830,7 +830,7 @@ public class MainActivity extends Activity {
         navigationController.showHome(record);
     }
 
-    int foregroundColor() {
+    public int foregroundColor() {
         final TypedValue tv = new TypedValue();
         if (getTheme().resolveAttribute(R.attr.foreground, tv, true)
                 && tv.type >= TypedValue.TYPE_FIRST_COLOR_INT && tv.type <= TypedValue.TYPE_LAST_COLOR_INT)

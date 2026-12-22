@@ -47,36 +47,84 @@ final class DialogManager {
         });
     }
 
+    /** counts of everything below the given files, filled in by a background thread */
+    private static void measure(final File f, final long[] out, final int depth) {
+        if (f.isDirectory()) {
+            if (depth > 0) out[2]++;
+            if (depth > 40) return;
+            try {
+                if (depth > 0 && !f.getCanonicalPath().equals(f.getAbsolutePath())) return; // links are not followed
+            } catch (java.io.IOException e) {
+                return;
+            }
+            final File[] kids = f.listFiles();
+            if (kids != null) for (final File k : kids) measure(k, out, depth + 1);
+        } else {
+            out[0] += f.length();
+            out[1]++;
+        }
+    }
+
     void showDetails(final File file) {
+        showDetails(java.util.Collections.singletonList(file));
+    }
+
+    /** one item: everything; several: only the combined size and content */
+    void showDetails(final java.util.List<File> files) {
+        final boolean single = files.size() == 1;
+        final File file = files.get(0);
+        final boolean folder = single && file.isDirectory();
         detailsDialog.show();
-        detailsDialog.setTitle("Details: " + file.getName());
-        detailsContainer.size.setText("Size: " + FileOperation.getReadableMemorySize(file.length()) + " (" + file.length() + "B)");
-        detailsContainer.lastModified.setText("Last modified: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(file.lastModified()));
-        if (file.isDirectory()) {
-            detailsContainer.mime.setText("Type: folder");
-            detailsContainer.md5.setText("MD5: n/a for folders");
+        detailsDialog.setTitle(single ? "Details: " + file.getName() : "Details: " + files.size() + " items");
+        if (md5Calculator != null) md5Calculator.cancel(true);
+        final boolean wide = !single || folder;
+        detailsContainer.lastModified.setVisibility(single ? View.VISIBLE : View.GONE);
+        detailsContainer.mime.setVisibility(single ? View.VISIBLE : View.GONE);
+        detailsContainer.content.setVisibility(wide ? View.VISIBLE : View.GONE);
+        detailsContainer.md5.setVisibility(single && !folder ? View.VISIBLE : View.GONE);
+        detailsContainer.buttons.setVisibility(single && !folder ? View.VISIBLE : View.GONE);
+        if (single) {
+            detailsContainer.lastModified.setText("Last modified: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(file.lastModified()));
+            detailsContainer.mime.setText(folder ? "Type: folder" : "MIME type: " + FileProvider.getFileType(file));
+        }
+        if (!wide) {
+            detailsContainer.size.setText("Size: " + FileOperation.getReadableMemorySize(file.length()) + " (" + file.length() + "B)");
+            detailsContainer.md5.setText("MD5: calculating...");
+            md5Calculator = activity.executor.submit(() -> {
+                String md5hash = FileOperation.getMD5(activity, file);
+                if (md5hash == null) return;
+                activity.runOnUiThread(() -> {
+                    detailsContainer.md5.setText("MD5: " + md5hash);
+                    detailsContainer.copyMd5.setOnClickListener((b2) -> {
+                        Utils.copyText(activity, md5hash);
+                        Utils.showShort(activity, "copied");
+                    });
+                    detailsContainer.checkMd5.setOnClickListener((b2) -> {
+                        Utils.showShort(activity, Utils.getClipboardText(activity).equalsIgnoreCase(md5hash)
+                                ? "MD5 match" : "MD5 mismatch");
+                    });
+                });
+            });
             return;
         }
-        detailsContainer.mime.setText("MIME type: " + FileProvider.getFileType(file));
-        detailsContainer.md5.setText("MD5: calculating...");
-        if (md5Calculator != null) md5Calculator.cancel(true);
+        detailsContainer.size.setText("Size: counting...");
+        detailsContainer.content.setText("Content: counting...");
+        final java.util.ArrayList<File> copy = new java.util.ArrayList<>(files);
         md5Calculator = activity.executor.submit(() -> {
-            String md5hash = FileOperation.getMD5(activity, file);
-            // returns null if some error happened or interruption
-            if (md5hash == null) return;
+            final long[] total = new long[3];
+            for (final File f : copy) {
+                if (Thread.currentThread().isInterrupted()) return;
+                // a selected folder is not counted as a "subfolder" of itself, but a selected file counts
+                final long[] one = new long[3];
+                measure(f, one, 0);
+                total[0] += one[0];
+                total[1] += one[1];
+                total[2] += one[2];
+            }
             activity.runOnUiThread(() -> {
-                detailsContainer.md5.setText("MD5: " + md5hash);
-                detailsContainer.copyMd5.setOnClickListener((b2) -> {
-                    Utils.copyText(activity, md5hash);
-                    Utils.showShort(activity, "copied");
-                });
-                detailsContainer.checkMd5.setOnClickListener((b2) -> {
-                    if (Utils.getClipboardText(activity).equalsIgnoreCase(md5hash)) {
-                        Utils.showShort(activity, "MD5 match");
-                    } else {
-                        Utils.showShort(activity, "MD5 mismatch");
-                    }
-                });
+                detailsContainer.size.setText("Size: " + FileOperation.getReadableMemorySize(total[0]) + " (" + total[0] + "B)");
+                detailsContainer.content.setText("Content: " + total[1] + (total[1] == 1 ? " file, " : " files, ")
+                        + total[2] + (total[2] == 1 ? " folder" : " folders"));
             });
         });
     }

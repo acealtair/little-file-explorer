@@ -1,77 +1,40 @@
 package com.martinmimigames.simplefileexplorer.layout;
 
-import android.app.Activity;
-import android.view.ContextThemeWrapper;
-import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import com.martinmimigames.simplefileexplorer.R;
+import com.martinmimigames.simplefileexplorer.MainActivity;
 
+/** The Details popup: info lines, then flat Copy / Check buttons in the same style as the other popups. */
 public final class DetailsDialogContainer {
 
     public final LinearLayout base;
+    public final TextView size, content, lastModified, mime, md5, copyMd5, checkMd5;
+    /** the row holding the two hash buttons */
+    public final LinearLayout buttons;
 
-    public final TextView size;
-
-    public final TextView lastModified;
-
-    public final TextView mime;
-
-    public final TextView md5;
-
-    public final TextView copyMd5;
-
-    public final TextView checkMd5;
-
-    public DetailsDialogContainer(Activity activity) {
+    public DetailsDialogContainer(final MainActivity activity) {
         base = new LinearLayout(activity);
         base.setOrientation(LinearLayout.VERTICAL);
-        base.setPadding(10, 10, 10, 10);
-        base.setLayoutParams(new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.MATCH_PARENT
-        ));
+        base.setPadding(activity.dp(12), activity.dp(8), activity.dp(12), 0);
 
-        var wrapContent = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        wrapContent.setMargins(10, 10, 10, 10);
+        size = line(activity);
+        content = line(activity);
+        lastModified = line(activity);
+        mime = line(activity);
+        md5 = line(activity);
+        md5.setTextIsSelectable(false);
 
-        // puts inside the base layout vertically
-        // size
-        // last modified
-        // mime
-        // md5
-        size = new TextView(activity);
-        size.setLayoutParams(wrapContent);
-        base.addView(size);
-        lastModified = new TextView(activity);
-        lastModified.setLayoutParams(wrapContent);
-        base.addView(lastModified);
-        mime = new TextView(activity);
-        mime.setLayoutParams(wrapContent);
-        base.addView(mime);
-        md5 = new TextView(activity);
-        md5.setLayoutParams(wrapContent);
-        base.addView(md5);
+        copyMd5 = activity.newListRow("Copy hash");
+        checkMd5 = activity.newListRow("Check clipboard");
+        buttons = activity.newRowPair(copyMd5, checkMd5);
+        base.addView(buttons);
+    }
 
-        // creates a horizontal container for buttons
-        LinearLayout buttonContainer = new LinearLayout(activity);
-        // buttonContainer.setOrientation(LinearLayout.HORIZONTAL); // horizontal by default
-        buttonContainer.setLayoutParams(wrapContent);
-
-        // creates buttons to put inside container
-        copyMd5 = new android.widget.Button(((com.martinmimigames.simplefileexplorer.MainActivity) activity).buttonContext());
-        copyMd5.setText("copy");
-        copyMd5.setLayoutParams(wrapContent);
-        buttonContainer.addView(copyMd5);
-        checkMd5 = new android.widget.Button(((com.martinmimigames.simplefileexplorer.MainActivity) activity).buttonContext());
-        checkMd5.setText("check clipboard");
-        checkMd5.setLayoutParams(wrapContent);
-        buttonContainer.addView(checkMd5);
-
-        // adds container to base layout
-        base.addView(buttonContainer);
+    private TextView line(final MainActivity activity) {
+        final TextView t = new TextView(activity);
+        t.setTextColor(activity.foregroundColor());
+        t.setPadding(0, activity.dp(4), 0, activity.dp(4));
+        base.addView(t);
+        return t;
     }
 }
