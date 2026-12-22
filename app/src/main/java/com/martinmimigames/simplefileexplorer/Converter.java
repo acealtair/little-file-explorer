@@ -27,6 +27,18 @@ final class Converter {
         return NativeArchives.webpAvailable();
     }
 
+    /** the phone's own (faster) WebP encoder when it has one: Android 4.0+ lossy, 11+ lossless */
+    private static Bitmap.CompressFormat platformWebp(final boolean lossless) {
+        final String[] names = lossless ? new String[]{"WEBP_LOSSLESS"} : new String[]{"WEBP_LOSSY", "WEBP"};
+        for (final String n : names) {
+            try {
+                return Bitmap.CompressFormat.valueOf(n);
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
     static boolean losslessWebp() {
         return true;
     }
@@ -84,6 +96,8 @@ final class Converter {
             if (target == BMP) {
                 writeBmp(bmp, background, os);
             } else if (target == WEBP) {
+                final Bitmap.CompressFormat platform = platformWebp(lossless);
+                if (platform != null && bmp.compress(platform, quality, os)) return;
                 final int w = bmp.getWidth(), h = bmp.getHeight();
                 final int[] px = new int[w * h];
                 bmp.getPixels(px, 0, w, 0, 0, w, h);
@@ -252,6 +266,33 @@ final class Converter {
         });
     }
 
+    interface Flag {
+        void set(boolean on);
+    }
+
+    /** check box then label; a tap on either flips it and redraws at once */
+    private static android.widget.LinearLayout checkLine(final MainActivity activity, final String text,
+                                                         final boolean initial, final Flag flag) {
+        final android.widget.LinearLayout line = new android.widget.LinearLayout(activity);
+        line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        line.setPadding(0, activity.dp(4), 0, activity.dp(4));
+        final android.widget.CheckBox box = activity.newCheck();
+        box.setChecked(initial);
+        box.setOnCheckedChangeListener((b, on) -> {
+            flag.set(on);
+            b.invalidate();
+            line.invalidate();
+        });
+        line.addView(box);
+        final android.widget.TextView label = new android.widget.TextView(activity);
+        label.setText(text);
+        label.setTextColor(activity.foregroundColor());
+        label.setPadding(activity.dp(8), activity.dp(6), 0, activity.dp(6));
+        label.setOnClickListener(v -> box.toggle());
+        line.addView(label);
+        return line;
+    }
+
     private static final String[] NAMES = {".jpeg", ".png", ".webp", ".bmp"};
 
     /** the Convert dialog: format drop down, quality, lossy and background shown only when they matter */
@@ -322,19 +363,10 @@ final class Converter {
             moveTo = flatBar::setValue;
         }
 
-        final android.widget.TextView lossyRow = activity.newListRow("Lossy");
-        final android.widget.CheckBox lossyBox = activity.newCheck();
-        lossyBox.setChecked(true);
-        lossyBox.setOnCheckedChangeListener((b, on) -> {
+        final android.widget.LinearLayout lossyLine = checkLine(activity, "Lossy", true, on -> {
             lossy[0] = on;
             refresh[0].run();
         });
-        final android.widget.LinearLayout lossyLine = new android.widget.LinearLayout(activity);
-        lossyLine.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        lossyLine.addView(lossyRow, new android.widget.LinearLayout.LayoutParams(
-                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        lossyLine.addView(lossyBox);
-        lossyRow.setOnClickListener(v -> lossyBox.toggle());
 
         final android.widget.TextView background = activity.newListRow("");
         background.setOnClickListener(v -> {
@@ -376,30 +408,15 @@ final class Converter {
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
         box.addView(lossyLine);
         box.addView(background);
-        final android.widget.TextView skipRow = activity.newListRow("Skip files already in this format");
-        final android.widget.CheckBox skipBox = activity.newCheck();
-        skipBox.setChecked(true);
-        skipBox.setOnCheckedChangeListener((b, on) -> skip[0] = on);
-        skipRow.setOnClickListener(v -> skipBox.toggle());
-        final android.widget.LinearLayout skipLine = new android.widget.LinearLayout(activity);
-        skipLine.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        skipLine.addView(skipRow, new android.widget.LinearLayout.LayoutParams(
-                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        skipLine.addView(skipBox);
+        final android.widget.LinearLayout skipLine = checkLine(activity, "Skip files already in this format", true,
+                on -> skip[0] = on);
+        final android.widget.LinearLayout deepLine = checkLine(activity, "Include subfolders", false,
+                on -> deep[0] = on);
         final android.widget.TextView saveRow = activity.newListRow("Save: next to originals");
         saveRow.setOnClickListener(v -> {
             keep[0] = !keep[0];
             saveRow.setText(keep[0] ? "Save: originals to old folder" : "Save: next to originals");
         });
-        final android.widget.TextView deepRow = activity.newListRow("Include subfolders");
-        final android.widget.CheckBox deepBox = activity.newCheck();
-        deepBox.setOnCheckedChangeListener((b, on) -> deep[0] = on);
-        deepRow.setOnClickListener(v -> deepBox.toggle());
-        final android.widget.LinearLayout deepLine = new android.widget.LinearLayout(activity);
-        deepLine.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        deepLine.addView(deepRow, new android.widget.LinearLayout.LayoutParams(
-                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        deepLine.addView(deepBox);
         box.addView(skipLine);
         box.addView(deepLine);
         box.addView(saveRow);
