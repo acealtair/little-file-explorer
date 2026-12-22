@@ -246,6 +246,7 @@ final class DirectoryController {
         if (searchRoot != null) {
             // search was cleared: bring the normal folder listing back
             searchRoot = null;
+            activity.directoryAdapter.setSearchBase(null);
             activity.directoryStatus.setVisibility(View.GONE);
             if (path != null) activity.listItem(new File(path), false);
             return;
@@ -255,6 +256,7 @@ final class DirectoryController {
 
     private void startSearch(final File root, final String query) {
         searchRoot = root.getPath();
+        activity.directoryAdapter.setSearchBase(searchRoot);
         final int generation = searchGeneration.get();
         searchResults.clear();
         activity.directoryAdapter.setFilter("");

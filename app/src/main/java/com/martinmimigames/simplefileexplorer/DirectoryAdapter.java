@@ -27,11 +27,14 @@ public final class DirectoryAdapter extends BaseAdapter {
     private final Set<String> selected = new HashSet<>();
     private final HashMap<String,String> permissions = new HashMap<>();
     private String filter = "";
+    /** folder a running search started in; its results show where they are relative to it */
+    private String searchBase;
+    public void setSearchBase(String base) { searchBase = base; notifyDataSetChanged(); }
     private boolean dimHidden = true;
     public DirectoryAdapter(Context c, View.OnClickListener click, View.OnLongClickListener longClick, IconProvider icons) {
         context=c; this.click=click; this.longClick=longClick; this.icons=icons;
     }
-    public void setEntries(java.util.List<File> files) { entries.clear(); entries.addAll(files); childCounts.clear(); selected.clear(); rebuildVisible(); notifyDataSetChanged(); }
+    public void setEntries(java.util.List<File> files) { searchBase = null; entries.clear(); entries.addAll(files); childCounts.clear(); selected.clear(); rebuildVisible(); notifyDataSetChanged(); }
     /** swap the entries without touching selection or folder counts (used while a search streams in) */
     public void replaceEntries(java.util.List<File> files) { entries.clear(); entries.addAll(files); rebuildVisible(); notifyDataSetChanged(); }
     /** permission strings (rwxr-xr-x) shown on the right of each row; only filled while root is on */
@@ -60,6 +63,10 @@ public final class DirectoryAdapter extends BaseAdapter {
         Integer count=file.isDirectory()?childCounts.get(file.getPath()):null;
         boolean isSelected = selected.contains(file.getPath());
         row.bind(file,icons.iconFor(file,count),bookmarks.contains(file.getPath()),count,isSelected);
+        if (searchBase != null) {
+            final String parent = file.getParent() == null ? "" : file.getParent();
+            row.setLocation(parent.startsWith(searchBase) ? "." + parent.substring(searchBase.length()) : parent);
+        }
         row.setPermissions(permissions.get(file.getPath()), isSelected);
         row.setIconAlpha(dimHidden && file.isHidden() ? 128 : 255);
         row.setBackgroundColor(isSelected?0xFF00A4C9:Color.TRANSPARENT);

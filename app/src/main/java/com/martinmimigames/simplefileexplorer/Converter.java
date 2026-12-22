@@ -270,7 +270,7 @@ final class Converter {
         void set(boolean on);
     }
 
-    /** check box then label; a tap on either flips it and redraws at once */
+    /** label then check box on the right; a tap on either flips it and redraws at once */
     private static android.widget.LinearLayout checkLine(final MainActivity activity, final String text,
                                                          final boolean initial, final Flag flag) {
         final android.widget.LinearLayout line = new android.widget.LinearLayout(activity);
@@ -283,13 +283,14 @@ final class Converter {
             b.invalidate();
             line.invalidate();
         });
-        line.addView(box);
         final android.widget.TextView label = new android.widget.TextView(activity);
         label.setText(text);
         label.setTextColor(activity.foregroundColor());
-        label.setPadding(activity.dp(8), activity.dp(6), 0, activity.dp(6));
+        label.setPadding(activity.dp(2), activity.dp(6), activity.dp(8), activity.dp(6));
         label.setOnClickListener(v -> box.toggle());
-        line.addView(label);
+        line.addView(label, new android.widget.LinearLayout.LayoutParams(
+                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        line.addView(box);
         return line;
     }
 

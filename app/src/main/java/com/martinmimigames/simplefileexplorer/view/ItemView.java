@@ -115,6 +115,12 @@ public class ItemView extends LinearLayout {
         setBackgroundColor(Color.TRANSPARENT);
     }
 
+    /** search results: where the item is, after the size and date */
+    public void setLocation(String where) {
+        infoView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        infoView.setText(infoView.getText() + "   " + where);
+    }
+
     /** shown only when root is on (nothing else can read them accurately) */
     public void setPermissions(String permissions, boolean selected) {
         if (permissions == null) {
