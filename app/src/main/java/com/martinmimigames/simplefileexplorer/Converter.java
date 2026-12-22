@@ -92,7 +92,7 @@ final class Converter {
                 os.write(data);
             } else {
                 final Bitmap.CompressFormat fmt = target == JPEG ? Bitmap.CompressFormat.JPEG
-                        : Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.PNG;
+                        : Bitmap.CompressFormat.PNG;
                 Bitmap src = bmp;
                 if (target == JPEG && bmp.hasAlpha()) {
                     // JPEG has no transparency: put the picture on white
