@@ -31,6 +31,25 @@ final class Converter {
         }
     }
 
+    static String lossyName() {
+        try {
+            Bitmap.CompressFormat.valueOf("WEBP_LOSSY");
+            return "WEBP_LOSSY";
+        } catch (Throwable t) {
+            return "WEBP";
+        }
+    }
+
+    /** lossless WebP needs the platform encoder of Android 11+ */
+    static boolean losslessWebp() {
+        try {
+            Bitmap.CompressFormat.valueOf("WEBP_LOSSLESS");
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     static boolean allImages(final List<File> files) {
         if (files.isEmpty()) return false;
         for (final File f : files) if (!f.isFile() || !ImageViewerActivity.isImage(f)) return false;
@@ -72,20 +91,21 @@ final class Converter {
         }
     }
 
-    static void write(final Bitmap bmp, final int target, final int quality, final File out) throws IOException {
+    static void write(final Bitmap bmp, final int target, final int quality, final boolean lossless,
+                      final int background, final File out) throws IOException {
         final OutputStream os = new FileOutputStream(out);
         try {
             if (target == BMP) {
-                writeBmp(bmp, os);
+                writeBmp(bmp, background, os);
             } else {
                 final Bitmap.CompressFormat fmt = target == JPEG ? Bitmap.CompressFormat.JPEG
-                        : target == WEBP ? Bitmap.CompressFormat.valueOf("WEBP") : Bitmap.CompressFormat.PNG;
+                        : target == WEBP ? Bitmap.CompressFormat.valueOf(lossless ? "WEBP_LOSSLESS" : (lossyName())) : Bitmap.CompressFormat.PNG;
                 Bitmap src = bmp;
                 if (target == JPEG && bmp.hasAlpha()) {
                     // JPEG has no transparency: put the picture on white
                     src = Bitmap.createBitmap(bmp.getWidth(), bmp.getHeight(), Bitmap.Config.ARGB_8888);
                     final android.graphics.Canvas c = new android.graphics.Canvas(src);
-                    c.drawColor(0xFFFFFFFF);
+                    c.drawColor(background);
                     c.drawBitmap(bmp, 0, 0, null);
                 }
                 if (!src.compress(fmt, quality, os)) throw new IOException("encode failed");
@@ -97,7 +117,7 @@ final class Converter {
     }
 
     /** 24 bit BMP, transparency flattened on white */
-    private static void writeBmp(final Bitmap bmp, final OutputStream os) throws IOException {
+    private static void writeBmp(final Bitmap bmp, final int background, final OutputStream os) throws IOException {
         final int w = bmp.getWidth(), h = bmp.getHeight();
         final int stride = (w * 3 + 3) & ~3;
         final int dataSize = stride * h;
@@ -121,9 +141,10 @@ final class Converter {
                 final int a = p >>> 24;
                 int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
                 if (a != 255) {
-                    r = (r * a + 255 * (255 - a)) / 255;
-                    g = (g * a + 255 * (255 - a)) / 255;
-                    b = (b * a + 255 * (255 - a)) / 255;
+                    final int br = (background >> 16) & 255, bg = (background >> 8) & 255, bb = background & 255;
+                    r = (r * a + br * (255 - a)) / 255;
+                    g = (g * a + bg * (255 - a)) / 255;
+                    b = (b * a + bb * (255 - a)) / 255;
                 }
                 line[x * 3] = (byte) b;
                 line[x * 3 + 1] = (byte) g;
@@ -162,7 +183,8 @@ final class Converter {
         return result;
     }
 
-    static void start(final MainActivity activity, final List<File> files, final int target, final int quality) {
+    static void start(final MainActivity activity, final List<File> files, final int target, final int quality,
+                      final boolean lossless, final int background) {
         final List<File> outs = outputs(files, target);
         Operations.run(activity, "Converting", false, progress -> {
             progress.total = files.size();
@@ -174,7 +196,7 @@ final class Converter {
                 boolean ok = false;
                 if (bmp != null) {
                     try {
-                        write(bmp, target, quality, outs.get(i));
+                        write(bmp, target, quality, lossless, background, outs.get(i));
                         ok = true;
                     } catch (Throwable t) {
                         outs.get(i).delete();
@@ -190,25 +212,140 @@ final class Converter {
         });
     }
 
-    /** the target picker */
+    private static final String[] NAMES = {".jpeg", ".png", ".webp", ".bmp"};
+
+    /** the Convert dialog: format drop down, quality, lossy and background shown only when they matter */
     static void choose(final MainActivity activity, final List<File> files) {
-        final ArrayList<String> names = new ArrayList<>();
-        final ArrayList<Runnable> acts = new ArrayList<>();
-        names.add("PNG (lossless)");
-        acts.add(() -> start(activity, files, PNG, 100));
-        names.add("JPEG (high quality)");
-        acts.add(() -> start(activity, files, JPEG, 92));
-        names.add("JPEG (small)");
-        acts.add(() -> start(activity, files, JPEG, 70));
-        if (webpWritable()) {
-            names.add("WebP (high quality)");
-            acts.add(() -> start(activity, files, WEBP, 92));
-            names.add("WebP (small)");
-            acts.add(() -> start(activity, files, WEBP, 70));
+        final ArrayList<Integer> targets = new ArrayList<>();
+        targets.add(JPEG);
+        targets.add(PNG);
+        if (webpWritable()) targets.add(WEBP);
+        targets.add(BMP);
+        boolean flat = false;
+        for (final File f : files) {
+            final String e = extOf(f);
+            if (!e.equals("jpg") && !e.equals("jpeg") && !e.equals("bmp")) flat = true;
         }
-        names.add("BMP");
-        acts.add(() -> start(activity, files, BMP, 100));
-        PopupDialog.choose(activity, activity.foregroundColor(), "Convert to",
-                names.toArray(new String[0]), acts.toArray(new Runnable[0]));
+        final boolean mayHaveAlpha = flat;
+
+        final PopupDialog dialog = new PopupDialog(activity);
+        dialog.setTitle("Convert to...");
+        final android.widget.LinearLayout box = new android.widget.LinearLayout(activity);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setPadding(activity.dp(12), activity.dp(8), activity.dp(12), 0);
+
+        final int[] pick = {0};
+        final int[] quality = {90};
+        final boolean[] lossy = {true};
+        final boolean[] white = {false};
+        final Runnable[] refresh = {null};
+
+        final android.widget.TextView format = activity.newListRow("");
+        final android.widget.TextView qualityLabel = new android.widget.TextView(activity);
+        qualityLabel.setPadding(activity.dp(7), activity.dp(8), activity.dp(7), 0);
+        final android.view.View slider;
+        final Operations.IntSink moveTo;
+        if (activity.currentState.theme == AppState.Theme.NATIVE) {
+            final android.widget.SeekBar platform = new android.widget.SeekBar(activity);
+            platform.setMax(100);
+            platform.setProgress(quality[0]);
+            platform.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(android.widget.SeekBar bar, int value, boolean user) {
+                    if (user) {
+                        quality[0] = value;
+                        refresh[0].run();
+                    }
+                }
+
+                @Override
+                public void onStartTrackingTouch(android.widget.SeekBar bar) { }
+
+                @Override
+                public void onStopTrackingTouch(android.widget.SeekBar bar) { }
+            });
+            slider = platform;
+            moveTo = platform::setProgress;
+        } else {
+            final com.martinmimigames.simplefileexplorer.view.FlatSeekBar flatBar =
+                    new com.martinmimigames.simplefileexplorer.view.FlatSeekBar(activity, activity.foregroundColor());
+            flatBar.setMax(100);
+            flatBar.setValue(quality[0]);
+            flatBar.setListener(value -> {
+                quality[0] = value;
+                refresh[0].run();
+            });
+            slider = flatBar;
+            moveTo = flatBar::setValue;
+        }
+
+        final android.widget.TextView lossyRow = activity.newListRow("Lossy");
+        final android.widget.CheckBox lossyBox = activity.newCheck();
+        lossyBox.setChecked(true);
+        lossyBox.setOnCheckedChangeListener((b, on) -> {
+            lossy[0] = on;
+            refresh[0].run();
+        });
+        final android.widget.LinearLayout lossyLine = new android.widget.LinearLayout(activity);
+        lossyLine.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        lossyLine.addView(lossyRow, new android.widget.LinearLayout.LayoutParams(
+                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        lossyLine.addView(lossyBox);
+        lossyRow.setOnClickListener(v -> lossyBox.toggle());
+
+        final android.widget.TextView background = activity.newListRow("");
+        background.setOnClickListener(v -> {
+            white[0] = !white[0];
+            refresh[0].run();
+        });
+
+        refresh[0] = () -> {
+            final int t = targets.get(pick[0]);
+            format.setText(NAMES[t == JPEG ? 0 : t == PNG ? 1 : t == WEBP ? 2 : 3] + "   \u25BE");
+            final boolean canLossless = t == WEBP && losslessWebp();
+            final boolean useQuality = t == JPEG || (t == WEBP && (lossy[0] || !canLossless));
+            qualityLabel.setText("Quality: " + quality[0]);
+            qualityLabel.setVisibility(useQuality ? android.view.View.VISIBLE : android.view.View.GONE);
+            slider.setVisibility(useQuality ? android.view.View.VISIBLE : android.view.View.GONE);
+            lossyLine.setVisibility(canLossless ? android.view.View.VISIBLE : android.view.View.GONE);
+            background.setText("Background: " + (white[0] ? "White" : "Black"));
+            background.setVisibility(mayHaveAlpha && (t == JPEG || t == BMP)
+                    ? android.view.View.VISIBLE : android.view.View.GONE);
+        };
+
+        format.setOnClickListener(v -> {
+            final String[] names = new String[targets.size()];
+            final Runnable[] acts = new Runnable[targets.size()];
+            for (int i = 0; i < names.length; i++) {
+                final int index = i, t = targets.get(i);
+                names[i] = NAMES[t == JPEG ? 0 : t == PNG ? 1 : t == WEBP ? 2 : 3];
+                acts[i] = () -> {
+                    pick[0] = index;
+                    refresh[0].run();
+                };
+            }
+            PopupDialog.choose(activity, activity.foregroundColor(), "Format", names, acts);
+        });
+
+        box.addView(format);
+        box.addView(qualityLabel);
+        box.addView(slider, new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(lossyLine);
+        box.addView(background);
+        box.addView(activity.newDivider());
+        final android.widget.TextView cancel = activity.newListRow("Cancel");
+        final android.widget.TextView go = activity.newListRow("Convert");
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        go.setOnClickListener(v -> {
+            dialog.dismiss();
+            final int t = targets.get(pick[0]);
+            start(activity, files, t, quality[0], !(t == WEBP && losslessWebp() && lossy[0]) && t == WEBP && losslessWebp(),
+                    white[0] ? 0xFFFFFFFF : 0xFF000000);
+        });
+        box.addView(activity.newRowPair(cancel, go));
+        refresh[0].run();
+        dialog.setContentView(box);
+        dialog.show();
     }
 }
