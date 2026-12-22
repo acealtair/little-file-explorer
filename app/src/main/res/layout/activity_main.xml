@@ -510,12 +510,17 @@
         tools:ignore="HardcodedText"/>
     </RelativeLayout>
 
-    <LinearLayout
-      a:id="@+id/settings_list"
+    <ScrollView
       a:layout_width="match_parent"
-      a:layout_height="wrap_content"
+      a:layout_height="match_parent"
       a:layout_below="@id/settings_header"
-      a:orientation="vertical"/>
+      a:scrollbars="vertical">
+      <LinearLayout
+        a:id="@+id/settings_list"
+        a:layout_width="match_parent"
+        a:layout_height="wrap_content"
+        a:orientation="vertical"/>
+    </ScrollView>
   </RelativeLayout>
 
   <View

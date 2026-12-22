@@ -375,7 +375,7 @@ final class MenuController {
             final ArrayList<File> chosenForZip = new ArrayList<>(activity.currentSelectedFiles);
             actions.add(() -> activity.archives.showCompressDialog(chosenForZip));
         }
-        if (Converter.any(activity.currentSelectedFiles)) {
+        if (activity.archive == null && Converter.any(activity.currentSelectedFiles)) {
             final ArrayList<File> chosenImages = new ArrayList<>(activity.currentSelectedFiles);
             labels.add("Convert to...");
             actions.add(() -> {

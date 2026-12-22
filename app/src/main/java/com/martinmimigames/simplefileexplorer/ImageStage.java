@@ -637,12 +637,13 @@ final class ImageStage extends View {
     }
 
     private void clampComic() {
-        cScrollX = Math.max(0, Math.min(cScrollX, getWidth() * (cZoom - 1f)));
+        // zoomed out a little: the strip is centered; zoomed in: it can be panned
+        cScrollX = cZoom < 1f ? -getWidth() * (1f - cZoom) / 2f : Math.max(0, Math.min(cScrollX, getWidth() * (cZoom - 1f)));
         cScrollY = Math.max(0, Math.min(cScrollY, Math.max(0, totalHeight() - getHeight())));
     }
 
     private void zoomComic(final float wanted, final float fx, final float fy) {
-        final float z = Math.max(1f, Math.min(5f, wanted));
+        final float z = Math.max(0.7f, Math.min(5f, wanted));
         final float ratio = z / cZoom;
         cScrollX = (cScrollX + fx) * ratio - fx;
         cScrollY = (cScrollY + fy) * ratio - fy;
@@ -737,7 +738,7 @@ final class ImageStage extends View {
             case MotionEvent.ACTION_UP:
                 velocity.computeCurrentVelocity(1000);
                 scroller.fling((int) cScrollX, (int) cScrollY, (int) -velocity.getXVelocity(), (int) -velocity.getYVelocity(),
-                        0, (int) Math.max(0, getWidth() * (cZoom - 1f)), 0, (int) Math.max(0, totalHeight() - getHeight()));
+                        (int) Math.min(0, cScrollX), (int) Math.max(0, getWidth() * (cZoom - 1f)), 0, (int) Math.max(0, totalHeight() - getHeight()));
                 velocity.recycle();
                 velocity = null;
                 invalidate();

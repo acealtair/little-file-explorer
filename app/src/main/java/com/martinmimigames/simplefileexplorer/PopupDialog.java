@@ -55,6 +55,25 @@ final class PopupDialog extends Dialog {
         }
     }
 
+    /** everything a popup shows can scroll when the screen is too small; the bar only shows the position */
+    private View scrollable(final View content) {
+        final android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setFillViewport(false);
+        scroll.addView(content);
+        return scroll;
+    }
+
+    @Override
+    public void setContentView(final View view) {
+        super.setContentView(scrollable(view));
+    }
+
+    @Override
+    public void setContentView(final int layoutResId) {
+        setContentView(android.view.LayoutInflater.from(activity).inflate(layoutResId, null));
+    }
+
     private int dp(final int value) {
         return (int) (value * activity.getResources().getDisplayMetrics().density + 0.5f);
     }
