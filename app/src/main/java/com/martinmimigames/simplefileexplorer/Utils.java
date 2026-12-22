@@ -37,7 +37,9 @@ public final class Utils {
                 view.setPadding((int) (16 * d), (int) (10 * d), (int) (16 * d), (int) (10 * d));
                 final android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
                 shape.setColor(bg);
-                shape.setCornerRadius(18 * d);
+                final boolean rounded = context.getSharedPreferences(context.getPackageName(), Context.MODE_PRIVATE)
+                        .getBoolean(Preferences.ROUNDED_KEY, true);
+                shape.setCornerRadius(rounded ? 12 * d : 0);
                 shape.setStroke(1, (fg & 0x00FFFFFF) | 0x44000000);
                 view.setBackgroundDrawable(shape);
                 final Toast toast = new Toast(context);

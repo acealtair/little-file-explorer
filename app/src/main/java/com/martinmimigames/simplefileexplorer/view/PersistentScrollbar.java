@@ -133,7 +133,7 @@ public final class PersistentScrollbar extends View
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (list == null || list.getCount() <= list.getChildCount()) return false;
+        if (list == null || (thumbHeight <= 0 && !dragging)) return false;
 
         int action = event.getAction();
         if (action == MotionEvent.ACTION_DOWN) {

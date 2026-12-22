@@ -332,7 +332,7 @@ final class ImageStage extends View {
                 case 4: // depth: the one leaving slides, the next waits underneath
                     if (d == 0) { off = dragX; } else { off = 0; sc = 0.85f + 0.15f * (1 - a); alpha = 1 - a; }
                     break;
-                case 6: off = 0; rotY = -f * 180f; if (a > 0.5f) continue; break; // flip
+                case 6: off = 0; rotY = f * 180f; if (a > 0.5f) continue; break; // flip
                 default: break; // none, slide
             }
             final float cx = w / 2f + off;
@@ -462,8 +462,8 @@ final class ImageStage extends View {
 
     private void release(final float velocityX) {
         int target = 0;
-        if ((dragX < -getWidth() / 9f || velocityX < -400f && dragX < 0) && index < count - 1) target = 1;
-        else if ((dragX > getWidth() / 9f || velocityX > 400f && dragX > 0) && index > 0) target = -1;
+        if ((dragX < -getWidth() / 12f || velocityX < -300f && dragX < 0) && index < count - 1) target = 1;
+        else if ((dragX > getWidth() / 12f || velocityX > 300f && dragX > 0) && index > 0) target = -1;
         if (target == 0 && dragX == 0) return;
         final float from = dragX;
         final float to = -target * (float) getWidth();

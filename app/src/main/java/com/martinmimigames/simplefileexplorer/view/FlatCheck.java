@@ -21,6 +21,13 @@ public final class FlatCheck extends CheckBox {
         setPadding(0, 0, 0, 0);
     }
 
+    /** nothing else redraws this box (it has no button drawable), so a change must ask for it */
+    @Override
+    public void setChecked(final boolean checked) {
+        super.setChecked(checked);
+        invalidate();
+    }
+
     @Override
     protected void onMeasure(final int w, final int h) {
         final int size = (int) (30 * density);

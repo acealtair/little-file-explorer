@@ -32,7 +32,7 @@ import java.io.OutputStream;
 public class TextEditorActivity extends Activity {
     private static final int MAX_BYTES = 16 * 1024 * 1024;
     /** the file is held in pages of about this many bytes, cut at line ends, so only one page is ever laid out */
-    private static final int PAGE_BYTES = 48 * 1024;
+    private static final int PAGE_BYTES = 6 * 1024;
 
     private File file;
     private Uri uri;
@@ -151,7 +151,17 @@ public class TextEditorActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // the file is a list of pages, so scrolling is one continuous list and only visible pages are laid out
-        listView = new android.widget.ListView(this);
+        listView = new android.widget.ListView(this) {
+            /** a tap or the cursor asks to be shown: scroll only when it is really off screen, and only as far as needed */
+            @Override
+            public boolean requestChildRectangleOnScreen(View child, android.graphics.Rect rect, boolean immediate) {
+                final int top = child.getTop() + rect.top, bottom = child.getTop() + rect.bottom, h = getHeight();
+                if (top >= 0 && bottom <= h) return false;
+                final int by = top < 0 || bottom - top > h ? top : bottom - h;
+                setSelectionFromTop(getPositionForView(child), child.getTop() - by);
+                return true;
+            }
+        };
         listView.setDivider(null);
         listView.setVerticalScrollBarEnabled(false); // the draggable bar below is the only scrollbar
         listView.setFastScrollEnabled(false);
