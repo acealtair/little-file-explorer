@@ -19,7 +19,36 @@ public final class Utils {
     }
 
     public static void showShort(final Context context, final CharSequence text) {
-        runOnMain(() -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show());
+        runOnMain(() -> {
+            try {
+                final float d = context.getResources().getDisplayMetrics().density;
+                int fg = 0xFFFFFFFF, bg = 0xFF303030;
+                if (context instanceof MainActivity) {
+                    fg = ((MainActivity) context).foregroundColor() | 0xFF000000;
+                    final android.util.TypedValue v = new android.util.TypedValue();
+                    if (context.getTheme().resolveAttribute(R.attr.topbarbg, v, true)
+                            && v.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                            && v.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) bg = v.data | 0xFF000000;
+                }
+                final android.widget.TextView view = new android.widget.TextView(context);
+                view.setText(text);
+                view.setTextColor(fg);
+                view.setTextSize(14);
+                view.setPadding((int) (16 * d), (int) (10 * d), (int) (16 * d), (int) (10 * d));
+                final android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+                shape.setColor(bg);
+                shape.setCornerRadius(18 * d);
+                shape.setStroke(1, (fg & 0x00FFFFFF) | 0x44000000);
+                view.setBackgroundDrawable(shape);
+                final Toast toast = new Toast(context);
+                toast.setView(view);
+                toast.setDuration(Toast.LENGTH_SHORT);
+                toast.setGravity(android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL, 0, (int) (90 * d));
+                toast.show();
+            } catch (Throwable t) {
+                Toast.makeText(context, text, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     @SuppressWarnings("deprecation")

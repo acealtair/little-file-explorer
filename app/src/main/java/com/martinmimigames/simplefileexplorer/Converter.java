@@ -43,15 +43,63 @@ final class Converter {
         return true;
     }
 
-    static boolean allImages(final List<File> files) {
-        if (files.isEmpty()) return false;
-        boolean any = false;
-        for (final File f : files) {
-            if (f.isDirectory()) any = true;
-            else if (!f.isFile() || !ImageViewerActivity.isImage(f)) return false;
-            else any = true;
+    static final int IMAGE_KIND = 0, VIDEO_KIND = 1, AUDIO_KIND = 2;
+    private static final String VIDEO_EXT = ",mp4,mkv,avi,mov,webm,3gp,flv,wmv,m4v,mpg,mpeg,ts,";
+    private static final String AUDIO_EXT = ",mp3,wav,ogg,flac,m4a,aac,wma,opus,amr,mid,";
+
+    /** a picture that holds one frame: GIFs are always animated, WebP is looked into */
+    static boolean isStill(final File f) {
+        if (!f.isFile() || !ImageViewerActivity.isImage(f)) return false;
+        final String e = extOf(f);
+        if (e.equals("gif")) return false;
+        if (!e.equals("jpg") && !e.equals("jpeg") && !e.equals("png") && !e.equals("bmp")) {
+            final int[] info = NativeArchives.webpInfo(f);
+            if (info != null && info.length > 2 && info[2] == 1) return false;
         }
-        return any;
+        return true;
+    }
+
+    /** which kinds of media the selection holds; everything else is dropped */
+    static boolean[] kinds(final List<File> files) {
+        final boolean[] has = new boolean[3];
+        for (final File f : files) {
+            if (!f.isFile()) continue;
+            final String e = "," + extOf(f) + ",";
+            if (isStill(f)) has[IMAGE_KIND] = true;
+            else if (VIDEO_EXT.contains(e)) has[VIDEO_KIND] = true;
+            else if (AUDIO_EXT.contains(e)) has[AUDIO_KIND] = true;
+        }
+        return has;
+    }
+
+    static boolean any(final List<File> files) {
+        final boolean[] k = kinds(files);
+        return k[0] || k[1] || k[2];
+    }
+
+    /** the Convert to... entry: one kind opens its dialog at once, several ask first */
+    static void open(final MainActivity activity, final List<File> files) {
+        final boolean[] k = kinds(files);
+        final ArrayList<String> names = new ArrayList<>();
+        final ArrayList<Runnable> acts = new ArrayList<>();
+        if (k[IMAGE_KIND]) {
+            names.add("Image");
+            acts.add(() -> choose(activity, files));
+        }
+        if (k[VIDEO_KIND]) {
+            names.add("Video");
+            acts.add(() -> Utils.showShort(activity, "Video conversion is not available yet"));
+        }
+        if (k[AUDIO_KIND]) {
+            names.add("Audio");
+            acts.add(() -> Utils.showShort(activity, "Audio conversion is not available yet"));
+        }
+        if (names.size() == 1 && k[IMAGE_KIND]) {
+            choose(activity, files);
+            return;
+        }
+        PopupDialog.choose(activity, activity.foregroundColor(), "Convert which?",
+                names.toArray(new String[0]), acts.toArray(new Runnable[0]));
     }
 
     private static String extOf(final File f) {
@@ -190,32 +238,15 @@ final class Converter {
         return result;
     }
 
-    /** a picture goes in as is; a folder is searched only when recursive is on */
-    private static void collect(final File f, final boolean recursive, final int depth, final List<File> out) {
-        if (f.isFile()) {
-            if (ImageViewerActivity.isImage(f)) out.add(f);
-        } else if (recursive && depth < 32 && f.isDirectory()) {
-            try {
-                if (!f.getCanonicalPath().equals(f.getAbsolutePath()) && depth > 0) return; // a link: not followed
-            } catch (IOException e) {
-                return;
-            }
-            final File[] list = f.listFiles();
-            if (list == null) return;
-            java.util.Arrays.sort(list);
-            for (final File c : list) collect(c, true, depth + 1, out);
-        }
-    }
-
     private static String normExt(final File f) {
         final String e = extOf(f);
         return e.equals("jpeg") || e.equals("jpe") ? "jpg" : e;
     }
 
     static void start(final MainActivity activity, final List<File> all, final int target, final int quality,
-                      final boolean lossless, final int background, final boolean skipSame, final boolean keepOld, final boolean recursive) {
+                      final boolean lossless, final int background, final boolean skipSame, final boolean keepOld) {
         final ArrayList<File> found = new ArrayList<>();
-        for (final File f : all) collect(f, recursive, 0, found);
+        for (final File f : all) if (isStill(f)) found.add(f);
         final ArrayList<File> files = new ArrayList<>();
         for (final File f : found) if (!(skipSame && normExt(f).equals(ext(target)))) files.add(f);
         if (files.isEmpty()) {
@@ -262,6 +293,7 @@ final class Converter {
             }
             if (failed > 0) throw new IOException(failed + " could not be converted");
         }, ok -> {
+            if (ok) Utils.showShort(activity, "Converted " + files.size() + (files.size() == 1 ? " file" : " files"));
             if (activity.currentState.filePath != null) activity.listItem(activity.currentState.filePath);
         });
     }
@@ -322,7 +354,6 @@ final class Converter {
         final boolean[] white = {false};
         final boolean[] skip = {true};
         final boolean[] keep = {false};
-        final boolean[] deep = {false};
         final Runnable[] refresh = {null};
 
         final android.widget.TextView format = activity.newListRow("");
@@ -411,15 +442,12 @@ final class Converter {
         box.addView(background);
         final android.widget.LinearLayout skipLine = checkLine(activity, "Skip files already in this format", true,
                 on -> skip[0] = on);
-        final android.widget.LinearLayout deepLine = checkLine(activity, "Include subfolders", false,
-                on -> deep[0] = on);
         final android.widget.TextView saveRow = activity.newListRow("Save: next to originals");
         saveRow.setOnClickListener(v -> {
             keep[0] = !keep[0];
             saveRow.setText(keep[0] ? "Save: originals to old folder" : "Save: next to originals");
         });
         box.addView(skipLine);
-        box.addView(deepLine);
         box.addView(saveRow);
         box.addView(activity.newDivider());
         final android.widget.TextView cancel = activity.newListRow("Cancel");
@@ -429,7 +457,7 @@ final class Converter {
             dialog.dismiss();
             final int t = targets.get(pick[0]);
             start(activity, files, t, quality[0], !(t == WEBP && losslessWebp() && lossy[0]) && t == WEBP && losslessWebp(),
-                    white[0] ? 0xFFFFFFFF : 0xFF000000, skip[0], keep[0], deep[0]);
+                    white[0] ? 0xFFFFFFFF : 0xFF000000, skip[0], keep[0]);
         });
         box.addView(activity.newRowPair(cancel, go));
         refresh[0].run();

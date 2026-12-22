@@ -191,7 +191,11 @@ final class PasteController {
                         if (moving) FileOperation.move(file, target);
                         else FileOperation.copy(file, target);
                     }
-                }, ok -> activity.listItem(activity.currentState.filePath));
+                }, ok -> {
+                    final int n = selectedFiles.size();
+                    if (ok) Utils.showShort(activity, (moving ? "Moved " : "Pasted ") + n + (n == 1 ? " item" : " items"));
+                    activity.listItem(activity.currentState.filePath);
+                });
             });
         });
         activity.findViewById(R.id.paste_cancel)

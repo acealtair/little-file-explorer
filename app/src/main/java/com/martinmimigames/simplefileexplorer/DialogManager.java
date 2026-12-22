@@ -209,7 +209,10 @@ final class DialogManager {
                         Utils.showShort(activity, "Failed to delete " + file.getName());
                 }
             }, ok -> {
-                if (ok) Haptics.two(activity);
+                if (ok) {
+                    Haptics.two(activity);
+                    Utils.showShort(activity, "Deleted " + doomed.size() + (doomed.size() == 1 ? " item" : " items"));
+                }
                 activity.listItem(activity.currentState.filePath);
             });
         });
